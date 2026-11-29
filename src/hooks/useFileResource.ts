@@ -45,6 +45,7 @@ export function useFileBlob(path: string | null, fileSources: FileSourceStore | 
         setObjectUrl(null)
       })
       .finally(() => {
+        clearTimeout(timeoutId)
         if (!cancelled) setLoading(false)
       })
 
@@ -93,6 +94,7 @@ export function useFileText(path: string | null, fileSources: FileSourceStore | 
         }
       })
       .finally(() => {
+        clearTimeout(timeoutId)
         if (!cancelled) setLoading(false)
       })
 

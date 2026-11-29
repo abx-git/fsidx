@@ -55,6 +55,7 @@ export function useSpreadsheetPreview(path: string | null, fileSources: FileSour
         }
       })
       .finally(() => {
+        clearTimeout(timeoutId)
         if (!cancelled) setLoading(false)
       })
 
@@ -109,6 +110,7 @@ export function useOpenDocumentPreview(path: string | null, fileSources: FileSou
         }
       })
       .finally(() => {
+        clearTimeout(timeoutId)
         if (!cancelled) setLoading(false)
       })
 

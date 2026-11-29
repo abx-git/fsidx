@@ -1,6 +1,7 @@
 /**
- * Maximale Wartezeit bis eine **eingebettete Dateivorschau** (Bild, PDF, …) Inhalt zeigen muss.
- * Markdown-Editor: kein Lese-Timeout (`MARKDOWN_DISABLE_LOAD_TIMEOUT`).
+ * Maximale Wartezeit, falls das **Lesen** einer Vorschau-Datei hängt (PDF, Blob, …).
+ * Timer wird nach erfolgreichem Laden immer gestoppt — nicht nach Öffnungszeit des Viewers.
+ * Markdown: kein Lese-Timeout (`MARKDOWN_DISABLE_LOAD_TIMEOUT`).
  */
 export const PREVIEW_LOAD_TIMEOUT_MS = 30_000
 

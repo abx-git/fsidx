@@ -6,6 +6,7 @@ import {
   normalizeRenameFileNameInput,
   pathIsUnderDir,
   remapSubtreePath,
+  renameDirectoryValidationError,
   renameFileValidationError,
   resolveMoveDirectoryPath,
   resolveMoveFilePath,
@@ -84,6 +85,17 @@ describe('renameFileValidationError', () => {
   it('meldet Namenskollision', () => {
     const paths = new Set(['a/x.tsk.json'])
     expect(renameFileValidationError('a/y.tsk.json', 'x.tsk.json', paths)).toMatch(/bereits/)
+  })
+})
+
+describe('renameDirectoryValidationError', () => {
+  it('verweigert Umbenennen des Workspace-Roots', () => {
+    expect(renameDirectoryValidationError('', 'neu', new Set())).toMatch(/Workspace-Root/)
+  })
+
+  it('meldet Namenskollision im selben Ordner', () => {
+    const paths = new Set(['foo/alt', 'foo/neu'])
+    expect(renameDirectoryValidationError('foo/alt', 'neu', paths)).toMatch(/bereits/)
   })
 })
 

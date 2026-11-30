@@ -99,6 +99,31 @@ export function resolveRenameFilePath(filePath: string, newFileName: string): st
   return parent ? `${parent}/${base}` : base
 }
 
+/** Ordnername (kein Pfad); gleiche Zeichenregeln wie bei Dateien. */
+export function normalizeRenameDirectoryNameInput(input: string): string {
+  return normalizeRenameFileNameInput(input)
+}
+
+export function renameDirectoryValidationError(
+  dirPath: string,
+  newFolderName: string,
+  occupiedPaths: Set<string>,
+): string | null {
+  const from = dirPath.replace(/\\/g, '/')
+  if (!from) return 'Der Workspace-Root kann nicht umbenannt werden.'
+  let newPath: string
+  try {
+    newPath = resolveRenameFilePath(from, newFolderName)
+  } catch (err) {
+    return err instanceof Error ? err.message : 'Ungültiger Ordnername.'
+  }
+  if (newPath === from) return 'Der Name ist unverändert.'
+  if (occupiedPaths.has(newPath)) {
+    return 'In diesem Ordner existiert bereits ein Eintrag mit diesem Namen.'
+  }
+  return null
+}
+
 export function renameFileValidationError(
   filePath: string,
   newFileName: string,
@@ -327,30 +352,13 @@ export async function renameFileInStore(
   return relocateFileInStore(store, from, newPath)
 }
 
-export async function moveDirectoryInStore(
+async function relocateDirectorySubtreeInStore(
   store: FileSourceStore,
-  dirPath: string,
-  destDirPath: string,
+  from: string,
+  newPath: string,
   manifest: FileIndexManifest,
 ): Promise<{ newPath: string; rows: RawFileRow[] }> {
-  if (store.kind !== 'handles') {
-    throw new Error('Verschieben nur mit Chrome/Edge und Schreibzugriff auf den Ordner.')
-  }
-  if (!(await ensureWritePermission(store))) {
-    throw new Error('Schreibzugriff verweigert.')
-  }
-
-  const from = dirPath.replace(/\\/g, '/')
-  const destDir = destDirPath.replace(/\\/g, '/')
-  const occupied = occupiedPathsFromManifest(manifest)
-  const err = moveDirectoryValidationError(from, destDir, occupied)
-  if (err) throw new Error(err)
-  const newPath = resolveMoveDirectoryPath(from, destDir)
-  if (newPath === from) {
-    throw new Error('Der Ordner liegt bereits in diesem Ziel.')
-  }
-
-  assertFsidxWritableOutsideRBase(store, from, destDir, newPath)
+  assertFsidxWritableOutsideRBase(store, from, newPath)
   assertVaultUnlockedForWrite(store, newPath)
   const subtree = subtreePaths(manifest, from)
   for (const p of subtree) {
@@ -402,4 +410,57 @@ export async function moveDirectoryInStore(
   }
 
   return { newPath, rows }
+}
+
+async function assertDirectoryStoreWritable(store: FileSourceStore): Promise<void> {
+  if (store.kind !== 'handles') {
+    throw new Error('Verschieben nur mit Chrome/Edge und Schreibzugriff auf den Ordner.')
+  }
+  if (!(await ensureWritePermission(store))) {
+    throw new Error('Schreibzugriff verweigert.')
+  }
+}
+
+export async function moveDirectoryInStore(
+  store: FileSourceStore,
+  dirPath: string,
+  destDirPath: string,
+  manifest: FileIndexManifest,
+): Promise<{ newPath: string; rows: RawFileRow[] }> {
+  await assertDirectoryStoreWritable(store)
+
+  const from = dirPath.replace(/\\/g, '/')
+  const destDir = destDirPath.replace(/\\/g, '/')
+  const occupied = occupiedPathsFromManifest(manifest)
+  const err = moveDirectoryValidationError(from, destDir, occupied)
+  if (err) throw new Error(err)
+  const newPath = resolveMoveDirectoryPath(from, destDir)
+  if (newPath === from) {
+    throw new Error('Der Ordner liegt bereits in diesem Ziel.')
+  }
+
+  assertFsidxWritableOutsideRBase(store, from, destDir, newPath)
+  return relocateDirectorySubtreeInStore(store, from, newPath, manifest)
+}
+
+export async function renameDirectoryInStore(
+  store: FileSourceStore,
+  dirPath: string,
+  newFolderName: string,
+  manifest: FileIndexManifest,
+): Promise<{ newPath: string; rows: RawFileRow[] }> {
+  if (store.kind !== 'handles') {
+    throw new Error('Umbenennen nur mit Chrome/Edge und Schreibzugriff auf den Ordner.')
+  }
+  if (!(await ensureWritePermission(store))) {
+    throw new Error('Schreibzugriff verweigert.')
+  }
+
+  const from = dirPath.replace(/\\/g, '/')
+  const occupied = occupiedPathsFromManifest(manifest)
+  const err = renameDirectoryValidationError(from, newFolderName, occupied)
+  if (err) throw new Error(err)
+  const newPath = resolveRenameFilePath(from, newFolderName)
+
+  return relocateDirectorySubtreeInStore(store, from, newPath, manifest)
 }

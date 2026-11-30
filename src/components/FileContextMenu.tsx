@@ -239,6 +239,21 @@ export function FileContextMenu({
               : `${DIRECTORY_README_NAME} anlegen`}
           </span>
         </button>
+        {onRename && (
+          <button
+            type="button"
+            role="menuitem"
+            disabled={!canWrite}
+            className="flex w-full items-center gap-2 px-3 py-2 text-left hover:bg-zinc-100 disabled:opacity-40 dark:hover:bg-zinc-800"
+            onClick={() => {
+              onRename()
+              onClose()
+            }}
+          >
+            <Pencil className="h-4 w-4 shrink-0 text-blue-700" />
+            <span>Ordner umbenennen…</span>
+          </button>
+        )}
         {onEt2NewTask && (
           <button
             type="button"

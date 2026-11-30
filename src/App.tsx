@@ -37,9 +37,11 @@ import { deletePathFromStore } from './lib/delete-workspace'
 import {
   moveDirectoryInStore,
   moveFileInStore,
+  normalizeRenameDirectoryNameInput,
   normalizeRenameFileNameInput,
   pathIsUnderDir,
   remapSubtreePath,
+  renameDirectoryInStore,
   renameFileInStore,
   resolveMoveFilePath,
 } from './lib/move-workspace'
@@ -1853,6 +1855,77 @@ function App() {
     ],
   )
 
+  const applyDirectorySubtreeRelocate = useCallback(
+    (from: string, newPath: string, rows: RawFileRow[], oldEntry?: { id: string }) => {
+      const selPath = selectedNode?.path ?? null
+      const { newRootId, selectionId } = moveIndexedDirectory(from, newPath, rows, selPath)
+      if (fileSources?.kind === 'handles' && fileSources.vaultRoots?.length) {
+        const roots = fileSources.vaultRoots.map((r) => {
+          if (r === from) return newPath
+          if (r.startsWith(`${from}/`)) return remapSubtreePath(from, newPath, r)
+          return r
+        })
+        setFileSources((prev) => (prev ? { ...prev, vaultRoots: roots } : prev))
+      }
+      if (selectionId) setSelectedId(selectionId)
+      else if (oldEntry && selectedId === oldEntry.id && newRootId) setSelectedId(newRootId)
+      if (pathIsUnderDir(from, currentPath)) {
+        setCurrentPath(remapSubtreePath(from, newPath, currentPath))
+      }
+      if (fileView && pathIsUnderDir(from, fileView.path)) {
+        const np = remapSubtreePath(from, newPath, fileView.path)
+        setFileView((prev) =>
+          prev
+            ? {
+                ...prev,
+                path: np,
+                name: np.split('/').pop() ?? prev.name,
+                id: selectionId && prev.path === selPath ? selectionId : prev.id,
+              }
+            : prev,
+        )
+      }
+      if (metadataTarget && pathIsUnderDir(from, metadataTarget.path)) {
+        const np = remapSubtreePath(from, newPath, metadataTarget.path)
+        setMetadataTarget({
+          ...metadataTarget,
+          path: np,
+          name: np.split('/').pop() ?? metadataTarget.name,
+        })
+      }
+      if (selectedTskTaskRef) {
+        const ref = taskRefFromPath(selectedTskTaskRef)
+        if (ref && pathIsUnderDir(from, ref.bundlePath)) {
+          setSelectedTskTaskRef(
+            makeBundledTaskRef(remapSubtreePath(from, newPath, ref.bundlePath), ref.taskId),
+          )
+        }
+      }
+      if (aggregateTasksDir !== null && pathIsUnderDir(from, aggregateTasksDir)) {
+        setAggregateTasksDir(remapSubtreePath(from, newPath, aggregateTasksDir))
+      }
+      void et2Tasks.reload()
+      if (aggregateTasksDir !== null) void aggregateEt2Tasks.reload()
+    },
+    [
+      moveIndexedDirectory,
+      fileSources,
+      setFileSources,
+      selectedNode?.path,
+      selectedId,
+      setSelectedId,
+      currentPath,
+      setCurrentPath,
+      fileView,
+      metadataTarget,
+      selectedTskTaskRef,
+      aggregateTasksDir,
+      setAggregateTasksDir,
+      et2Tasks,
+      aggregateEt2Tasks,
+    ],
+  )
+
   const handleMoveEntryToDirectory = useCallback(
     async (sourcePath: string, destDirPath: string, kind: 'file' | 'directory') => {
       if (!fileSources || !canWrite || !manifest) return
@@ -1868,47 +1941,7 @@ function App() {
             destDir,
             manifest,
           )
-          const selPath = selectedNode?.path ?? null
-          const { newRootId, selectionId } = moveIndexedDirectory(from, newPath, rows, selPath)
-          if (fileSources.kind === 'handles' && fileSources.vaultRoots?.length) {
-            const roots = fileSources.vaultRoots.map((r) => {
-              if (r === from) return newPath
-              if (r.startsWith(`${from}/`)) return remapSubtreePath(from, newPath, r)
-              return r
-            })
-            setFileSources((prev) => (prev ? { ...prev, vaultRoots: roots } : prev))
-          }
-          if (selectionId) setSelectedId(selectionId)
-          else if (oldEntry && selectedId === oldEntry.id && newRootId) setSelectedId(newRootId)
-          if (pathIsUnderDir(from, currentPath)) {
-            setCurrentPath(remapSubtreePath(from, newPath, currentPath))
-          }
-          if (fileView && pathIsUnderDir(from, fileView.path)) {
-            const np = remapSubtreePath(from, newPath, fileView.path)
-            setFileView((prev) =>
-              prev
-                ? {
-                    ...prev,
-                    path: np,
-                    name: np.split('/').pop() ?? prev.name,
-                    id: selectionId && prev.path === selPath ? selectionId : prev.id,
-                  }
-                : prev,
-            )
-          }
-          if (selectedTskTaskRef) {
-            const ref = taskRefFromPath(selectedTskTaskRef)
-            if (ref && pathIsUnderDir(from, ref.bundlePath)) {
-              setSelectedTskTaskRef(
-                makeBundledTaskRef(remapSubtreePath(from, newPath, ref.bundlePath), ref.taskId),
-              )
-            }
-          }
-          if (aggregateTasksDir !== null && pathIsUnderDir(from, aggregateTasksDir)) {
-            setAggregateTasksDir(remapSubtreePath(from, newPath, aggregateTasksDir))
-          }
-          void et2Tasks.reload()
-          if (aggregateTasksDir !== null) void aggregateEt2Tasks.reload()
+          applyDirectorySubtreeRelocate(from, newPath, rows, oldEntry)
         } catch (err) {
           window.alert(err instanceof Error ? err.message : 'Ordner konnte nicht verschoben werden')
         }
@@ -1936,19 +1969,38 @@ function App() {
       manifest,
       indexedFilePaths,
       applyRelocatedFileInIndex,
-      moveIndexedDirectory,
-      setFileSources,
-      selectedId,
-      setSelectedId,
-      currentPath,
-      setCurrentPath,
-      fileView,
-      et2Tasks,
-      aggregateTasksDir,
-      aggregateEt2Tasks,
-      selectedNode?.path,
-      selectedTskTaskRef,
+      applyDirectorySubtreeRelocate,
     ],
+  )
+
+  const handleRenameDirectory = useCallback(
+    async (dirPath: string, currentName: string) => {
+      if (!fileSources || !canWrite || !manifest) return
+      const from = dirPath.replace(/\\/g, '/')
+      if (!from) return
+      const input = window.prompt('Ordner umbenennen:', currentName)
+      if (input === null) return
+      let newName: string
+      try {
+        newName = normalizeRenameDirectoryNameInput(input)
+      } catch (err) {
+        window.alert(err instanceof Error ? err.message : 'Ungültiger Ordnername')
+        return
+      }
+      const oldEntry = manifest.entries.find((e) => e.path === from && e.kind === 'directory')
+      try {
+        const { newPath, rows } = await renameDirectoryInStore(
+          fileSources,
+          from,
+          newName,
+          manifest,
+        )
+        applyDirectorySubtreeRelocate(from, newPath, rows, oldEntry)
+      } catch (err) {
+        window.alert(err instanceof Error ? err.message : 'Umbenennen fehlgeschlagen')
+      }
+    },
+    [fileSources, canWrite, manifest, applyDirectorySubtreeRelocate],
   )
 
   const handleRenameFile = useCallback(
@@ -2621,8 +2673,12 @@ function App() {
         }
         onOpenInScope={() => handleOpenContextInScope()}
         onRename={
-          contextMenu?.kind === 'file' && canWrite
-            ? () => void handleRenameFile(contextMenu.path, contextMenu.name)
+          contextMenu && canWrite
+            ? contextMenu.kind === 'file'
+              ? () => void handleRenameFile(contextMenu.path, contextMenu.name)
+              : contextMenu.path !== ''
+                ? () => void handleRenameDirectory(contextMenu.path, contextMenu.name)
+                : undefined
             : undefined
         }
         onDelete={

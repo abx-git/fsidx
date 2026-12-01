@@ -67,7 +67,7 @@ projekt/phase/
 ### E2 Domänenmodell (`*.e2.json`)
 
 - **[E2](https://github.com/abx-git/E2)** (Event Storming, DDD, BDD, …) — **nicht** dasselbe wie **ET2** (Aufgaben / `*.tsk.json`).
-- Anlegen: **Anlegen → E2-Board** (leeres Board). In fsidx nur **Vorschau** (read-only-Embed); **Bearbeiten** über **„In E2 bearbeiten…“** → eigener Tab (`e2-edit.html?path=…`) pro Datei.
+- Anlegen: **Anlegen → E2-Board** (leeres Board). In fsidx nur **Vorschau** (read-only-Embed); **Bearbeiten** über **„In E2 bearbeiten…“** (Toolbar, Kontextmenü oder Detailpanel) → eigener Tab (`e2-edit.html?path=…`) pro Datei — Kontextmenü/Kopieren/Einfügen und WYSIWYG-Beschreibungen im Tab nutzen Host-Protokoll v1 ohne unnötiges Neu-Laden nach Autosave.
 - Pro Tab genau **eine** `.e2.json`; Speichern/Autosave nur in diese Datei (kein Überschreiben anderer Dateien). Mehrere Tabs = mehrere Boards parallel. fsidx-Vorschau aktualisiert sich per Broadcast nach Speichern.
 - Host-Protokoll v1 ab E2 **0.2.3**; Workspace-Handle muss im gleichen Browser wie fsidx vergeben sein (IndexedDB).
 - Optional: `VITE_E2_EMBED_ORIGIN` (Default `https://abx-git.github.io/E2`) für eine andere E2-Instanz.
@@ -77,6 +77,8 @@ projekt/phase/
 Der **aktuelle Ordner** ist der Scope: Baum links zeigt nur diesen Teilbaum (z. B. bei `A` siehst du `A`, `B`, `C`; bei `B` nur `B` und darunter). Suche, Aufgabenliste und Dateiliste beziehen sich auf denselben Teilbaum. In der Kopfzeile filtert **Nur Aufgaben** die Suche auf ET2-Aufgabentitel. Am Ordner-Kontextmenü erzeugt **Aufgabenübersicht (Unterbaum)** eine lesende Gesamtliste aller Aufgaben im Unterbaum (Bearbeitung weiterhin in den jeweiligen `*.tsk.json`). Mit Schreibzugriff lassen sich **Dateien und Ordner aus der Mitte per Drag & Drop auf einen Ordner im linken Baum** verschieben (inkl. Unterbaum, Metadaten-Sidecar `.json` und Tresor-Marker; nicht in sich selbst oder in Unterordner). **Umbenennen:** Kontextmenü → „Datei umbenennen…“ bzw. „Ordner umbenennen…“ (Metadaten-`.json` folgt der Hauptdatei). Die **Scope-Leiste** oben in der Mitte springt zu übergeordneten Ordnern zurück; ein Klick auf einen Unterordner (Baum oder Liste) verengt den Scope.
 
 **Lesezeichen:** Scope mit Stern in der Leiste unter der Scope-Zeile merken, Chips zum Springen, Kontextmenü für Dateien/Ordner — pro Workspace in `localStorage`.
+
+**Ordnerbeschreibung (`README.md`):** Am Ordner im Kontextmenü anlegen/bearbeiten; auf die Datei `README.md` rechtsklicken → **Ordnerbeschreibung bearbeiten** (wie in der Detailspalte).
 
 Mit **Schreibzugriff** legst du **Ordner**, **Markdown**, **draw.io**, **E2-Board**, **Web-Link** und **`.tsk.json`** an (Toolbar „Anlegen“). Eine `.tsk.json` in der Mitte auswählen → rechts **Baumliste** (ein-/ausklappen, Unterkarte, Löschen) und **Karten-Details** wie in ET2: Titel, Beschreibung, Status, Tags, Fälligkeit, Link, Befehl, Aufwand. **Unteraufgaben** per `parentId` in derselben Datei.
 

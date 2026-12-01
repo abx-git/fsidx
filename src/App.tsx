@@ -5,6 +5,7 @@ import {
   DIRECTORY_README_NAME,
   buildDefaultDirectoryReadme,
   directoryReadmePath,
+  parentDirForReadmeFile,
 } from './lib/directory-readme'
 import { canWriteToStore, readTextFromStore, writeTextToStore } from './lib/file-sources'
 import { isSidecarForIndexedFile, sidecarPathForFile } from './lib/sidecar'
@@ -2693,6 +2694,22 @@ function App() {
                 contextMenu.kind === 'file' ? 'file' : 'scope',
               )
             : false
+        }
+        onOpenE2Editor={
+          contextMenu?.kind === 'file' && isE2JsonPath(contextMenu.path) && canWrite
+            ? () => openE2EditorTab(contextMenu.path)
+            : undefined
+        }
+        onEditFolderDescription={
+          contextMenu?.kind === 'file' && parentDirForReadmeFile(contextMenu.path) !== null
+            ? () => {
+                const dir = parentDirForReadmeFile(contextMenu.path)!
+                const dirId =
+                  manifest?.entries.find((e) => e.path === dir && e.kind === 'directory')?.id ??
+                  contextMenu.id
+                void handleDirectoryReadme(dir, dirId)
+              }
+            : undefined
         }
         onToggleBookmark={
           contextMenu

@@ -85,7 +85,6 @@ export function E2EditPage() {
     (json: string, hostFileId: string, reason: 'autosave' | 'flush') => {
       const path = targetPathRef.current
       if (!path || hostFileId !== path || !canWrite) return
-      if (reason === 'flush') e2.setJson(json)
       setSaveError(null)
       const save = () => {
         void (async () => {
@@ -107,7 +106,7 @@ export function E2EditPage() {
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current)
       saveTimerRef.current = setTimeout(save, 700)
     },
-    [canWrite, e2, persistJson],
+    [canWrite, persistJson],
   )
 
   useEffect(() => {

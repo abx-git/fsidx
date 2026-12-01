@@ -7,6 +7,7 @@ export const EMBED_LOAD_MESSAGE = 'e2/embed-load'
 export const EMBED_DOCUMENT_MESSAGE = 'e2/embed-document'
 export const EMBED_REQUEST_SAVE_MESSAGE = 'e2/embed-request-save'
 export const EMBED_SAVE_ACK_MESSAGE = 'e2/embed-save-ack'
+export const EMBED_DIRTY_MESSAGE = 'e2/embed-dirty'
 
 export type E2EmbedLoadMessage = {
   type: typeof EMBED_LOAD_MESSAGE
@@ -38,7 +39,7 @@ export function e2EmbedOrigin(): string {
 }
 
 /** Bump when fsidx needs a newer E2 /embed UI (iframe cache bust). */
-const E2_EMBED_UI_REV = '3'
+const E2_EMBED_UI_REV = '4'
 
 export function buildE2EmbedUrl(canWrite: boolean): string {
   const params = new URLSearchParams({

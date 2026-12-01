@@ -3,10 +3,12 @@ import {
   useCallback,
   useEffect,
   useImperativeHandle,
+  useMemo,
   useRef,
   useState,
 } from 'react'
 import {
+  EMBED_DIRTY_MESSAGE,
   EMBED_DOCUMENT_MESSAGE,
   EMBED_LOAD_MESSAGE,
   EMBED_READY_MESSAGE,
@@ -20,6 +22,8 @@ import { E2_MIN_HOST_PROTOCOL_VERSION } from '../../lib/e2/e2-schema-constants'
 import { isE2BoardSnapshotText } from '../../lib/e2/e2-board-paths'
 
 const FLUSH_TIMEOUT_MS = 2500
+const E2_IFRAME_SANDBOX =
+  'allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-forms allow-modals'
 
 export type E2EmbedHandle = {
   requestFlush: () => void
@@ -41,8 +45,10 @@ export const E2Embed = forwardRef<E2EmbedHandle, E2EmbedProps>(function E2Embed(
   const jsonRef = useRef(json)
   const hostFileIdRef = useRef(hostFileId)
   const readyRef = useRef(false)
+  const embedDirtyRef = useRef(false)
   const lastSentJsonRef = useRef<string | null>(null)
   const origin = e2EmbedOrigin()
+  const embedSrc = useMemo(() => buildE2EmbedUrl(canWrite), [canWrite])
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
   const [error, setError] = useState<string | null>(null)
   const flushWaiterRef = useRef<(() => void) | null>(null)
@@ -75,6 +81,7 @@ export const E2Embed = forwardRef<E2EmbedHandle, E2EmbedProps>(function E2Embed(
   useEffect(() => {
     readyRef.current = false
     lastSentJsonRef.current = null
+    embedDirtyRef.current = false
     setStatus('loading')
     setError(null)
   }, [hostFileId])
@@ -97,6 +104,7 @@ export const E2Embed = forwardRef<E2EmbedHandle, E2EmbedProps>(function E2Embed(
       autosave: canWrite,
     })
     lastSentJsonRef.current = jsonRef.current
+    embedDirtyRef.current = false
   }, [canWrite, postToIframe, validateJson])
 
   const requestFlushThen = useCallback(
@@ -133,6 +141,7 @@ export const E2Embed = forwardRef<E2EmbedHandle, E2EmbedProps>(function E2Embed(
   useEffect(() => {
     if (!readyRef.current || status !== 'ready') return
     if (validateJson()) return
+    if (embedDirtyRef.current) return
     if (lastSentJsonRef.current === json) return
     sendLoad()
   }, [json, sendLoad, status, validateJson])
@@ -161,6 +170,12 @@ export const E2Embed = forwardRef<E2EmbedHandle, E2EmbedProps>(function E2Embed(
         return
       }
 
+      if (msg.type === EMBED_DIRTY_MESSAGE) {
+        const dirty = Boolean((msg as { dirty?: unknown }).dirty)
+        embedDirtyRef.current = dirty
+        return
+      }
+
       if (msg.type === EMBED_DOCUMENT_MESSAGE) {
         const doc = msg as {
           json?: string
@@ -168,7 +183,12 @@ export const E2Embed = forwardRef<E2EmbedHandle, E2EmbedProps>(function E2Embed(
           reason?: 'autosave' | 'flush'
         }
         if (typeof doc.json !== 'string' || typeof doc.hostFileId !== 'string') return
+        lastSentJsonRef.current = doc.json
+        jsonRef.current = doc.json
         onJsonChange?.(doc.json, doc.hostFileId, doc.reason ?? 'autosave')
+        if (doc.reason === 'flush') {
+          embedDirtyRef.current = false
+        }
         if (doc.reason === 'flush' && flushWaiterRef.current) {
           flushWaiterRef.current()
         }
@@ -208,14 +228,17 @@ export const E2Embed = forwardRef<E2EmbedHandle, E2EmbedProps>(function E2Embed(
   return (
     <div className={`relative min-h-0 flex-1 overflow-hidden bg-zinc-100 dark:bg-zinc-900 ${className}`}>
       {status === 'loading' && (
-        <p className="absolute inset-x-0 top-2 z-10 text-center text-xs text-zinc-500">E2-Board wird geladen…</p>
+        <p className="pointer-events-none absolute inset-x-0 top-2 z-10 text-center text-xs text-zinc-500">
+          E2-Board wird geladen…
+        </p>
       )}
       <iframe
         ref={iframeRef}
-        src={buildE2EmbedUrl(canWrite)}
+        src={embedSrc}
         title="E2 Domänenmodell"
         className="h-full min-h-0 w-full flex-1 border-0"
-        sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-forms"
+        sandbox={E2_IFRAME_SANDBOX}
+        allow="clipboard-read; clipboard-write"
         referrerPolicy="no-referrer"
       />
     </div>

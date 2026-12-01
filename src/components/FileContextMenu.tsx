@@ -1,6 +1,7 @@
 import {
   ClipboardPaste,
   Copy,
+  ExternalLink,
   Eye,
   FileJson,
   FileSpreadsheet,
@@ -68,6 +69,8 @@ interface FileContextMenuProps {
   onRename?: () => void
   onOpenInScope?: () => void
   onAggregateTasks?: () => void
+  onOpenE2Editor?: () => void
+  onEditFolderDescription?: () => void
   bookmarked?: boolean
   onToggleBookmark?: () => void
 }
@@ -90,6 +93,8 @@ export function FileContextMenu({
   onRename,
   onOpenInScope,
   onAggregateTasks,
+  onOpenE2Editor,
+  onEditFolderDescription,
   bookmarked = false,
   onToggleBookmark,
 }: FileContextMenuProps) {
@@ -236,7 +241,7 @@ export function FileContextMenu({
           <span>
             {hasDirectoryReadme
               ? `${DIRECTORY_README_NAME} bearbeiten`
-              : `${DIRECTORY_README_NAME} anlegen`}
+              : 'Ordnerbeschreibung anlegen'}
           </span>
         </button>
         {onRename && (
@@ -370,6 +375,36 @@ export function FileContextMenu({
 
       {!isTsk && viewerOptions.length > 0 && (
         <div className="my-1 border-t border-zinc-100 dark:border-zinc-800" role="separator" />
+      )}
+
+      {onEditFolderDescription && (
+        <button
+          type="button"
+          role="menuitem"
+          className="flex w-full items-center gap-2 px-3 py-2 text-left hover:bg-zinc-100 dark:hover:bg-zinc-800"
+          onClick={() => {
+            onEditFolderDescription()
+            onClose()
+          }}
+        >
+          <FileText className="h-4 w-4 shrink-0 text-emerald-600" />
+          <span>Ordnerbeschreibung bearbeiten</span>
+        </button>
+      )}
+      {onOpenE2Editor && (
+        <button
+          type="button"
+          role="menuitem"
+          disabled={!canWrite}
+          className="flex w-full items-center gap-2 px-3 py-2 text-left hover:bg-violet-50 disabled:opacity-40 dark:hover:bg-violet-950/30"
+          onClick={() => {
+            onOpenE2Editor()
+            onClose()
+          }}
+        >
+          <ExternalLink className="h-4 w-4 shrink-0 text-violet-700" />
+          <span>In E2 bearbeiten…</span>
+        </button>
       )}
 
       {!isTsk && (

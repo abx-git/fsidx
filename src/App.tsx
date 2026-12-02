@@ -27,6 +27,7 @@ import {
 import { DEFAULT_NEW_TASK_TITLE } from './lib/et2/constants'
 import { Et2ReparentDialog } from './components/et2/Et2ReparentDialog'
 import { createDirectoryInScope, createMarkdownInScope } from './lib/create-workspace'
+import { CREATE_FILENAME_STEM, fileStemForPrompt, resolveRenamedFileName } from './lib/filename-prompt'
 import { readClipboardAsFile } from './lib/clipboard-paste'
 import { rangeSelectIds } from './lib/list-selection'
 import { uploadFilesToScope } from './lib/upload-files-scope'
@@ -39,14 +40,13 @@ import {
   moveDirectoryInStore,
   moveFileInStore,
   normalizeRenameDirectoryNameInput,
-  normalizeRenameFileNameInput,
   pathIsUnderDir,
   remapSubtreePath,
   renameDirectoryInStore,
   renameFileInStore,
   resolveMoveFilePath,
 } from './lib/move-workspace'
-import { isTskJsonPath, normalizeTskJsonFileNameInput } from './lib/et2/tsk-paths'
+import { isTskJsonPath } from './lib/et2/tsk-paths'
 import {
   isBundledTaskRef,
   isTaskFilePath,
@@ -1155,7 +1155,7 @@ function App() {
         window.alert('Diagramm anlegen: Chrome/Edge mit Schreibzugriff.')
         return
       }
-      const nameInput = window.prompt('Dateiname:', 'Diagramm.drawio')
+      const nameInput = window.prompt('Name (ohne Endung):', CREATE_FILENAME_STEM.drawio)
       if (nameInput === null) return
       try {
         const { row } = await createDrawioInScope(
@@ -1293,7 +1293,7 @@ function App() {
         window.alert('E2-Board anlegen: Chrome/Edge mit Schreibzugriff.')
         return
       }
-      const nameInput = window.prompt('Dateiname:', 'Board.e2.json')
+      const nameInput = window.prompt('Name (ohne Endung):', CREATE_FILENAME_STEM.e2)
       if (nameInput === null) return
       try {
         const { row } = await createE2BoardInScope(
@@ -1433,7 +1433,7 @@ function App() {
         window.alert('Datei anlegen: Chrome/Edge mit Schreibzugriff.')
         return
       }
-      const name = window.prompt('Dateiname:', 'notiz.md')
+      const name = window.prompt('Name (ohne Endung):', CREATE_FILENAME_STEM.markdown)
       if (name === null || !name.trim()) return
       try {
         const { relativePath, row } = await createMarkdownInScope(fileSources, parentPath, name)
@@ -2014,14 +2014,14 @@ function App() {
         )
         return
       }
-      const promptTitle = isTskJsonPath(from) ? 'Aufgaben-Datei umbenennen:' : 'Datei umbenennen:'
-      const input = window.prompt(promptTitle, currentName)
+      const promptTitle = isTskJsonPath(from)
+        ? 'Aufgaben-Datei umbenennen (ohne Endung):'
+        : 'Datei umbenennen (ohne Endung):'
+      const input = window.prompt(promptTitle, fileStemForPrompt(currentName, from))
       if (input === null) return
       let newName: string
       try {
-        newName = isTskJsonPath(from)
-          ? normalizeTskJsonFileNameInput(input)
-          : normalizeRenameFileNameInput(input)
+        newName = resolveRenamedFileName(from, currentName, input)
       } catch (err) {
         window.alert(err instanceof Error ? err.message : 'Ungültiger Dateiname')
         return

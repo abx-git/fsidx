@@ -1,4 +1,4 @@
-import { e2EditorWindowName, openOrFocusNamedWindow } from '../named-window'
+import { navigateFsidxMainTo } from '../named-window'
 
 /** Relativer Workspace-Pfad für ?path= (kein .., kein führendes /). */
 export function normalizeE2EditorPathParam(raw: string | null): string | null {
@@ -17,8 +17,5 @@ export function buildE2EditorTabUrl(relativePath: string): string {
 }
 
 export function openE2EditorTab(relativePath: string): void {
-  openOrFocusNamedWindow(
-    buildE2EditorTabUrl(relativePath),
-    e2EditorWindowName(relativePath),
-  )
+  navigateFsidxMainTo(buildE2EditorTabUrl(relativePath))
 }

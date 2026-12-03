@@ -27,6 +27,16 @@ export function openOrFocusNamedWindow(url: string, windowName: string): Window 
   return child
 }
 
+/** Bearbeiten / Hilfsseiten im gleichen fsidx-Haupttab laden — kein zusätzliches Browser-Tab. */
+export function navigateFsidxMainTo(url: string): void {
+  if (typeof window === 'undefined') return
+  if (window.name === FSIDX_MAIN_WINDOW_NAME) {
+    window.location.assign(url)
+    return
+  }
+  openOrFocusNamedWindow(url, FSIDX_MAIN_WINDOW_NAME)
+}
+
 export function e2EditorWindowName(relativePath: string): string {
   return `fsidx-e2-edit:${safeWindowNamePart(relativePath)}`
 }

@@ -173,6 +173,10 @@ export const E2Embed = forwardRef<E2EmbedHandle, E2EmbedProps>(function E2Embed(
     [requestFlushThen],
   )
 
+  const focusIframe = useCallback(() => {
+    iframeRef.current?.focus({ preventScroll: true })
+  }, [])
+
   useEffect(() => {
     if (status !== 'ready') return
     if (validateJson()) return
@@ -256,10 +260,6 @@ export const E2Embed = forwardRef<E2EmbedHandle, E2EmbedProps>(function E2Embed(
       </p>
     )
   }
-
-  const focusIframe = useCallback(() => {
-    iframeRef.current?.focus({ preventScroll: true })
-  }, [])
 
   return (
     <div

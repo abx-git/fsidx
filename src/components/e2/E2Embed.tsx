@@ -257,8 +257,15 @@ export const E2Embed = forwardRef<E2EmbedHandle, E2EmbedProps>(function E2Embed(
     )
   }
 
+  const focusIframe = useCallback(() => {
+    iframeRef.current?.focus({ preventScroll: true })
+  }, [])
+
   return (
-    <div className={`relative min-h-0 flex-1 overflow-hidden bg-zinc-100 dark:bg-zinc-900 ${className}`}>
+    <div
+      className={`relative min-h-0 flex-1 overflow-hidden bg-zinc-100 dark:bg-zinc-900 ${className}`}
+      onPointerDown={focusIframe}
+    >
       {status === 'loading' && (
         <p className="pointer-events-none absolute inset-x-0 top-2 z-10 text-center text-xs text-zinc-500">
           E2-Board wird geladen…
@@ -268,7 +275,8 @@ export const E2Embed = forwardRef<E2EmbedHandle, E2EmbedProps>(function E2Embed(
         ref={iframeRef}
         src={embedSrc}
         title="E2 Domänenmodell"
-        className="h-full min-h-0 w-full flex-1 border-0"
+        tabIndex={0}
+        className="h-full min-h-0 w-full flex-1 border-0 outline-none"
         sandbox={E2_IFRAME_SANDBOX}
         allow="clipboard-read; clipboard-write"
         referrerPolicy="no-referrer"

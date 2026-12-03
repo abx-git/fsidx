@@ -3,6 +3,7 @@ import { ArrowLeft, Loader2, PenLine, Save } from 'lucide-react'
 import { E2Embed, type E2EmbedHandle } from '../components/e2/E2Embed'
 import { useE2File } from '../hooks/useE2File'
 import { normalizeE2EditorPathParam } from '../lib/e2/e2-editor-tab'
+import { FSIDX_MAIN_WINDOW_NAME } from '../lib/named-window'
 import { postE2Saved } from '../lib/e2/e2-save-broadcast'
 import {
   fileSourcesFromRootHandle,
@@ -158,6 +159,7 @@ export function E2EditPage() {
           )}
           <a
             href={homeUrl}
+            target={FSIDX_MAIN_WINDOW_NAME}
             className="inline-flex items-center gap-1 rounded-lg border border-zinc-300 px-2 py-1 text-xs dark:border-zinc-600"
           >
             <ArrowLeft className="h-3.5 w-3.5" />

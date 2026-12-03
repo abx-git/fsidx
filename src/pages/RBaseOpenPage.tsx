@@ -6,6 +6,7 @@ import {
   RBASE_APP_ORIGIN,
   RBASE_PENDING_LOC_STORAGE_KEY,
 } from '../lib/r-base/r-base-app-link'
+import { FSIDX_MAIN_WINDOW_NAME } from '../lib/named-window'
 import {
   datasetFolderFromMetaPath,
   isRBaseProjectConfigPath,
@@ -95,7 +96,11 @@ export function RBaseOpenPage() {
     return (
       <div className="mx-auto max-w-lg p-6">
         <p className="mb-4 text-red-700 dark:text-red-400">{bootError}</p>
-        <a href={backHref} className="text-sm text-sky-700 underline dark:text-sky-300">
+        <a
+          href={backHref}
+          target={FSIDX_MAIN_WINDOW_NAME}
+          className="text-sm text-sky-700 underline dark:text-sky-300"
+        >
           Zurück zu fsidx
         </a>
       </div>
@@ -107,6 +112,7 @@ export function RBaseOpenPage() {
       <header className="flex items-center gap-3 border-b border-zinc-200 bg-white px-4 py-3 dark:border-zinc-800 dark:bg-zinc-900">
         <a
           href={backHref}
+          target={FSIDX_MAIN_WINDOW_NAME}
           className="inline-flex items-center gap-1 rounded-lg border border-zinc-300 px-2 py-1 text-sm dark:border-zinc-600"
         >
           <ArrowLeft className="h-4 w-4" />

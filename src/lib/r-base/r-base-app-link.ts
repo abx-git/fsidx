@@ -1,3 +1,5 @@
+import { openOrFocusNamedWindow, openRBaseAppWindow, rBaseOpenWindowName } from '../named-window'
+
 export const RBASE_APP_ORIGIN =
   (import.meta.env.VITE_RBASE_APP_ORIGIN as string | undefined)?.replace(/\/$/, '') ??
   'https://abx-git.github.io/r-base/'
@@ -12,7 +14,7 @@ export function buildRBaseOpenTabUrl(metaOrProjectPath: string): string {
 }
 
 export function openRBaseOpenTab(relativePath: string): void {
-  window.open(buildRBaseOpenTabUrl(relativePath), '_blank', 'noopener,noreferrer')
+  openOrFocusNamedWindow(buildRBaseOpenTabUrl(relativePath), rBaseOpenWindowName(relativePath))
 }
 
 export function openRBaseApp(locId?: string | null): void {
@@ -23,7 +25,7 @@ export function openRBaseApp(locId?: string | null): void {
       /* quota / private mode */
     }
   }
-  window.open(RBASE_APP_ORIGIN, '_blank', 'noopener,noreferrer')
+  openRBaseAppWindow(RBASE_APP_ORIGIN)
 }
 
 /** Relativer Workspace-Pfad für ?path= */

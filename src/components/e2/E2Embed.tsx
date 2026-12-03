@@ -18,6 +18,7 @@ import {
   e2EmbedOrigin,
   parseE2EmbedMessage,
 } from '../../lib/e2/e2-embed'
+import { shouldPushHostJsonToEmbed, type E2HostJsonPushMode } from '../../lib/e2/e2-embed-host'
 import { E2_MIN_HOST_PROTOCOL_VERSION } from '../../lib/e2/e2-schema-constants'
 import { isE2BoardSnapshotText } from '../../lib/e2/e2-board-paths'
 
@@ -33,12 +34,21 @@ interface E2EmbedProps {
   hostFileId: string
   json: string
   canWrite: boolean
+  /** session: kein erneutes embed-load aus React-Props nach Autosave (Bearbeiten-Tab). */
+  hostJsonPushMode?: E2HostJsonPushMode
   className?: string
   onJsonChange?: (json: string, hostFileId: string, reason: 'autosave' | 'flush') => void
 }
 
 export const E2Embed = forwardRef<E2EmbedHandle, E2EmbedProps>(function E2Embed(
-  { hostFileId, json, canWrite, className = '', onJsonChange },
+  {
+    hostFileId,
+    json,
+    canWrite,
+    hostJsonPushMode = 'follow-parent',
+    className = '',
+    onJsonChange,
+  },
   ref,
 ) {
   const iframeRef = useRef<HTMLIFrameElement>(null)
@@ -46,12 +56,15 @@ export const E2Embed = forwardRef<E2EmbedHandle, E2EmbedProps>(function E2Embed(
   const hostFileIdRef = useRef(hostFileId)
   const readyRef = useRef(false)
   const embedDirtyRef = useRef(false)
-  const lastSentJsonRef = useRef<string | null>(null)
+  const sessionBootstrappedRef = useRef(false)
+  const lastPushedParentJsonRef = useRef<string | null>(null)
   const origin = e2EmbedOrigin()
   const embedSrc = useMemo(() => buildE2EmbedUrl(canWrite), [canWrite])
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
   const [error, setError] = useState<string | null>(null)
   const flushWaiterRef = useRef<(() => void) | null>(null)
+  const onJsonChangeRef = useRef(onJsonChange)
+  onJsonChangeRef.current = onJsonChange
 
   useEffect(() => {
     jsonRef.current = json
@@ -80,7 +93,8 @@ export const E2Embed = forwardRef<E2EmbedHandle, E2EmbedProps>(function E2Embed(
 
   useEffect(() => {
     readyRef.current = false
-    lastSentJsonRef.current = null
+    lastPushedParentJsonRef.current = null
+    sessionBootstrappedRef.current = false
     embedDirtyRef.current = false
     setStatus('loading')
     setError(null)
@@ -103,9 +117,30 @@ export const E2Embed = forwardRef<E2EmbedHandle, E2EmbedProps>(function E2Embed(
       editable: canWrite,
       autosave: canWrite,
     })
-    lastSentJsonRef.current = jsonRef.current
+    lastPushedParentJsonRef.current = jsonRef.current
+    sessionBootstrappedRef.current = true
     embedDirtyRef.current = false
   }, [canWrite, postToIframe, validateJson])
+
+  const sendLoadRef = useRef(sendLoad)
+  sendLoadRef.current = sendLoad
+
+  const maybePushParentJson = useCallback(() => {
+    if (
+      !shouldPushHostJsonToEmbed({
+        mode: hostJsonPushMode,
+        parentJson: json,
+        lastPushedParentJson: lastPushedParentJsonRef.current,
+        sessionBootstrapped: sessionBootstrappedRef.current,
+        embedDirty: embedDirtyRef.current,
+        ready: readyRef.current,
+      })
+    ) {
+      return
+    }
+    jsonRef.current = json
+    sendLoadRef.current()
+  }, [hostJsonPushMode, json])
 
   const requestFlushThen = useCallback(
     (next: () => void) => {
@@ -139,16 +174,12 @@ export const E2Embed = forwardRef<E2EmbedHandle, E2EmbedProps>(function E2Embed(
   )
 
   useEffect(() => {
-    if (!readyRef.current || status !== 'ready') return
+    if (status !== 'ready') return
     if (validateJson()) return
-    if (embedDirtyRef.current) return
-    if (lastSentJsonRef.current === json) return
-    sendLoad()
-  }, [json, sendLoad, status, validateJson])
+    maybePushParentJson()
+  }, [json, status, validateJson, maybePushParentJson])
 
   useEffect(() => {
-    if (status === 'error') return
-
     const onMessage = (evt: MessageEvent) => {
       if (evt.origin !== origin) return
       if (evt.source !== iframeRef.current?.contentWindow) return
@@ -166,13 +197,12 @@ export const E2Embed = forwardRef<E2EmbedHandle, E2EmbedProps>(function E2Embed(
         }
         readyRef.current = true
         setStatus('ready')
-        sendLoad()
+        maybePushParentJson()
         return
       }
 
       if (msg.type === EMBED_DIRTY_MESSAGE) {
-        const dirty = Boolean((msg as { dirty?: unknown }).dirty)
-        embedDirtyRef.current = dirty
+        embedDirtyRef.current = Boolean((msg as { dirty?: unknown }).dirty)
         return
       }
 
@@ -183,9 +213,8 @@ export const E2Embed = forwardRef<E2EmbedHandle, E2EmbedProps>(function E2Embed(
           reason?: 'autosave' | 'flush'
         }
         if (typeof doc.json !== 'string' || typeof doc.hostFileId !== 'string') return
-        lastSentJsonRef.current = doc.json
         jsonRef.current = doc.json
-        onJsonChange?.(doc.json, doc.hostFileId, doc.reason ?? 'autosave')
+        onJsonChangeRef.current?.(doc.json, doc.hostFileId, doc.reason ?? 'autosave')
         if (doc.reason === 'flush') {
           embedDirtyRef.current = false
         }
@@ -204,7 +233,7 @@ export const E2Embed = forwardRef<E2EmbedHandle, E2EmbedProps>(function E2Embed(
 
     window.addEventListener('message', onMessage)
     return () => window.removeEventListener('message', onMessage)
-  }, [status, origin, onJsonChange, postToIframe, sendLoad])
+  }, [origin, postToIframe, maybePushParentJson])
 
   const prevHostRef = useRef(hostFileId)
   useEffect(() => {
@@ -213,9 +242,12 @@ export const E2Embed = forwardRef<E2EmbedHandle, E2EmbedProps>(function E2Embed(
     prevHostRef.current = hostFileId
     if (!readyRef.current) return
     requestFlushThen(() => {
-      if (previous !== hostFileIdRef.current) sendLoad()
+      if (previous !== hostFileIdRef.current) {
+        jsonRef.current = json
+        maybePushParentJson()
+      }
     })
-  }, [hostFileId, requestFlushThen, sendLoad])
+  }, [hostFileId, json, requestFlushThen, maybePushParentJson])
 
   if (status === 'error' || error) {
     return (

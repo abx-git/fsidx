@@ -190,6 +190,7 @@ export function E2EditPage() {
             hostFileId={targetPath}
             json={e2.json}
             canWrite
+            hostJsonPushMode="session"
             onJsonChange={handleJsonChange}
             className="min-h-0 flex-1"
           />

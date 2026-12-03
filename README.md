@@ -67,7 +67,7 @@ projekt/phase/
 ### E2 Domänenmodell (`*.e2.json`)
 
 - **[E2](https://github.com/abx-git/E2)** (Event Storming, DDD, BDD, …) — **nicht** dasselbe wie **ET2** (Aufgaben / `*.tsk.json`).
-- Anlegen: **Anlegen → E2-Board** (leeres Board). In fsidx nur **Vorschau** (read-only-Embed); **Bearbeiten** über **„In E2 bearbeiten…“** (Toolbar, Kontextmenü oder Detailpanel) → eigener Tab (`e2-edit.html?path=…`) pro Datei — Kontextmenü/Kopieren/Einfügen und WYSIWYG-Beschreibungen im Tab nutzen Host-Protokoll v1 ohne unnötiges Neu-Laden nach Autosave.
+- Anlegen: **Anlegen → E2-Board** (leeres Board). In fsidx nur **Vorschau** (read-only-Embed); **Bearbeiten** über **„In E2 bearbeiten…“** (Toolbar, Kontextmenü oder Detailpanel) → eigener Tab (`e2-edit.html?path=…`) pro Datei. Im Bearbeiten-Tab bleibt die E2-Instanz in einer **Session** aktiv (kein erneutes `embed-load` nach Autosave), damit WYSIWYG und Attributeigenschaften nicht zurückgesetzt werden.
 - Pro Tab genau **eine** `.e2.json`; Speichern/Autosave nur in diese Datei (kein Überschreiben anderer Dateien). Mehrere Tabs = mehrere Boards parallel. fsidx-Vorschau aktualisiert sich per Broadcast nach Speichern.
 - Host-Protokoll v1 ab E2 **0.2.3**; Workspace-Handle muss im gleichen Browser wie fsidx vergeben sein (IndexedDB).
 - Optional: `VITE_E2_EMBED_ORIGIN` (Default `https://abx-git.github.io/E2`) für eine andere E2-Instanz.

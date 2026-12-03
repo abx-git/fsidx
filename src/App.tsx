@@ -498,8 +498,8 @@ function App() {
   useEffect(() => {
     return subscribeE2Saved((msg) => {
       if (!fileSources || !canWrite) return
-      if (activeE2Path && msg.path === activeE2Path) void e2File.reload()
-      if (e2PinnedPath && msg.path === e2PinnedPath) void e2PinnedFile.reload()
+      // Kein e2File.reload in der Vorschau — ein neues embed-load setzt den E2-Store zurück
+      // (Kontextmenü/Attribute). Bearbeiten läuft in e2-edit.html mit hostJsonPushMode session.
       void (async () => {
         try {
           const text = await readTextFromStore(fileSources, msg.path)
@@ -516,7 +516,7 @@ function App() {
         }
       })()
     })
-  }, [activeE2Path, e2PinnedPath, canWrite, e2File, e2PinnedFile, fileSources, registerSidecarFile])
+  }, [canWrite, fileSources, registerSidecarFile])
 
   const [linkDraft, setLinkDraft] = useState<FsidxLinkFile | null>(null)
   const [linkSaving, setLinkSaving] = useState(false)

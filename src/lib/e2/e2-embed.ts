@@ -39,7 +39,7 @@ export function e2EmbedOrigin(): string {
 }
 
 /** Bump when fsidx needs a newer E2 /embed UI (iframe cache bust). */
-const E2_EMBED_UI_REV = '4'
+const E2_EMBED_UI_REV = '5'
 
 export function buildE2EmbedUrl(canWrite: boolean): string {
   const params = new URLSearchParams({

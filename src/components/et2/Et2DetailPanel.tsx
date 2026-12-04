@@ -1,6 +1,6 @@
 import { CheckSquare, ExternalLink, Loader2, Maximize2, Minimize2 } from 'lucide-react'
 import { createPortal } from 'react-dom'
-import { Et2BoardRootsPreview } from './Et2BoardRootsPreview'
+import { Et2BoardOutline } from './Et2BoardOutline'
 import { openEt2EditorTab } from '../../lib/et2/et2-editor-tab'
 
 interface Et2DetailPanelProps {
@@ -79,7 +79,7 @@ export function Et2DetailPanel({
             {loadError}
           </p>
         )}
-        {!loading && !loadError && <Et2BoardRootsPreview json={json} />}
+        {!loading && !loadError && <Et2BoardOutline json={json} readOnly />}
       </div>
     </div>
   )

@@ -545,12 +545,10 @@ function App() {
   const drawioFile = useDrawioFile(activeDrawioPath, fileSources)
   const e2File = useE2File(activeE2Path, fileSources)
   const et2File = useEt2File(activeEt2Path, fileSources)
-  const e2PinnedPath =
-    fileView?.viewer === 'e2-board' && viewerPinned ? fileView.path : null
-  const et2PinnedPath =
-    fileView?.viewer === 'et2-board' && viewerPinned ? fileView.path : null
-  const e2PinnedFile = useE2File(e2PinnedPath, fileSources)
-  const et2PinnedFile = useEt2File(et2PinnedPath, fileSources)
+  const e2BoardViewPath = fileView?.viewer === 'e2-board' ? fileView.path : null
+  const et2BoardViewPath = fileView?.viewer === 'et2-board' ? fileView.path : null
+  const e2BoardViewFile = useE2File(e2BoardViewPath, fileSources)
+  const et2BoardViewFile = useEt2File(et2BoardViewPath, fileSources)
   const rBaseViewPath = fileView?.viewer === 'r-base' ? fileView.path : null
   const rBaseViewFile = useRBaseFile(rBaseViewPath, fileSources)
 
@@ -1291,28 +1289,40 @@ function App() {
 
   const e2BoardViewerProps = useMemo(
     () =>
-      e2PinnedPath
+      e2BoardViewPath
         ? {
-            json: e2PinnedFile.json,
-            loading: e2PinnedFile.loading,
-            error: e2PinnedFile.error,
+            json: e2BoardViewFile.json,
+            loading: e2BoardViewFile.loading,
+            error: e2BoardViewFile.error,
             canWrite,
           }
         : null,
-    [e2PinnedPath, e2PinnedFile.json, e2PinnedFile.loading, e2PinnedFile.error, canWrite],
+    [
+      e2BoardViewPath,
+      e2BoardViewFile.json,
+      e2BoardViewFile.loading,
+      e2BoardViewFile.error,
+      canWrite,
+    ],
   )
 
   const et2BoardViewerProps = useMemo(
     () =>
-      et2PinnedPath
+      et2BoardViewPath
         ? {
-            json: et2PinnedFile.json,
-            loading: et2PinnedFile.loading,
-            error: et2PinnedFile.error,
+            json: et2BoardViewFile.json,
+            loading: et2BoardViewFile.loading,
+            error: et2BoardViewFile.error,
             canWrite,
           }
         : null,
-    [et2PinnedPath, et2PinnedFile.json, et2PinnedFile.loading, et2PinnedFile.error, canWrite],
+    [
+      et2BoardViewPath,
+      et2BoardViewFile.json,
+      et2BoardViewFile.loading,
+      et2BoardViewFile.error,
+      canWrite,
+    ],
   )
 
   const rBaseViewerProps = useMemo(

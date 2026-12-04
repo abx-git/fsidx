@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowLeft, CheckSquare, Loader2, Save } from 'lucide-react'
+import { ArrowLeft, CheckSquare, ChevronDown, ChevronRight, Loader2, Save } from 'lucide-react'
 import { useEt2File } from '../hooks/useEt2File'
 import { normalizeEt2EditorPathParam } from '../lib/et2/et2-editor-tab'
 import { isEt2BoardSnapshotText } from '../lib/et2/et2-board-paths'
+import { Et2BoardOutline } from '../components/et2/Et2BoardOutline'
 import { FSIDX_MAIN_WINDOW_NAME } from '../lib/named-window'
 import {
   fileSourcesFromRootHandle,
@@ -25,6 +26,7 @@ export function Et2EditPage() {
   const [booting, setBooting] = useState(true)
   const [draft, setDraft] = useState('')
   const [editError, setEditError] = useState<string | null>(null)
+  const [jsonSourceOpen, setJsonSourceOpen] = useState(false)
 
   const et2 = useEt2File(targetPath, fileSources)
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -169,7 +171,7 @@ export function Et2EditPage() {
         </p>
       )}
 
-      <main className="flex min-h-0 flex-1 flex-col overflow-hidden p-2">
+      <main className="flex min-h-0 flex-1 flex-col overflow-hidden">
         {!targetPath || bootError ? (
           <p className="m-4 text-sm text-red-700 dark:text-red-300">{bootError ?? 'Kein Ziel.'}</p>
         ) : booting || et2.loading ? (
@@ -179,17 +181,38 @@ export function Et2EditPage() {
           </p>
         ) : et2.error ? (
           <p className="m-4 text-sm text-red-700 dark:text-red-300">{et2.error}</p>
-        ) : !canWrite ? (
-          <pre className="min-h-0 flex-1 overflow-auto rounded-lg border border-zinc-200 bg-white p-2 font-mono text-xs dark:border-zinc-700 dark:bg-zinc-900">
-            {draft}
-          </pre>
         ) : (
-          <textarea
-            className="min-h-0 flex-1 resize-none rounded-lg border border-zinc-200 bg-white p-2 font-mono text-xs dark:border-zinc-700 dark:bg-zinc-900"
-            value={draft}
-            spellCheck={false}
-            onChange={(e) => handleDraftChange(e.target.value)}
-          />
+          <div className="flex min-h-0 flex-1 flex-col">
+            <div className="min-h-0 flex-1 overflow-hidden rounded-lg border border-zinc-200 bg-white dark:border-zinc-700 dark:bg-zinc-900">
+              <Et2BoardOutline
+                json={draft}
+                readOnly={!canWrite}
+                onJsonChange={canWrite ? handleDraftChange : undefined}
+              />
+            </div>
+            {canWrite && (
+              <details
+                className="shrink-0 border-t border-zinc-200 dark:border-zinc-800"
+                open={jsonSourceOpen}
+                onToggle={(e) => setJsonSourceOpen((e.target as HTMLDetailsElement).open)}
+              >
+                <summary className="flex cursor-pointer list-none items-center gap-1 px-3 py-2 text-xs font-medium text-zinc-600 dark:text-zinc-400 [&::-webkit-details-marker]:hidden">
+                  {jsonSourceOpen ? (
+                    <ChevronDown className="h-3.5 w-3.5" />
+                  ) : (
+                    <ChevronRight className="h-3.5 w-3.5" />
+                  )}
+                  JSON-Quelltext (erweitert)
+                </summary>
+                <textarea
+                  className="max-h-48 min-h-[6rem] w-full resize-y border-t border-zinc-200 bg-zinc-50 p-2 font-mono text-xs dark:border-zinc-700 dark:bg-zinc-950"
+                  value={draft}
+                  spellCheck={false}
+                  onChange={(e) => handleDraftChange(e.target.value)}
+                />
+              </details>
+            )}
+          </div>
         )}
       </main>
     </div>

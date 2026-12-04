@@ -3,7 +3,10 @@ import { isEt2BoardSnapshot } from '../../types/et2-legacy'
 export const ET2_JSON_SUFFIX = '.et2.json'
 
 export function isEt2JsonPath(path: string): boolean {
-  return path.toLowerCase().endsWith(ET2_JSON_SUFFIX)
+  const lower = path.toLowerCase()
+  if (lower.endsWith(ET2_JSON_SUFFIX)) return true
+  const base = lower.split('/').pop() ?? lower
+  return base === 'et2-board.json'
 }
 
 export function et2FileName(title: string): string {

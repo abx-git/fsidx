@@ -6,6 +6,7 @@ describe('et2-board-paths', () => {
   it('erkennt .et2.json case-insensitiv', () => {
     expect(isEt2JsonPath('foo/bar.ET2.JSON')).toBe(true)
     expect(isEt2JsonPath('other.json')).toBe(false)
+    expect(isEt2JsonPath('exports/et2-board.json')).toBe(true)
   })
 
   it('validiert Board-JSON', () => {

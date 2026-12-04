@@ -90,7 +90,7 @@ export function FileViewerRouter({
       ? 'Link-Datei ungültig (fsidx-link-v1).'
       : null
 
-  if (target.viewer === 'e2-board' && e2Board) {
+  if (target.viewer === 'e2-board') {
     return (
       <E2BoardViewer
         fileName={target.name}
@@ -98,12 +98,19 @@ export function FileViewerRouter({
         onClose={onClose}
         showBackButton={showBackButton}
         fillHeight={fillHeight}
-        e2={e2Board}
+        e2={
+          e2Board ?? {
+            json: '',
+            loading: true,
+            error: null,
+            canWrite: false,
+          }
+        }
       />
     )
   }
 
-  if (target.viewer === 'et2-board' && et2Board) {
+  if (target.viewer === 'et2-board') {
     return (
       <Et2BoardViewer
         fileName={target.name}
@@ -111,7 +118,14 @@ export function FileViewerRouter({
         onClose={onClose}
         showBackButton={showBackButton}
         fillHeight={fillHeight}
-        et2={et2Board}
+        et2={
+          et2Board ?? {
+            json: '',
+            loading: true,
+            error: null,
+            canWrite: false,
+          }
+        }
       />
     )
   }

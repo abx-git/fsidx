@@ -22,6 +22,8 @@ import { fsidxFileDragMime } from '../lib/move-workspace'
 import type { ContextMenuTarget } from './FileContextMenu'
 import { scopeVaultRoot, shouldHideFromFileList } from '../lib/vault/vault-paths'
 import { getVaultOpaqueOnDiskCount, isVaultUnlocked } from '../lib/vault/vault-session'
+import type { GitClientState } from '../hooks/useGitClient'
+import { GitScopeToolsButton, GitScopeToolsDialog } from './git/GitScopeToolsDialog'
 
 interface FileBrowserProps {
   rootName: string
@@ -67,6 +69,7 @@ interface FileBrowserProps {
   onToggleScopeBookmark?: () => void
   onBookmarkActivate?: (bookmark: WorkspaceBookmark) => void
   onBookmarkRemove?: (id: string) => void
+  gitClient?: GitClientState | null
 }
 
 const VIRTUAL_LIST_MIN = 80
@@ -119,7 +122,9 @@ export function FileBrowser({
   onToggleScopeBookmark,
   onBookmarkActivate,
   onBookmarkRemove,
+  gitClient,
 }: FileBrowserProps) {
+  const [gitToolsOpen, setGitToolsOpen] = useState(false)
   const [fileDropActive, setFileDropActive] = useState(false)
   const fileDropDepth = useRef(0)
   const entriesByParentFallback = useMemo(() => groupEntriesByParent(entries), [entries])
@@ -131,6 +136,18 @@ export function FileBrowser({
   const inVaultScope = workspaceIsVault || activeVaultRoot !== null
   const scopeVaultLocked = inVaultScope && !isVaultUnlocked(vaultRootKey)
   const scopeVaultOpen = inVaultScope && isVaultUnlocked(vaultRootKey)
+
+  const gitToolsSlot = useMemo(() => {
+    if (!gitClient) return null
+    return (
+      <GitScopeToolsButton
+        workspaceRootName={rootName}
+        scopePath={scopePath}
+        gitClient={gitClient}
+        onOpen={() => setGitToolsOpen(true)}
+      />
+    )
+  }, [gitClient, rootName, scopePath])
 
   const isExternalFileDrag = useCallback((dt: DataTransfer) => {
     if (!dt.types.includes('Files')) return false
@@ -398,6 +415,7 @@ export function FileBrowser({
           vaultRoots={vaultRoots}
           onRefreshScope={onRefreshScope}
           refreshingScope={refreshingScope}
+          gitTools={gitToolsSlot}
         />
       )}
       {!inSearch && onToggleScopeBookmark && onBookmarkActivate && onBookmarkRemove && (
@@ -476,6 +494,7 @@ export function FileBrowser({
               onSelectScope={onNavigate}
               variant="compact"
               vaultRoots={vaultRoots}
+              gitTools={gitToolsSlot}
             />
             <p className="border-b border-zinc-200 px-3 py-2 text-sm text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
               {searchResults.length} Treffer für &quot;{searchQuery}&quot;
@@ -515,6 +534,17 @@ export function FileBrowser({
           </ul>
         )}
       </div>
+
+      {gitClient && gitToolsOpen && (
+        <GitScopeToolsDialog
+          open={gitToolsOpen}
+          onClose={() => setGitToolsOpen(false)}
+          workspaceRootName={rootName}
+          scopePath={scopePath}
+          gitClient={gitClient}
+          onPathsSaved={() => gitClient.refresh()}
+        />
+      )}
     </section>
   )
 }

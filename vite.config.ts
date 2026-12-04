@@ -4,6 +4,7 @@ import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import { fsidxPwaScopePlugin } from './vite-plugins/fsidx-pwa-scope.js'
+import { fsidxGitBridgePlugin } from './vite-plugins/fsidx-git-bridge.js'
 
 const appName = 'LocalDir Index'
 const appShortName = 'fsidx'
@@ -79,6 +80,7 @@ export default defineConfig({
       },
     }),
     fsidxPwaScopePlugin(),
+    fsidxGitBridgePlugin(),
   ],
   build: {
     rollupOptions: {

@@ -104,6 +104,7 @@ import {
 import type { FsidxLinkFile } from './types/link-file'
 import { TreeNav } from './components/TreeNav'
 import { FileBrowser } from './components/FileBrowser'
+import { useGitClient } from './hooks/useGitClient'
 import { DetailPanel } from './components/DetailPanel'
 import { Welcome } from './components/Welcome'
 import { MetadataEditor } from './components/MetadataEditor'
@@ -194,6 +195,8 @@ function App() {
     replaceManifest,
     refreshCurrentScope,
   } = useFileIndex()
+
+  const gitClient = useGitClient(fileSources, manifest?.rootName ?? 'Workspace')
 
   const [scopeRefreshing, setScopeRefreshing] = useState(false)
   const handleRefreshScope = useCallback(() => {
@@ -2307,6 +2310,7 @@ function App() {
       onToggleScopeBookmark={handleToggleScopeBookmark}
       onBookmarkActivate={handleBookmarkActivate}
       onBookmarkRemove={removeBookmark}
+      gitClient={manifest ? gitClient : null}
     />
   )
 

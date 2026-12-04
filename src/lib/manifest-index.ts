@@ -1,15 +1,25 @@
 import type { IndexEntry } from '../types'
 import { groupEntriesByParent } from './manifest-children'
+import {
+  buildMetadataSearchIndex,
+  type MetadataSearchIndex,
+  type MetadataSearchIndexOptions,
+} from './metadata-search-index'
 
 export type ManifestIndexes = {
   byParent: Map<string, IndexEntry[]>
   byPath: Map<string, IndexEntry>
   byId: Map<string, IndexEntry>
   filePaths: Set<string>
+  /** Inverted metadata-only search index (no file bodies). */
+  metadataSearch: MetadataSearchIndex
 }
 
 /** Einmalige Ableitungen aus `entries` — für Listen, Suche und Sidecars. */
-export function buildManifestIndexes(entries: IndexEntry[]): ManifestIndexes {
+export function buildManifestIndexes(
+  entries: IndexEntry[],
+  searchOptions?: MetadataSearchIndexOptions,
+): ManifestIndexes {
   const byParent = groupEntriesByParent(entries)
   const byPath = new Map<string, IndexEntry>()
   const byId = new Map<string, IndexEntry>()
@@ -19,7 +29,8 @@ export function buildManifestIndexes(entries: IndexEntry[]): ManifestIndexes {
     byId.set(e.id, e)
     if (e.kind === 'file') filePaths.add(e.path)
   }
-  return { byParent, byPath, byId, filePaths }
+  const metadataSearch = buildMetadataSearchIndex(entries, searchOptions)
+  return { byParent, byPath, byId, filePaths, metadataSearch }
 }
 
 /** Alle Einträge unter einem Scope (inkl. Unterordner), ohne den ganzen Workspace zu scannen. */

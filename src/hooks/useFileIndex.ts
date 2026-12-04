@@ -18,6 +18,7 @@ import { reconcileLockedVaultsInManifest } from '../lib/vault/vault-refresh'
 import { lockAllVaults } from '../lib/vault/vault-session'
 import { resetIdCounter } from '../lib/id'
 import { searchEntries } from '../lib/search'
+import { searchMetadataIndex } from '../lib/metadata-search-index'
 import {
   et2SearchHitToIndexEntry,
   listEt2TaskPathsFromEntries,
@@ -88,8 +89,14 @@ export function useFileIndex() {
   const indexFlushTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const manifestIndexes = useMemo(
-    () => (manifest ? buildManifestIndexes(manifest.entries) : null),
-    [manifest],
+    () =>
+      manifest
+        ? buildManifestIndexes(manifest.entries, {
+            rbaseRoots: fileSources?.rbaseRoots,
+            vaultRoots: fileSources?.vaultRoots,
+          })
+        : null,
+    [manifest, fileSources?.rbaseRoots, fileSources?.vaultRoots],
   )
 
   const currentNode = useMemo(() => {
@@ -120,16 +127,29 @@ export function useFileIndex() {
     const scopedEntries = manifestIndexes
       ? collectEntriesInScope(manifestIndexes.byParent, currentPath)
       : manifest.entries.filter((e) => isEntryInScope(e.path, currentPath))
+    const scopePathSet = new Set(scopedEntries.map((e) => e.path))
     const scopedEt2Hits = et2TaskHits.filter((h) => isEntryInScope(h.relativePath.split('#')[0], currentPath))
     const et2Hits = searchEt2Tasks(scopedEt2Hits, searchQuery, taskTitlesRef.current)
     const fromTasks = et2Hits.map(et2SearchHitToIndexEntry)
 
+    const metadataSearchOpts = {
+      query: searchQuery,
+      scopePaths: scopePathSet,
+    } as const
+
     if (searchTasksOnly) {
-      const bundleFiles = searchEntries(
-        scopedEntries.filter(
-          (e) => e.kind === 'file' && (isTskJsonPath(e.path) || isTasksBundlePath(e.path) || isTaskFilePath(e.path)),
-        ),
-        { query: searchQuery },
+      const bundleFiles = (
+        manifestIndexes
+          ? searchMetadataIndex(
+              manifestIndexes.metadataSearch,
+              manifestIndexes.byPath,
+              metadataSearchOpts,
+            )
+          : searchEntries(scopedEntries, { query: searchQuery })
+      ).filter(
+        (e) =>
+          e.kind === 'file' &&
+          (isTskJsonPath(e.path) || isTasksBundlePath(e.path) || isTaskFilePath(e.path)),
       )
       const seen = new Set(fromTasks.map((e) => e.path.split('#')[0]))
       for (const f of bundleFiles) {
@@ -141,7 +161,15 @@ export function useFileIndex() {
       return fromTasks
     }
 
-    const fileResults = searchEntries(scopedEntries, { query: searchQuery }).filter(
+    const fileResults = (
+      manifestIndexes
+        ? searchMetadataIndex(
+            manifestIndexes.metadataSearch,
+            manifestIndexes.byPath,
+            metadataSearchOpts,
+          )
+        : searchEntries(scopedEntries, { query: searchQuery })
+    ).filter(
       (e) =>
         !isTaskFilePath(e.path) &&
         !isTasksBundlePath(e.path) &&

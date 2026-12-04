@@ -1,4 +1,4 @@
-import { isDarkmarkProjectMarkerPath } from './darkmark-paths'
+import { darkmarkRootFromMarkerPath, isDarkmarkMarkerPath } from './darkmark-paths'
 
 /** Relativer Pfad zum Darkmark-Workspace-Stamm (Ordner mit darkmark.project.json). */
 export type DarkmarkRoots = Set<string>
@@ -7,9 +7,8 @@ export function inferDarkmarkRootsFromMarkerEntries(entryPaths: readonly string[
   const roots = new Set<string>()
   for (const raw of entryPaths) {
     const path = raw.replace(/\\/g, '/')
-    if (!isDarkmarkProjectMarkerPath(path)) continue
-    const slash = path.lastIndexOf('/')
-    roots.add(slash < 0 ? '' : path.slice(0, slash))
+    if (!isDarkmarkMarkerPath(path)) continue
+    roots.add(darkmarkRootFromMarkerPath(path))
   }
   return [...roots]
 }

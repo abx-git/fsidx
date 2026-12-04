@@ -60,6 +60,7 @@ import {
 import { workspaceHasLegacyEt2 } from './lib/et2/is-et2-internal'
 import { buildEt2TaskCountIndex } from './lib/et2/scan-folder-tasks'
 import { sanitizeScopePath } from './lib/scope-sanitize'
+import { mergeWorkspaceSpecialRoots } from './lib/workspace-special-roots'
 import { LegacyTaskNotice } from './components/et2/LegacyTaskNotice'
 import { taskContainerDir } from './lib/workspace-scope'
 import { looksLikeOpaqueId } from './lib/et2/display-title'
@@ -209,6 +210,15 @@ function App() {
 
   const gitClient = useGitClient(fileSources, manifest?.rootName ?? 'Workspace')
 
+  const workspaceSpecialRoots = useMemo(
+    () =>
+      mergeWorkspaceSpecialRoots(
+        manifest?.entries.map((e) => e.path) ?? [],
+        fileSources ?? undefined,
+      ),
+    [manifest, fileSources],
+  )
+
   const [scopeRefreshing, setScopeRefreshing] = useState(false)
   const handleRefreshScope = useCallback(() => {
     if (!fileSources) return
@@ -226,20 +236,20 @@ function App() {
   }, [handleRefreshScope])
 
   const embeddedRBaseRoot = useMemo(() => {
-    const roots = fileSources?.rbaseRoots ?? []
+    const roots = workspaceSpecialRoots.rbaseRoots
     if (!roots.length) return null
     const norm = currentPath.replace(/\\/g, '/')
     const scoped = scopeRBaseRoot(norm, roots)
     if (scoped === null) return null
     return norm === scoped ? scoped : null
-  }, [currentPath, fileSources?.rbaseRoots])
+  }, [currentPath, workspaceSpecialRoots.rbaseRoots])
 
   const browserEntries = useMemo(() => {
     if (!manifest) return []
-    const roots = new Set(fileSources?.rbaseRoots ?? [])
+    const roots = new Set(workspaceSpecialRoots.rbaseRoots)
     if (!roots.size) return manifest.entries
     return manifest.entries.filter((e) => !isRBaseTechnicalEntryPath(e.path, roots))
-  }, [manifest, fileSources?.rbaseRoots])
+  }, [manifest, workspaceSpecialRoots.rbaseRoots])
 
   const setSelectedId = useCallback(
     (id: string | null) => {
@@ -2439,9 +2449,9 @@ function App() {
       onNewEt2Board={() => void handleNewEt2Board(currentPath)}
       onNewRBase={() => void handleNewRBase(currentPath)}
       onUploadFiles={(files) => void handleUploadFilesToScope(currentPath, files)}
-      vaultRoots={fileSources?.vaultRoots}
-      rbaseRoots={fileSources?.rbaseRoots}
-      darkmarkRoots={fileSources?.darkmarkRoots}
+      vaultRoots={workspaceSpecialRoots.vaultRoots}
+      rbaseRoots={workspaceSpecialRoots.rbaseRoots}
+      darkmarkRoots={workspaceSpecialRoots.darkmarkRoots}
       onUnlockVault={(root) => setVaultUnlockTarget(root)}
       onLockVault={handleVaultLock}
       onRefreshScope={fileSources ? handleRefreshScope : undefined}

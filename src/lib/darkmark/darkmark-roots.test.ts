@@ -8,4 +8,14 @@ describe('darkmark-roots', () => {
     ).toEqual(['notes'])
     expect(inferDarkmarkRootsFromMarkerEntries(['darkmark.project.json'])).toEqual([''])
   })
+
+  it('erkennt fsidx-Marker und .darkmark/project.json', () => {
+    expect(
+      inferDarkmarkRootsFromMarkerEntries([
+        'vault/.fsidx-darkmark.json',
+        'notes/.darkmark/project.json',
+        'Other/Darkmark.Project.JSON',
+      ]),
+    ).toEqual(['vault', 'notes', 'Other'])
+  })
 })

@@ -56,6 +56,7 @@ export default defineConfig({
         ],
       },
       workbox: {
+        cleanupOutdatedCaches: true,
         globPatterns: ['**/*.{js,css,html,ico,png,svg,json,woff2}'],
         globIgnores: ['**/e2-edit.html', '**/et2-edit.html', '**/rbase-open.html'],
         navigateFallback: `${baseWithSlash}index.html`,

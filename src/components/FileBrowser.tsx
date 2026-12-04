@@ -160,15 +160,23 @@ export function FileBrowser({
   const scopeVaultLocked = inVaultScope && !isVaultUnlocked(vaultRootKey)
   const scopeVaultOpen = inVaultScope && isVaultUnlocked(vaultRootKey)
 
+  const normPosix = (p: string) => p.replace(/\\/g, '/')
+
+  const vaultRootSet = useMemo(() => {
+    const set = new Set<string>()
+    for (const r of vaultRoots) set.add(normPosix(r))
+    return set
+  }, [vaultRoots])
+
   const rbaseRootSet = useMemo(() => {
     const set = new Set<string>()
-    for (const r of rbaseRoots) set.add(r.replace(/\\/g, '/'))
+    for (const r of rbaseRoots) set.add(normPosix(r))
     return set
   }, [rbaseRoots])
 
   const darkmarkRootSet = useMemo(() => {
     const set = new Set<string>()
-    for (const r of darkmarkRoots) set.add(r.replace(/\\/g, '/'))
+    for (const r of darkmarkRoots) set.add(normPosix(r))
     return set
   }, [darkmarkRoots])
 
@@ -372,7 +380,7 @@ export function FileBrowser({
             })
           }}
           className={`grid w-full grid-cols-[1fr_auto_auto] gap-3 border-b px-3 py-2 text-left text-sm dark:border-zinc-800/80 ${
-            row.kind === 'directory' && vaultRoots.includes(row.path)
+            row.kind === 'directory' && vaultRootSet.has(normPosix(row.path))
               ? 'border-blue-200/80 bg-blue-50/40 hover:bg-blue-50/70 dark:border-blue-900/40 dark:bg-blue-950/25'
               : 'border-zinc-100 hover:bg-zinc-50 dark:hover:bg-zinc-900'
           } ${
@@ -384,11 +392,11 @@ export function FileBrowser({
           }`}
         >
           <span className="flex min-w-0 items-center gap-2">
-            {row.kind === 'directory' && vaultRoots.includes(row.path) ? (
+            {row.kind === 'directory' && vaultRootSet.has(normPosix(row.path)) ? (
               <Shield className="h-4 w-4 shrink-0 text-blue-800" />
-            ) : row.kind === 'directory' && rbaseRootSet.has(row.path) ? (
+            ) : row.kind === 'directory' && rbaseRootSet.has(normPosix(row.path)) ? (
               <Database className="h-4 w-4 shrink-0 text-sky-700 dark:text-sky-400" />
-            ) : row.kind === 'directory' && darkmarkRootSet.has(row.path) ? (
+            ) : row.kind === 'directory' && darkmarkRootSet.has(normPosix(row.path)) ? (
               <DarkmarkIcon className="h-4 w-4 shrink-0 text-violet-800 dark:text-violet-300" />
             ) : row.kind === 'directory' ? (
               <Folder className="h-4 w-4 shrink-0 text-amber-500" />
@@ -406,7 +414,7 @@ export function FileBrowser({
               <File className="h-4 w-4 shrink-0 text-sky-500" />
             )}
             <span className="truncate font-medium text-zinc-800 dark:text-zinc-100">{row.name}</span>
-            {row.kind === 'directory' && vaultRoots.includes(row.path) && (
+            {row.kind === 'directory' && vaultRootSet.has(normPosix(row.path)) && (
               <span
                 className={`shrink-0 rounded px-1 py-px text-[9px] font-semibold uppercase tracking-wide ${
                   isVaultUnlocked(row.path)
@@ -442,7 +450,7 @@ export function FileBrowser({
       onSelectEntry,
       selectedId,
       selectedIds,
-      vaultRoots,
+      vaultRootSet,
       rbaseRootSet,
       darkmarkRootSet,
     ],

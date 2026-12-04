@@ -19,7 +19,7 @@ export function registerFsidxServiceWorker(): void {
   if (!import.meta.env.PROD) return
 
   registerSW({
-    immediate: false,
+    immediate: true,
     onNeedRefresh() {
       notifyUpdate(() => {
         window.location.reload()

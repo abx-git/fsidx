@@ -93,8 +93,8 @@ import { subscribeE2Saved } from './lib/e2/e2-save-broadcast'
 import { useE2File } from './hooks/useE2File'
 import {
   createNewLinkFile,
-  resolveLinkOpenIn,
   normalizeLinkUrl,
+  tryOpenLinkTabFromPath,
   writeLinkFileToStore,
 } from './lib/link/link-file'
 import type { FsidxLinkFile } from './types/link-file'
@@ -694,7 +694,7 @@ function App() {
     [manifest, navigateToPath],
   )
 
-  const openViewer = useCallback(
+  const applyOpenViewer = useCallback(
     (
       viewer: FileViewerKind,
       path: string,
@@ -721,6 +721,32 @@ function App() {
       setSearchQuery('')
     },
     [manifest?.entries, setSelectedId, setSearchQuery],
+  )
+
+  const openViewer = useCallback(
+    (
+      viewer: FileViewerKind,
+      path: string,
+      name: string,
+      id: string,
+      size?: number,
+    ) => {
+      void (async () => {
+        if (viewer === 'link' && fileSources) {
+          const openedTab = await tryOpenLinkTabFromPath(fileSources, path)
+          if (openedTab) {
+            setMetadataTarget(null)
+            setSelectedId(id)
+            setHeavyPreviewConfirm(null)
+            setFileView((prev) => (prev?.viewer === 'link' ? null : prev))
+            setSearchQuery('')
+            return
+          }
+        }
+        applyOpenViewer(viewer, path, name, id, size)
+      })()
+    },
+    [applyOpenViewer, fileSources, setSelectedId, setSearchQuery],
   )
 
   const markdownEditorProps = useMemo(
@@ -2548,12 +2574,7 @@ function App() {
                     setLinkDraft((prev) => (prev ? { ...prev, ...patch } : prev))
                   }
                   onSave={() => void handleSaveLinkFile()}
-                  onOpenPreview={() => {
-                    const url = linkDraft?.url?.trim()
-                    if (linkDraft && url && resolveLinkOpenIn(linkDraft) === 'tab') {
-                      window.open(url, '_blank', 'noopener,noreferrer')
-                      return
-                    }
+                  onOpenPreview={() =>
                     openViewer(
                       'link',
                       activeLinkPath,
@@ -2561,7 +2582,7 @@ function App() {
                       selectedNode.id,
                       selectedNode.size,
                     )
-                  }}
+                  }
                 />
               ) : undefined
             }
@@ -2608,14 +2629,24 @@ function App() {
           if (!heavyPreviewConfirm) return
           const p = heavyPreviewConfirm
           setHeavyPreviewConfirm(null)
-          setFileView({
-            viewer: p.viewer,
-            path: p.path,
-            name: p.name,
-            id: p.id,
-            size: p.size,
-          })
-          setSearchQuery('')
+          void (async () => {
+            if (p.viewer === 'link' && fileSources) {
+              const openedTab = await tryOpenLinkTabFromPath(fileSources, p.path)
+              if (openedTab) {
+                setFileView((prev) => (prev?.viewer === 'link' ? null : prev))
+                setSearchQuery('')
+                return
+              }
+            }
+            setFileView({
+              viewer: p.viewer,
+              path: p.path,
+              name: p.name,
+              id: p.id,
+              size: p.size,
+            })
+            setSearchQuery('')
+          })()
         }}
         onCancel={() => setHeavyPreviewConfirm(null)}
       />

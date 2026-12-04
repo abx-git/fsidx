@@ -1,16 +1,39 @@
 import type { RawFileRow } from '../build-manifest'
 import type { FileSourceStore } from '../file-sources'
-import { writeTextToStore } from '../file-sources'
+import { readTextFromStore, writeTextToStore } from '../file-sources'
 import {
   FSIDX_LINK_FORMAT,
   type FsidxLinkFile,
   type FsidxLinkOpenIn,
 } from '../../types/link-file'
+import { isLinkJsonPath, LINK_JSON_SUFFIX, linkFileName, pickNewLinkPath } from './link-paths'
 
 export function resolveLinkOpenIn(doc: Pick<FsidxLinkFile, 'openIn'>): FsidxLinkOpenIn {
   return doc.openIn === 'tab' ? 'tab' : 'iframe'
 }
-import { isLinkJsonPath, LINK_JSON_SUFFIX, linkFileName, pickNewLinkPath } from './link-paths'
+
+/** Öffnet die Ziel-URL im neuen Tab, wenn `openIn: tab`. */
+export function openLinkInBrowserTab(doc: FsidxLinkFile): boolean {
+  if (resolveLinkOpenIn(doc) !== 'tab') return false
+  if (typeof window === 'undefined') return false
+  window.open(doc.url, '_blank', 'noopener,noreferrer')
+  return true
+}
+
+/** Liest `.link.json` und öffnet bei Tab-Modus sofort — ohne Link-Viewer. */
+export async function tryOpenLinkTabFromPath(
+  store: FileSourceStore,
+  relativePath: string,
+): Promise<boolean> {
+  if (!isLinkJsonPath(relativePath)) return false
+  try {
+    const text = await readTextFromStore(store, relativePath)
+    const doc = parseLinkFile(text)
+    return openLinkInBrowserTab(doc)
+  } catch {
+    return false
+  }
+}
 
 export function normalizeLinkUrl(input: string): string {
   const trimmed = input.trim()

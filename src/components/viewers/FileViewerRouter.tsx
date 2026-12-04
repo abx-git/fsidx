@@ -11,10 +11,10 @@ import { BinaryViewer } from './BinaryViewer'
 import { DiagramViewer } from './DiagramViewer'
 import { SpreadsheetViewer } from './SpreadsheetViewer'
 import { OpenDocumentViewer } from './OpenDocumentViewer'
-import { LinkViewer } from './LinkViewer'
+import { LinkDirectTabRedirect, LinkViewer } from './LinkViewer'
 import { E2BoardViewer, type E2BoardViewerSlice } from './E2BoardViewer'
 import { RBaseViewer, type RBaseViewerSlice } from './RBaseViewer'
-import { parseLinkFile } from '../../lib/link/link-file'
+import { parseLinkFile, resolveLinkOpenIn } from '../../lib/link/link-file'
 import { useMemo } from 'react'
 
 export interface FileViewTarget {
@@ -202,14 +202,22 @@ export function FileViewerRouter({
           showBackButton={showBackButton}
         />
       )
-    case 'link':
+    case 'link': {
+      if (
+        linkDoc &&
+        resolveLinkOpenIn(linkDoc) === 'tab' &&
+        !textState.loading &&
+        !textState.error &&
+        !linkParseError
+      ) {
+        return <LinkDirectTabRedirect doc={linkDoc} onClose={onClose} />
+      }
       return (
         <LinkViewer
           fileName={target.name}
           filePath={target.path}
           title={linkDoc?.title ?? target.name}
           url={linkDoc?.url ?? ''}
-          openIn={linkDoc?.openIn === 'tab' ? 'tab' : 'iframe'}
           loading={textState.loading}
           error={textState.error ?? linkParseError}
           onClose={onClose}
@@ -217,6 +225,7 @@ export function FileViewerRouter({
           fillHeight={fillHeight}
         />
       )
+    }
     case 'json':
       return (
         <TextViewer

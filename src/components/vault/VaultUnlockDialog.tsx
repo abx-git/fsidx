@@ -1,19 +1,34 @@
 import { Loader2, Lock, Shield } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { deriveVaultKeyFromPassword, importRawVaultKey, VAULT_KEY_LENGTH } from '../../lib/vault/crypto'
 
 interface VaultUnlockDialogProps {
   vaultLabel: string
   open: boolean
+  passwordHint?: string | null
   onClose: () => void
   onUnlock: (key: CryptoKey) => Promise<void>
 }
 
-export function VaultUnlockDialog({ vaultLabel, open, onClose, onUnlock }: VaultUnlockDialogProps) {
+export function VaultUnlockDialog({
+  vaultLabel,
+  open,
+  passwordHint,
+  onClose,
+  onUnlock,
+}: VaultUnlockDialogProps) {
   const [mode, setMode] = useState<'password' | 'keyfile'>('password')
   const [password, setPassword] = useState('')
+  const [hintVisible, setHintVisible] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!open) return
+    setHintVisible(false)
+    setPassword('')
+    setError(null)
+  }, [open, vaultLabel, passwordHint])
 
   if (!open) return null
 
@@ -96,6 +111,24 @@ export function VaultUnlockDialog({ vaultLabel, open, onClose, onUnlock }: Vault
 
         {mode === 'password' ? (
           <div className="mt-3 space-y-2">
+            {passwordHint ? (
+              <div className="text-xs">
+                {!hintVisible ? (
+                  <button
+                    type="button"
+                    className="text-blue-800 underline hover:text-blue-700 dark:text-blue-300"
+                    onClick={() => setHintVisible(true)}
+                  >
+                    Hinweis anzeigen
+                  </button>
+                ) : (
+                  <div className="rounded border border-amber-200 bg-amber-50 px-2 py-1.5 text-amber-950 dark:border-amber-900/40 dark:bg-amber-950/30 dark:text-amber-100">
+                    <span className="font-medium">Hinweis: </span>
+                    {passwordHint}
+                  </div>
+                )}
+              </div>
+            ) : null}
             <input
               type="password"
               autoComplete="off"

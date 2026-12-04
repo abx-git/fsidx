@@ -34,7 +34,11 @@ import { uploadFilesToScope } from './lib/upload-files-scope'
 import { createVaultFolderInScope } from './lib/vault/create-vault-folder'
 import { closeVaultInSession, unlockVaultAndMergeIndex } from './lib/vault/vault-refresh'
 import { lockAllVaults } from './lib/vault/vault-session'
+import { VaultCreateDialog, type VaultCreateFormValues } from './components/vault/VaultCreateDialog'
 import { VaultUnlockDialog } from './components/vault/VaultUnlockDialog'
+import { deriveVaultKeyFromPassword } from './lib/vault/crypto'
+import { parseVaultMarker } from './lib/vault/marker'
+import { vaultMarkerPathForRoot } from './lib/vault/vault-paths'
 import { deletePathFromStore } from './lib/delete-workspace'
 import {
   moveDirectoryInStore,
@@ -242,6 +246,8 @@ function App() {
   )
 
   const [vaultUnlockTarget, setVaultUnlockTarget] = useState<string | null>(null)
+  const [vaultUnlockPasswordHint, setVaultUnlockPasswordHint] = useState<string | null>(null)
+  const [vaultCreateParentPath, setVaultCreateParentPath] = useState<string | null>(null)
   const [vaultUiTick, setVaultUiTick] = useState(0)
   void vaultUiTick
 
@@ -888,30 +894,88 @@ function App() {
     [fileSources, canWrite, registerSidecarFile, navigateToPath],
   )
 
+  useEffect(() => {
+    if (!vaultUnlockTarget || !fileSources) {
+      setVaultUnlockPasswordHint(null)
+      return
+    }
+    let cancelled = false
+    void (async () => {
+      try {
+        const text = await readTextFromStore(
+          fileSources,
+          vaultMarkerPathForRoot(vaultUnlockTarget),
+        )
+        const marker = parseVaultMarker(text)
+        if (!cancelled) {
+          setVaultUnlockPasswordHint(marker?.passwordHint?.trim() || null)
+        }
+      } catch {
+        if (!cancelled) setVaultUnlockPasswordHint(null)
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [vaultUnlockTarget, fileSources])
+
+  const handleVaultCreateSubmit = useCallback(
+    async (parentPath: string, values: VaultCreateFormValues) => {
+      if (!fileSources || !canWrite) {
+        throw new Error('Tresor anlegen: Chrome/Edge mit Schreibzugriff.')
+      }
+      if (!manifest) {
+        throw new Error('Index nicht geladen.')
+      }
+      const { rows, vaultRoot } = await createVaultFolderInScope(
+        fileSources,
+        parentPath,
+        values.name,
+        { passwordHint: values.passwordHint || undefined },
+      )
+      for (const row of rows) registerSidecarFile(row)
+      setFileSources((prev) => {
+        if (!prev) return prev
+        const roots = new Set(prev.vaultRoots ?? [])
+        roots.add(vaultRoot)
+        return { ...prev, vaultRoots: [...roots] }
+      })
+      navigateToPath(vaultRoot, null)
+      const key = await deriveVaultKeyFromPassword(values.password)
+      const { manifest: next, skippedEntries } = await unlockVaultAndMergeIndex(
+        fileSources,
+        manifest,
+        vaultRoot,
+        key,
+      )
+      replaceManifest(next)
+      setVaultUiTick((t) => t + 1)
+      if (skippedEntries > 0) {
+        window.alert(
+          `${skippedEntries} verschlüsselte Datei/Ordner auf der Platte konnten mit diesem Schlüssel nicht gelesen werden (Rest des Tresors wurde entsperrt).`,
+        )
+      }
+    },
+    [
+      fileSources,
+      canWrite,
+      manifest,
+      registerSidecarFile,
+      navigateToPath,
+      setFileSources,
+      replaceManifest,
+    ],
+  )
+
   const handleNewVaultFolder = useCallback(
-    async (parentPath: string) => {
+    (parentPath: string) => {
       if (!fileSources || !canWrite) {
         window.alert('Tresor anlegen: Chrome/Edge mit Schreibzugriff.')
         return
       }
-      const name = window.prompt('Name des Tresors:', 'Tresor')
-      if (name === null || !name.trim()) return
-      try {
-        const { rows, vaultRoot } = await createVaultFolderInScope(fileSources, parentPath, name)
-        for (const row of rows) registerSidecarFile(row)
-        setFileSources((prev) => {
-          if (!prev) return prev
-          const roots = new Set(prev.vaultRoots ?? [])
-          roots.add(vaultRoot)
-          return { ...prev, vaultRoots: [...roots] }
-        })
-        navigateToPath(vaultRoot, null)
-        setVaultUnlockTarget(vaultRoot)
-      } catch (err) {
-        window.alert(err instanceof Error ? err.message : 'Tresor konnte nicht angelegt werden')
-      }
+      setVaultCreateParentPath(parentPath)
     },
-    [fileSources, canWrite, registerSidecarFile, navigateToPath, setFileSources],
+    [fileSources, canWrite],
   )
 
   const handleVaultUnlock = useCallback(
@@ -2759,9 +2823,19 @@ function App() {
         }
       />
 
+      {vaultCreateParentPath !== null && (
+        <VaultCreateDialog
+          open
+          parentLabel={vaultCreateParentPath || manifest?.rootName || 'Workspace'}
+          onClose={() => setVaultCreateParentPath(null)}
+          onSubmit={(values) => handleVaultCreateSubmit(vaultCreateParentPath, values)}
+        />
+      )}
+
       <VaultUnlockDialog
         open={vaultUnlockTarget !== null}
         vaultLabel={vaultUnlockTarget?.split('/').pop() ?? 'Tresor'}
+        passwordHint={vaultUnlockPasswordHint}
         onClose={() => setVaultUnlockTarget(null)}
         onUnlock={handleVaultUnlock}
       />

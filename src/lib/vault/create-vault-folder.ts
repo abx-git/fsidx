@@ -8,12 +8,13 @@ export async function createVaultFolderInScope(
   store: FileSourceStore,
   parentPath: string,
   folderName: string,
+  options?: { passwordHint?: string },
 ): Promise<{ relativePath: string; rows: RawFileRow[]; vaultRoot: string }> {
   const safe = sanitizeNewName(folderName, 'Tresor')
   const relativePath = parentPath ? `${parentPath}/${safe}` : safe
   await ensureDirectoryOnDisk(store, relativePath)
   const markerPath = vaultMarkerPath(relativePath)
-  const markerText = vaultMarkerContent(safe)
+  const markerText = vaultMarkerContent(safe, options?.passwordHint)
   if (store.kind !== 'handles') {
     throw new Error('Verschlüsselter Ordner: Schreibzugriff (Chrome/Edge) nötig.')
   }

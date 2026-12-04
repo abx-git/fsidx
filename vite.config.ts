@@ -99,8 +99,4 @@ export default defineConfig({
     port: 3847,
     strictPort: true,
   },
-  test: {
-    environment: 'jsdom',
-    include: ['src/**/*.test.ts', 'src/**/*.test.tsx'],
-  },
 })

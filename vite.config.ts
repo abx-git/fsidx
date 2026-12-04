@@ -57,10 +57,11 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg,json,woff2}'],
-        globIgnores: ['**/e2-edit.html', '**/rbase-open.html'],
+        globIgnores: ['**/e2-edit.html', '**/et2-edit.html', '**/rbase-open.html'],
         navigateFallback: `${baseWithSlash}index.html`,
         navigateFallbackDenylist: [
           /\/e2-edit\.html/,
+          /\/et2-edit\.html/,
           /\/rbase-open\.html/,
           /\/schemas\//,
         ],
@@ -87,6 +88,7 @@ export default defineConfig({
       input: {
         main: path.resolve(__dirname, 'index.html'),
         e2Edit: path.resolve(__dirname, 'e2-edit.html'),
+        et2Edit: path.resolve(__dirname, 'et2-edit.html'),
         rbaseOpen: path.resolve(__dirname, 'rbase-open.html'),
       },
     },

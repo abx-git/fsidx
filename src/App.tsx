@@ -71,6 +71,7 @@ import { useLinkFile } from './hooks/useLinkFile'
 import { LinkDetailPanel } from './components/link/LinkDetailPanel'
 import { DrawioDetailPanel } from './components/drawio/DrawioDetailPanel'
 import { E2DetailPanel } from './components/e2/E2DetailPanel'
+import { Et2DetailPanel } from './components/et2/Et2DetailPanel'
 import { RBaseDetailPanel } from './components/r-base/RBaseDetailPanel'
 import { RBaseEmbed } from './components/r-base/RBaseEmbed'
 import {
@@ -95,6 +96,10 @@ import { createE2BoardInScope } from './lib/e2/create-e2-board'
 import { openE2EditorTab } from './lib/e2/e2-editor-tab'
 import { subscribeE2Saved } from './lib/e2/e2-save-broadcast'
 import { useE2File } from './hooks/useE2File'
+import { isEt2JsonPath } from './lib/et2/et2-board-paths'
+import { createEt2BoardInScope } from './lib/et2/create-et2-board'
+import { openEt2EditorTab } from './lib/et2/et2-editor-tab'
+import { useEt2File } from './hooks/useEt2File'
 import {
   createNewLinkFile,
   normalizeLinkUrl,
@@ -286,6 +291,7 @@ function App() {
   const [drawioSaveError, setDrawioSaveError] = useState<string | null>(null)
   const drawioSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [e2DetailFullscreen, setE2DetailFullscreen] = useState(false)
+  const [et2DetailFullscreen, setEt2DetailFullscreen] = useState(false)
   const [heavyPreviewConfirm, setHeavyPreviewConfirm] =
     useState<HeavyPreviewConfirmRequest | null>(null)
 
@@ -335,6 +341,29 @@ function App() {
           }
           return {
             viewer: 'e2-board',
+            path: selectedNode.path,
+            name: selectedNode.name,
+            id: selectedNode.id,
+            size: selectedNode.size,
+          }
+        })
+      } else {
+        setFileView(null)
+      }
+      return
+    }
+    if (isEt2JsonPath(selectedNode.path)) {
+      if (viewerPinned) {
+        setFileView((prev) => {
+          if (
+            prev?.id === selectedNode.id &&
+            prev.path === selectedNode.path &&
+            prev.viewer === 'et2-board'
+          ) {
+            return prev
+          }
+          return {
+            viewer: 'et2-board',
             path: selectedNode.path,
             name: selectedNode.name,
             id: selectedNode.id,
@@ -486,6 +515,11 @@ function App() {
     return selectedNode.path
   }, [selectedNode])
 
+  const activeEt2Path = useMemo(() => {
+    if (selectedNode?.kind !== 'file' || !isEt2JsonPath(selectedNode.path)) return null
+    return selectedNode.path
+  }, [selectedNode])
+
   const activeRBasePath = useMemo(() => {
     if (selectedNode?.kind !== 'file' || !isRBaseIndexedPath(selectedNode.path)) return null
     return selectedNode.path
@@ -500,9 +534,13 @@ function App() {
   const linkFile = useLinkFile(activeLinkPath, fileSources)
   const drawioFile = useDrawioFile(activeDrawioPath, fileSources)
   const e2File = useE2File(activeE2Path, fileSources)
+  const et2File = useEt2File(activeEt2Path, fileSources)
   const e2PinnedPath =
     fileView?.viewer === 'e2-board' && viewerPinned ? fileView.path : null
+  const et2PinnedPath =
+    fileView?.viewer === 'et2-board' && viewerPinned ? fileView.path : null
   const e2PinnedFile = useE2File(e2PinnedPath, fileSources)
+  const et2PinnedFile = useEt2File(et2PinnedPath, fileSources)
   const rBaseViewPath = fileView?.viewer === 'r-base' ? fileView.path : null
   const rBaseViewFile = useRBaseFile(rBaseViewPath, fileSources)
 
@@ -1051,9 +1089,18 @@ function App() {
   const sidebarMaxWidthEffective = useMemo(() => {
     if (typeof window === 'undefined') return sidebarMaxWidth
     const vwCap = Math.floor(window.innerWidth * 0.92)
-    const hiCap = activeDrawioPath || activeE2Path ? maxWidthForDrawio() : vwCap
+    const hiCap =
+      activeDrawioPath || activeE2Path || activeEt2Path ? maxWidthForDrawio() : vwCap
     return Math.min(maxWidthDrawio, Math.max(sidebarMinWidth, hiCap))
-  }, [activeDrawioPath, activeE2Path, maxWidthDrawio, maxWidthForDrawio, sidebarMaxWidth, sidebarMinWidth])
+  }, [
+    activeDrawioPath,
+    activeE2Path,
+    activeEt2Path,
+    maxWidthDrawio,
+    maxWidthForDrawio,
+    sidebarMaxWidth,
+    sidebarMinWidth,
+  ])
 
   const handleSidebarResizeLive = useCallback(
     (width: number) => {
@@ -1085,7 +1132,8 @@ function App() {
       document.visibilityState === 'visible' &&
       sidebarWidthPx > usual &&
       !drawioDetailFullscreen &&
-      !e2DetailFullscreen
+      !e2DetailFullscreen &&
+      !et2DetailFullscreen
     ) {
       target = Math.min(target, usual)
     }
@@ -1094,6 +1142,7 @@ function App() {
     }
   }, [
     e2DetailFullscreen,
+    et2DetailFullscreen,
     drawioDetailFullscreen,
     setSidebarWidthPx,
     sidebarCollapsed,
@@ -1147,6 +1196,10 @@ function App() {
   }, [activeE2Path])
 
   useEffect(() => {
+    if (!activeEt2Path) setEt2DetailFullscreen(false)
+  }, [activeEt2Path])
+
+  useEffect(() => {
     if (!drawioDetailFullscreen) return
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setDrawioDetailFullscreen(false)
@@ -1173,6 +1226,20 @@ function App() {
       document.body.style.overflow = prevOverflow
     }
   }, [e2DetailFullscreen])
+
+  useEffect(() => {
+    if (!et2DetailFullscreen) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setEt2DetailFullscreen(false)
+    }
+    window.addEventListener('keydown', onKey)
+    const prevOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      document.body.style.overflow = prevOverflow
+    }
+  }, [et2DetailFullscreen])
 
   const persistDrawioXml = useCallback(
     async (xml: string, drawioPath: string) => {
@@ -1223,6 +1290,19 @@ function App() {
           }
         : null,
     [e2PinnedPath, e2PinnedFile.json, e2PinnedFile.loading, e2PinnedFile.error, canWrite],
+  )
+
+  const et2BoardViewerProps = useMemo(
+    () =>
+      et2PinnedPath
+        ? {
+            json: et2PinnedFile.json,
+            loading: et2PinnedFile.loading,
+            error: et2PinnedFile.error,
+            canWrite,
+          }
+        : null,
+    [et2PinnedPath, et2PinnedFile.json, et2PinnedFile.loading, et2PinnedFile.error, canWrite],
   )
 
   const rBaseViewerProps = useMemo(
@@ -1416,6 +1496,51 @@ function App() {
         }
       } catch (err) {
         window.alert(err instanceof Error ? err.message : 'E2-Board konnte nicht angelegt werden')
+      }
+    },
+    [
+      fileSources,
+      canWrite,
+      indexedPathList,
+      registerSidecarFile,
+      navigateToPath,
+      handleSelectEntry,
+      maxWidthForDrawio,
+      setSidebarWidthPx,
+      sidebarWidthPx,
+      openViewer,
+    ],
+  )
+
+  const handleNewEt2Board = useCallback(
+    async (parentPath: string) => {
+      if (!fileSources || !canWrite) {
+        window.alert('ET2-Board anlegen: Chrome/Edge mit Schreibzugriff.')
+        return
+      }
+      const nameInput = window.prompt('Name (ohne Endung):', CREATE_FILENAME_STEM.e2)
+      if (nameInput === null) return
+      try {
+        const { row } = await createEt2BoardInScope(
+          fileSources,
+          parentPath,
+          nameInput.trim() || undefined,
+          indexedPathList,
+        )
+        const newId = registerSidecarFile(row)
+        navigateToPath(parentPath, null)
+        const widen = Math.min(
+          maxWidthForDrawio(),
+          Math.max(sidebarWidthPx, 720, Math.floor(window.innerWidth * 0.55)),
+        )
+        setSidebarWidthPx(widen, maxWidthForDrawio())
+        if (newId) {
+          handleSelectEntry(newId)
+          openViewer('et2-board', row.relativePath, row.name, newId, row.size)
+          openEt2EditorTab(row.relativePath)
+        }
+      } catch (err) {
+        window.alert(err instanceof Error ? err.message : 'ET2-Board konnte nicht angelegt werden')
       }
     },
     [
@@ -2280,6 +2405,7 @@ function App() {
       variant="center"
       markdown={markdownEditorProps}
       e2Board={e2BoardViewerProps}
+      et2Board={et2BoardViewerProps}
       rBase={rBaseViewerProps}
       indexedPaths={indexedPathsList}
       size={fileView.size}
@@ -2310,6 +2436,7 @@ function App() {
       onNewLinkFile={() => void handleNewLinkFile(currentPath)}
       onNewDrawioFile={() => void handleNewDrawioFile(currentPath)}
       onNewE2Board={() => void handleNewE2Board(currentPath)}
+      onNewEt2Board={() => void handleNewEt2Board(currentPath)}
       onNewRBase={() => void handleNewRBase(currentPath)}
       onUploadFiles={(files) => void handleUploadFilesToScope(currentPath, files)}
       vaultRoots={fileSources?.vaultRoots}
@@ -2578,6 +2705,7 @@ function App() {
               !activeTskPath &&
               !activeLinkPath &&
               !activeE2Path &&
+              !activeEt2Path &&
               !activeRBasePath ? (
                 <DrawioDetailPanel
                   filePath={activeDrawioPath}
@@ -2603,7 +2731,8 @@ function App() {
               !activeTskPath &&
               !activeLinkPath &&
               !activeDrawioPath &&
-              !activeE2Path ? (
+              !activeE2Path &&
+              !activeEt2Path ? (
                 <RBaseDetailPanel
                   filePath={activeRBasePath}
                   fileName={selectedNode.name}
@@ -2626,6 +2755,7 @@ function App() {
               !activeTskPath &&
               !activeLinkPath &&
               !activeDrawioPath &&
+              !activeEt2Path &&
               !activeRBasePath ? (
                 <E2DetailPanel
                   filePath={activeE2Path}
@@ -2641,6 +2771,29 @@ function App() {
               ) : undefined
             }
             e2Fullscreen={e2DetailFullscreen}
+            et2DetailSlot={
+              !viewerPinned &&
+              activeEt2Path &&
+              selectedNode &&
+              !activeTskPath &&
+              !activeLinkPath &&
+              !activeDrawioPath &&
+              !activeE2Path &&
+              !activeRBasePath ? (
+                <Et2DetailPanel
+                  filePath={activeEt2Path}
+                  fileName={selectedNode.name}
+                  json={et2File.json}
+                  loading={et2File.loading}
+                  loadError={et2File.error}
+                  canWrite={canWrite}
+                  fullscreen={et2DetailFullscreen}
+                  onToggleFullscreen={() => setEt2DetailFullscreen((v) => !v)}
+                  onWidenPanel={handleWidenDrawioPanel}
+                />
+              ) : undefined
+            }
+            et2Fullscreen={et2DetailFullscreen}
             linkDetailSlot={
               activeLinkPath && selectedNode && !activeTskPath ? (
                 <LinkDetailPanel
@@ -2679,6 +2832,7 @@ function App() {
                   variant="sidebar"
                   markdown={markdownEditorProps}
                   e2Board={e2BoardViewerProps}
+                  et2Board={et2BoardViewerProps}
                   rBase={rBaseViewerProps}
                   indexedPaths={indexedPathsList}
                   size={fileView.size}
@@ -2827,6 +2981,11 @@ function App() {
         onOpenE2Editor={
           contextMenu?.kind === 'file' && isE2JsonPath(contextMenu.path) && canWrite
             ? () => openE2EditorTab(contextMenu.path)
+            : undefined
+        }
+        onOpenEt2Editor={
+          contextMenu?.kind === 'file' && isEt2JsonPath(contextMenu.path) && canWrite
+            ? () => openEt2EditorTab(contextMenu.path)
             : undefined
         }
         onEditFolderDescription={

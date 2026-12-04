@@ -6,6 +6,7 @@ import {
   FileJson,
   LayoutGrid,
   Link2,
+  CheckSquare,
   ListTodo,
   Lock,
   PenLine,
@@ -14,6 +15,7 @@ import {
 } from 'lucide-react'
 import { isDrawioPath } from '../lib/drawio'
 import { isE2JsonPath } from '../lib/e2/e2-board-paths'
+import { isEt2JsonPath } from '../lib/et2/et2-board-paths'
 import { isTskJsonPath } from '../lib/et2/tsk-paths'
 import { isLinkJsonPath } from '../lib/link/link-paths'
 import type { IndexEntry } from '../types'
@@ -67,6 +69,7 @@ interface FileBrowserProps {
   onNewLinkFile?: () => void
   onNewDrawioFile?: () => void
   onNewE2Board?: () => void
+  onNewEt2Board?: () => void
   onNewRBase?: () => void
   onNewVaultFolder?: () => void
   vaultRoots?: string[]
@@ -122,6 +125,7 @@ export function FileBrowser({
   onNewLinkFile,
   onNewDrawioFile,
   onNewE2Board,
+  onNewEt2Board,
   onNewRBase,
   onNewVaultFolder,
   vaultRoots = [],
@@ -384,6 +388,8 @@ export function FileBrowser({
               <PenLine className="h-4 w-4 shrink-0 text-orange-700" />
             ) : isE2JsonPath(row.path) ? (
               <LayoutGrid className="h-4 w-4 shrink-0 text-violet-700" />
+            ) : isEt2JsonPath(row.path) ? (
+              <CheckSquare className="h-4 w-4 shrink-0 text-blue-700" />
             ) : (
               <File className="h-4 w-4 shrink-0 text-sky-500" />
             )}
@@ -463,6 +469,7 @@ export function FileBrowser({
             onNewLinkFile={onNewLinkFile}
             onNewDrawioFile={onNewDrawioFile}
             onNewE2Board={onNewE2Board}
+            onNewEt2Board={onNewEt2Board}
             onNewRBase={onNewRBase}
             onNewVaultFolder={onNewVaultFolder}
           />

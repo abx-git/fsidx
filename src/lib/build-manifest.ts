@@ -1,6 +1,7 @@
 import type { FileIndexManifest, IndexEntry, IndexNode, ManifestStats } from '../types'
 import { nextNodeId } from './id'
 import { extensionFromName, mimeHintForExtension } from './mime-hint'
+import { ET2_BOARD_SEARCH_TAGS, isEt2JsonPath } from './et2/et2-board-paths'
 
 export interface RawFileRow {
   relativePath: string
@@ -23,8 +24,9 @@ function buildSearchText(parts: {
   path: string
   extension?: string
   kind: string
+  extra?: string
 }): string {
-  return [parts.name, parts.path, parts.extension ?? '', parts.kind]
+  return [parts.name, parts.path, parts.extension ?? '', parts.kind, parts.extra ?? '']
     .join(' ')
     .toLowerCase()
 }
@@ -98,6 +100,8 @@ export function buildManifestFromRows(
           path: node.path,
           extension: node.extension,
           kind: node.kind,
+          extra:
+            kind === 'file' && isEt2JsonPath(node.path) ? ET2_BOARD_SEARCH_TAGS : undefined,
         }),
       })
 

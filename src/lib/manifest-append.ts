@@ -2,6 +2,7 @@ import type { FileIndexManifest, IndexEntry, IndexNode } from '../types'
 import { nextNodeId } from './id'
 import { extensionFromName, mimeHintForExtension } from './mime-hint'
 import type { RawFileRow } from './build-manifest'
+import { ET2_BOARD_SEARCH_TAGS, isEt2JsonPath } from './et2/et2-board-paths'
 
 function parentPathOf(filePath: string): string {
   const idx = filePath.lastIndexOf('/')
@@ -35,10 +36,16 @@ function buildSearchText(parts: {
     .toLowerCase()
 }
 
+function fileSearchExtraTag(relativePath: string): string {
+  if (relativePath.includes('/.et2/tasks/')) return 'et2 task'
+  if (isEt2JsonPath(relativePath)) return ET2_BOARD_SEARCH_TAGS
+  return ''
+}
+
 function rowToEntry(row: RawFileRow, id: string): IndexEntry {
   const parts = row.relativePath.split('/').filter(Boolean)
   const ext = row.kind === 'file' ? extensionFromName(row.name) : undefined
-  const taskTag = row.relativePath.includes('/.et2/tasks/') ? 'et2 task' : ''
+  const taskTag = fileSearchExtraTag(row.relativePath)
   return {
     id,
     kind: row.kind,
@@ -238,7 +245,6 @@ export function appendFileToManifest(
     })
   }
 
-  const taskTag = row.relativePath.includes('/.et2/tasks/') ? 'et2 task' : ''
   const entry: IndexEntry = {
     id: node.id,
     kind: 'file',
@@ -254,7 +260,7 @@ export function appendFileToManifest(
       path: node.path,
       extension: node.extension,
       kind: 'file',
-      extra: taskTag,
+      extra: fileSearchExtraTag(row.relativePath),
     }),
   }
 

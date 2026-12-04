@@ -71,6 +71,7 @@ interface FileContextMenuProps {
   onOpenInScope?: () => void
   onAggregateTasks?: () => void
   onOpenE2Editor?: () => void
+  onOpenEt2Editor?: () => void
   onEditFolderDescription?: () => void
   bookmarked?: boolean
   onToggleBookmark?: () => void
@@ -97,6 +98,7 @@ export function FileContextMenu({
   onOpenInScope,
   onAggregateTasks,
   onOpenE2Editor,
+  onOpenEt2Editor,
   onEditFolderDescription,
   bookmarked = false,
   onToggleBookmark,
@@ -423,6 +425,21 @@ export function FileContextMenu({
         >
           <ExternalLink className="h-4 w-4 shrink-0 text-violet-700" />
           <span>In E2 bearbeiten…</span>
+        </button>
+      )}
+      {onOpenEt2Editor && (
+        <button
+          type="button"
+          role="menuitem"
+          disabled={!canWrite}
+          className="flex w-full items-center gap-2 px-3 py-2 text-left hover:bg-blue-50 disabled:opacity-40 dark:hover:bg-blue-950/30"
+          onClick={() => {
+            onOpenEt2Editor()
+            onClose()
+          }}
+        >
+          <ExternalLink className="h-4 w-4 shrink-0 text-blue-700" />
+          <span>In ET2 bearbeiten…</span>
         </button>
       )}
 

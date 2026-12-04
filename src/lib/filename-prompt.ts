@@ -2,6 +2,7 @@ import { isMarkdownPath } from './file-sources'
 import { isDrawioPath } from './drawio'
 import { drawioFileName } from './drawio/drawio-paths'
 import { e2FileName, isE2JsonPath } from './e2/e2-board-paths'
+import { et2FileName, isEt2JsonPath } from './et2/et2-board-paths'
 import { isTskJsonPath, normalizeTskJsonFileNameInput } from './et2/tsk-paths'
 import { isLinkJsonPath, linkFileName } from './link/link-paths'
 import { normalizeRenameFileNameInput } from './move-workspace'
@@ -34,6 +35,7 @@ export function fileStemForPrompt(fileName: string, filePath: string): string {
       .replace(/\.tsk$/i, '')
   }
   if (isE2JsonPath(path)) return name.replace(/\.e2\.json$/i, '')
+  if (isEt2JsonPath(path)) return name.replace(/\.et2\.json$/i, '')
   if (isLinkJsonPath(path)) return name.replace(/\.link\.json$/i, '')
   if (isMarkdownPath(path)) return name.replace(/\.(md|markdown)$/i, '')
   if (isDrawioPath(path)) {
@@ -64,6 +66,11 @@ export function resolveRenamedFileName(
   if (isE2JsonPath(path)) {
     const stem = sanitizeNewName(base.replace(/\.e2\.json$/i, ''), 'Board')
     return stem.toLowerCase().endsWith('.e2.json') ? stem : e2FileName(stem)
+  }
+
+  if (isEt2JsonPath(path)) {
+    const stem = sanitizeNewName(base.replace(/\.et2\.json$/i, ''), 'Board')
+    return stem.toLowerCase().endsWith('.et2.json') ? stem : et2FileName(stem)
   }
 
   if (isLinkJsonPath(path)) {

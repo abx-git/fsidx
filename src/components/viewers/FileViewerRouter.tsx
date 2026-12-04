@@ -13,6 +13,7 @@ import { SpreadsheetViewer } from './SpreadsheetViewer'
 import { OpenDocumentViewer } from './OpenDocumentViewer'
 import { LinkDirectTabRedirect, LinkViewer } from './LinkViewer'
 import { E2BoardViewer, type E2BoardViewerSlice } from './E2BoardViewer'
+import { Et2BoardViewer, type Et2BoardViewerSlice } from './Et2BoardViewer'
 import { RBaseViewer, type RBaseViewerSlice } from './RBaseViewer'
 import { parseLinkFile, resolveLinkOpenIn } from '../../lib/link/link-file'
 import { useMemo } from 'react'
@@ -41,6 +42,7 @@ interface FileViewerRouterProps {
   onClose: () => void
   markdown?: MarkdownSlice | null
   e2Board?: E2BoardViewerSlice | null
+  et2Board?: Et2BoardViewerSlice | null
   rBase?: RBaseViewerSlice | null
   indexedPaths?: string[]
   size?: number
@@ -54,6 +56,7 @@ export function FileViewerRouter({
   onClose,
   markdown,
   e2Board,
+  et2Board,
   rBase,
   indexedPaths = [],
   size,
@@ -96,6 +99,19 @@ export function FileViewerRouter({
         showBackButton={showBackButton}
         fillHeight={fillHeight}
         e2={e2Board}
+      />
+    )
+  }
+
+  if (target.viewer === 'et2-board' && et2Board) {
+    return (
+      <Et2BoardViewer
+        fileName={target.name}
+        filePath={target.path}
+        onClose={onClose}
+        showBackButton={showBackButton}
+        fillHeight={fillHeight}
+        et2={et2Board}
       />
     )
   }

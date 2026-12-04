@@ -1,0 +1,20 @@
+import { navigateFsidxMainTo } from '../named-window'
+
+export function normalizeEt2EditorPathParam(raw: string | null): string | null {
+  if (!raw?.trim()) return null
+  const path = raw.replace(/\\/g, '/').replace(/^\/+/, '')
+  if (!path || path.includes('..')) return null
+  if (!path.toLowerCase().endsWith('.et2.json')) return null
+  return path
+}
+
+export function buildEt2EditorTabUrl(relativePath: string): string {
+  const base = (import.meta.env.BASE_URL as string) || '/'
+  const url = new URL('et2-edit.html', window.location.origin + base)
+  url.searchParams.set('path', relativePath)
+  return url.href
+}
+
+export function openEt2EditorTab(relativePath: string): void {
+  navigateFsidxMainTo(buildEt2EditorTabUrl(relativePath))
+}

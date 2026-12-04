@@ -3,7 +3,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { Plugin } from 'vite'
 
-const AUX_PAGES = ['e2-edit.html', 'rbase-open.html']
+const AUX_PAGES = ['e2-edit.html', 'et2-edit.html', 'rbase-open.html']
 
 const stripRe =
   /<link rel="manifest"[^>]*>\s*|<meta name="theme-color"[^>]*>\s*|<meta name="mobile-web-app-capable"[^>]*>\s*|<meta name="apple-mobile-web-app-capable"[^>]*>\s*|<meta name="apple-mobile-web-app-title"[^>]*>\s*|<link rel="apple-touch-icon"[^>]*>\s*/gi

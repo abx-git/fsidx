@@ -30,6 +30,8 @@ interface DetailPanelProps {
   drawioFullscreen?: boolean
   e2DetailSlot?: ReactNode
   e2Fullscreen?: boolean
+  et2DetailSlot?: ReactNode
+  et2Fullscreen?: boolean
   rBaseDetailSlot?: ReactNode
 }
 
@@ -57,9 +59,11 @@ export function DetailPanel({
   drawioFullscreen = false,
   e2DetailSlot,
   e2Fullscreen = false,
+  et2DetailSlot,
+  et2Fullscreen = false,
   rBaseDetailSlot,
 }: DetailPanelProps) {
-  const detailFullscreen = drawioFullscreen || e2Fullscreen
+  const detailFullscreen = drawioFullscreen || e2Fullscreen || et2Fullscreen
   const showViewer = viewerPinned && viewerSlot && !detailFullscreen
   const showAggregateTasks = Boolean(aggregateTaskSlot) && !detailFullscreen
   const showTskDetail = Boolean(tskDetailSlot) && !showAggregateTasks
@@ -72,15 +76,27 @@ export function DetailPanel({
     !showTskDetail &&
     !showLinkDetail &&
     !showRBaseDetail
+  const showEt2Detail =
+    Boolean(et2DetailSlot) &&
+    !showAggregateTasks &&
+    !showTskDetail &&
+    !showLinkDetail &&
+    !showRBaseDetail &&
+    !showE2Detail
   const showDrawioDetail =
     Boolean(drawioDetailSlot) &&
     !showAggregateTasks &&
     !showTskDetail &&
     !showLinkDetail &&
     !showE2Detail &&
+    !showEt2Detail &&
     !showRBaseDetail
   const showLegacyNotice =
-    Boolean(legacyNoticeSlot) && !showDrawioDetail && !showE2Detail && !showRBaseDetail
+    Boolean(legacyNoticeSlot) &&
+    !showDrawioDetail &&
+    !showE2Detail &&
+    !showEt2Detail &&
+    !showRBaseDetail
   const showFileMetadata =
     metadataVisible &&
     !showViewer &&
@@ -88,6 +104,7 @@ export function DetailPanel({
     !showLinkDetail &&
     !showDrawioDetail &&
     !showE2Detail &&
+    !showEt2Detail &&
     !showRBaseDetail &&
     !showLegacyNotice &&
     !detailFullscreen
@@ -179,6 +196,20 @@ export function DetailPanel({
             }
           >
             {e2DetailSlot}
+          </div>
+        )}
+        {showEt2Detail && et2Fullscreen && (
+          <p className="flex flex-1 items-center justify-center px-3 py-6 text-center text-xs text-zinc-500">
+            ET2-Board im Vollbild (Esc oder „Vollbild aus“ zum Beenden).
+          </p>
+        )}
+        {showEt2Detail && (
+          <div
+            className={
+              et2Fullscreen ? 'hidden' : 'flex min-h-0 flex-1 flex-col overflow-hidden'
+            }
+          >
+            {et2DetailSlot}
           </div>
         )}
 

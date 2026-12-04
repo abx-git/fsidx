@@ -9,6 +9,7 @@ interface ScopeCreateActionsProps {
   onNewLinkFile?: () => void
   onNewDrawioFile?: () => void
   onNewE2Board?: () => void
+  onNewEt2Board?: () => void
   onNewVaultFolder?: () => void
   onNewRBase?: () => void
   compact?: boolean
@@ -24,6 +25,7 @@ export function ScopeCreateActions({
   onNewLinkFile,
   onNewDrawioFile,
   onNewE2Board,
+  onNewEt2Board,
   onNewVaultFolder,
   onNewRBase,
   compact,
@@ -81,6 +83,18 @@ export function ScopeCreateActions({
           aria-label="E2-Board anlegen"
         >
           <LayoutGrid className="h-4 w-4" />
+        </button>
+      )}
+      {onNewEt2Board && (
+        <button
+          type="button"
+          disabled={!canWrite}
+          onClick={onNewEt2Board}
+          className={iconBtn}
+          title="Leeres ET2-Board (*.et2.json) anlegen — bearbeiten im ET2-Tab"
+          aria-label="ET2-Board anlegen"
+        >
+          <CheckSquare className="h-4 w-4 text-blue-700" />
         </button>
       )}
       {onNewRBase && (

@@ -1,4 +1,5 @@
 import type { IndexEntry } from '../types'
+import { ET2_BOARD_SEARCH_TAGS, isEt2JsonPath } from './et2/et2-board-paths'
 import { normalizeQuery } from './search'
 
 /** Metadata-only search corpus (no file body reads). */
@@ -42,6 +43,7 @@ function metadataSearchBlob(
     entry.kind,
   ]
   if (entry.size != null) parts.push(String(entry.size))
+  if (entry.kind === 'file' && isEt2JsonPath(entry.path)) parts.push(ET2_BOARD_SEARCH_TAGS)
   if (flags.isRBaseRoot) parts.push(RBASE_SEARCH_TAGS)
   if (flags.isVaultRoot) parts.push(VAULT_SEARCH_TAGS)
   return parts.join(' ').toLowerCase()

@@ -4,6 +4,7 @@ import { isOpenDocumentTextExtension, isSpreadsheetExtension } from './open-docu
 import { isLinkJsonPath } from './link/link-paths'
 import { isDrawioPath } from './drawio'
 import { isE2JsonPath } from './e2/e2-board-paths'
+import { isEt2JsonPath } from './et2/et2-board-paths'
 import { isRBaseIndexedPath } from './r-base/r-base-paths'
 
 export type FileViewerKind =
@@ -11,6 +12,7 @@ export type FileViewerKind =
   | 'image'
   | 'diagram'
   | 'e2-board'
+  | 'et2-board'
   | 'r-base'
   | 'text'
   | 'json'
@@ -75,6 +77,7 @@ export const VIEWER_MENU_LABELS: Record<FileViewerKind, string> = {
   image: 'Bildvorschau',
   diagram: 'Diagramm (Mermaid / PlantUML / draw.io)',
   'e2-board': 'E2 Domänenmodell (Event Storming / DDD)',
+  'et2-board': 'ET2 Aufgaben-Board (hierarchical-task-manager)',
   'r-base': 'R-Base (Datensatz / Workspace)',
   text: 'Text / Quellcode',
   json: 'JSON (formatiert)',
@@ -98,6 +101,7 @@ export function viewerOptionsForFile(path: string, ext?: string): ViewerMenuOpti
   if (isMarkdownPath(path)) kinds.add('markdown')
   if (IMAGE.has(e)) kinds.add('image')
   if (isE2JsonPath(path)) kinds.add('e2-board')
+  if (isEt2JsonPath(path)) kinds.add('et2-board')
   if (isRBaseIndexedPath(path)) kinds.add('r-base')
   if (DIAGRAM.has(e) || isDrawioPath(path)) kinds.add('diagram')
   if (PDF.has(e)) kinds.add('pdf')
@@ -106,7 +110,7 @@ export function viewerOptionsForFile(path: string, ext?: string): ViewerMenuOpti
   if (isSpreadsheetExtension(e)) kinds.add('spreadsheet')
   if (isOpenDocumentTextExtension(e)) kinds.add('opendocument')
   if (isLinkJsonPath(path)) kinds.add('link')
-  if (JSON_EXT.has(e) && !isLinkJsonPath(path)) {
+  if (JSON_EXT.has(e) && !isLinkJsonPath(path) && !isE2JsonPath(path) && !isEt2JsonPath(path)) {
     kinds.add('json')
     kinds.add('text')
   }
@@ -117,6 +121,7 @@ export function viewerOptionsForFile(path: string, ext?: string): ViewerMenuOpti
   const order: FileViewerKind[] = [
     'markdown',
     'e2-board',
+    'et2-board',
     'r-base',
     'diagram',
     'image',
@@ -140,6 +145,7 @@ export function defaultViewerForFile(path: string, ext?: string): FileViewerKind
   const e = fileExtension(path, ext)
   if (isMarkdownPath(path)) return 'markdown'
   if (isE2JsonPath(path)) return 'e2-board'
+  if (isEt2JsonPath(path)) return 'et2-board'
   if (isRBaseIndexedPath(path)) return 'r-base'
   if (isDrawioPath(path)) return 'diagram'
   if (DIAGRAM.has(e)) return 'diagram'

@@ -1,5 +1,5 @@
 import { ExternalLink, Link2, Loader2 } from 'lucide-react'
-import type { FsidxLinkFile } from '../../types/link-file'
+import type { FsidxLinkFile, FsidxLinkOpenIn } from '../../types/link-file'
 
 interface LinkDetailPanelProps {
   linkPath: string
@@ -78,6 +78,31 @@ export function LinkDetailPanel({
                 className="mt-1 w-full rounded-md border border-zinc-300 bg-white px-2 py-1.5 text-sm dark:border-zinc-600 dark:bg-zinc-900"
               />
             </label>
+            <fieldset className="space-y-1.5">
+              <legend className="text-xs font-medium text-zinc-600 dark:text-zinc-300">
+                Öffnen als
+              </legend>
+              <div className="flex flex-col gap-1 text-xs text-zinc-700 dark:text-zinc-300">
+                {(
+                  [
+                    { value: 'iframe' as const, label: 'Eingebettete Vorschau (Iframe)' },
+                    { value: 'tab' as const, label: 'Neuer Browser-Tab' },
+                  ] as Array<{ value: FsidxLinkOpenIn; label: string }>
+                ).map((opt) => (
+                  <label key={opt.value} className="flex cursor-pointer items-center gap-2">
+                    <input
+                      type="radio"
+                      name="link-open-in"
+                      className="accent-violet-700"
+                      disabled={!canWrite}
+                      checked={(doc.openIn ?? 'iframe') === opt.value}
+                      onChange={() => onChange({ openIn: opt.value })}
+                    />
+                    {opt.label}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
             <label className="block text-xs font-medium text-zinc-600 dark:text-zinc-300">
               URL
               <input

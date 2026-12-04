@@ -93,6 +93,7 @@ import { subscribeE2Saved } from './lib/e2/e2-save-broadcast'
 import { useE2File } from './hooks/useE2File'
 import {
   createNewLinkFile,
+  resolveLinkOpenIn,
   normalizeLinkUrl,
   writeLinkFileToStore,
 } from './lib/link/link-file'
@@ -2547,7 +2548,12 @@ function App() {
                     setLinkDraft((prev) => (prev ? { ...prev, ...patch } : prev))
                   }
                   onSave={() => void handleSaveLinkFile()}
-                  onOpenPreview={() =>
+                  onOpenPreview={() => {
+                    const url = linkDraft?.url?.trim()
+                    if (linkDraft && url && resolveLinkOpenIn(linkDraft) === 'tab') {
+                      window.open(url, '_blank', 'noopener,noreferrer')
+                      return
+                    }
                     openViewer(
                       'link',
                       activeLinkPath,
@@ -2555,7 +2561,7 @@ function App() {
                       selectedNode.id,
                       selectedNode.size,
                     )
-                  }
+                  }}
                 />
               ) : undefined
             }

@@ -1,7 +1,15 @@
 import type { RawFileRow } from '../build-manifest'
 import type { FileSourceStore } from '../file-sources'
 import { writeTextToStore } from '../file-sources'
-import { FSIDX_LINK_FORMAT, type FsidxLinkFile } from '../../types/link-file'
+import {
+  FSIDX_LINK_FORMAT,
+  type FsidxLinkFile,
+  type FsidxLinkOpenIn,
+} from '../../types/link-file'
+
+export function resolveLinkOpenIn(doc: Pick<FsidxLinkFile, 'openIn'>): FsidxLinkOpenIn {
+  return doc.openIn === 'tab' ? 'tab' : 'iframe'
+}
 import { isLinkJsonPath, LINK_JSON_SUFFIX, linkFileName, pickNewLinkPath } from './link-paths'
 
 export function normalizeLinkUrl(input: string): string {
@@ -43,21 +51,26 @@ export function parseLinkFile(text: string): FsidxLinkFile {
   }
   if (!o.url || typeof o.url !== 'string') throw new Error('Feld url fehlt.')
   const title = typeof o.title === 'string' ? o.title : 'Link'
+  const openIn: FsidxLinkOpenIn | undefined =
+    o.openIn === 'tab' ? 'tab' : o.openIn === 'iframe' ? 'iframe' : undefined
   return {
     format: FSIDX_LINK_FORMAT,
     version: 1,
     title,
     url: normalizeLinkUrl(o.url),
     note: typeof o.note === 'string' ? o.note : '',
+    ...(openIn ? { openIn } : {}),
   }
 }
 
 export function serializeLinkFile(doc: FsidxLinkFile): string {
+  const openIn = resolveLinkOpenIn(doc)
   const normalized: FsidxLinkFile = {
     ...doc,
     title: doc.title.trim() || 'Link',
     url: normalizeLinkUrl(doc.url),
     note: doc.note?.trim() ?? '',
+    ...(openIn === 'tab' ? { openIn: 'tab' as const } : {}),
   }
   return `${JSON.stringify(normalized, null, 2)}\n`
 }

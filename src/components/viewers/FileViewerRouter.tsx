@@ -209,6 +209,7 @@ export function FileViewerRouter({
           filePath={target.path}
           title={linkDoc?.title ?? target.name}
           url={linkDoc?.url ?? ''}
+          openIn={linkDoc?.openIn === 'tab' ? 'tab' : 'iframe'}
           loading={textState.loading}
           error={textState.error ?? linkParseError}
           onClose={onClose}

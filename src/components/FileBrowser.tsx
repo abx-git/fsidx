@@ -38,6 +38,7 @@ import { scopeVaultRoot, shouldHideFromFileList } from '../lib/vault/vault-paths
 import { getVaultOpaqueOnDiskCount, isVaultUnlocked } from '../lib/vault/vault-session'
 import type { GitClientState } from '../hooks/useGitClient'
 import { GitScopeToolsButton, GitScopeToolsDialog } from './git/GitScopeToolsDialog'
+import { DarkmarkIcon } from './icons/DarkmarkIcon'
 
 interface FileBrowserProps {
   rootName: string
@@ -75,6 +76,8 @@ interface FileBrowserProps {
   vaultRoots?: string[]
   /** Ordnerpfade mit r-base.project.json (R-Base-Workspace-Stamm). */
   rbaseRoots?: string[]
+  /** Ordnerpfade mit darkmark.project.json (Darkmark-Workspace-Stamm). */
+  darkmarkRoots?: string[]
   onUnlockVault?: (vaultRoot: string) => void
   onLockVault?: (vaultRoot: string) => void
   onUploadFiles?: (files: File[]) => void
@@ -130,6 +133,7 @@ export function FileBrowser({
   onNewVaultFolder,
   vaultRoots = [],
   rbaseRoots = [],
+  darkmarkRoots = [],
   onUnlockVault,
   onLockVault,
   onUploadFiles,
@@ -161,6 +165,12 @@ export function FileBrowser({
     for (const r of rbaseRoots) set.add(r.replace(/\\/g, '/'))
     return set
   }, [rbaseRoots])
+
+  const darkmarkRootSet = useMemo(() => {
+    const set = new Set<string>()
+    for (const r of darkmarkRoots) set.add(r.replace(/\\/g, '/'))
+    return set
+  }, [darkmarkRoots])
 
   const gitToolsSlot = useMemo(() => {
     if (!gitClient) return null
@@ -378,6 +388,8 @@ export function FileBrowser({
               <Shield className="h-4 w-4 shrink-0 text-blue-800" />
             ) : row.kind === 'directory' && rbaseRootSet.has(row.path) ? (
               <Database className="h-4 w-4 shrink-0 text-sky-700 dark:text-sky-400" />
+            ) : row.kind === 'directory' && darkmarkRootSet.has(row.path) ? (
+              <DarkmarkIcon className="h-4 w-4 shrink-0 text-violet-800 dark:text-violet-300" />
             ) : row.kind === 'directory' ? (
               <Folder className="h-4 w-4 shrink-0 text-amber-500" />
             ) : isTskJsonPath(row.path) ? (
@@ -432,6 +444,7 @@ export function FileBrowser({
       selectedIds,
       vaultRoots,
       rbaseRootSet,
+      darkmarkRootSet,
     ],
   )
 

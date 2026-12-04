@@ -10,6 +10,10 @@ import {
 } from '../lib/directory-picker'
 import type { FileSourceStore } from '../lib/file-sources'
 import {
+  inferDarkmarkRootsFromMarkerEntries,
+  mergeDarkmarkRootLists,
+} from '../lib/darkmark/darkmark-roots'
+import {
   inferRBaseRootsFromMarkerEntries,
   mergeRBaseRootLists,
 } from '../lib/r-base/rbase-roots'
@@ -313,6 +317,7 @@ export function useFileIndex() {
       sel: string | null,
       vaultRoots?: string[],
       rbaseRoots?: string[],
+      darkmarkRoots?: string[],
     ) => {
       if (!kind) return
       void saveWorkspaceSession({
@@ -323,6 +328,7 @@ export function useFileIndex() {
         savedAt: new Date().toISOString(),
         vaultRoots,
         rbaseRoots,
+        darkmarkRoots,
       })
     },
     [],
@@ -359,7 +365,11 @@ export function useFileIndex() {
               session.rbaseRoots,
               inferRBaseRootsFromMarkerEntries(session.manifest.entries.map((e) => e.path)),
             )
-            const sources = fileSourcesFromRootHandle(handle, vaultRoots, rbaseRoots)
+            const darkmarkRoots = mergeDarkmarkRootLists(
+              session.darkmarkRoots,
+              inferDarkmarkRootsFromMarkerEntries(session.manifest.entries.map((e) => e.path)),
+            )
+            const sources = fileSourcesFromRootHandle(handle, vaultRoots, rbaseRoots, darkmarkRoots)
             if (!cancelled) {
               lockAllVaults()
               const reconciled = rebuildManifestTreeFromEntries(
@@ -422,7 +432,9 @@ export function useFileIndex() {
         fileSources?.kind === 'handles' ? fileSources.vaultRoots : undefined
       const rbaseRoots =
         fileSources?.kind === 'handles' ? fileSources.rbaseRoots : undefined
-      persistNow(manifest, sourceKind, currentPath, selectedId, vaultRoots, rbaseRoots)
+      const darkmarkRoots =
+        fileSources?.kind === 'handles' ? fileSources.darkmarkRoots : undefined
+      persistNow(manifest, sourceKind, currentPath, selectedId, vaultRoots, rbaseRoots, darkmarkRoots)
     }, 400)
     return () => {
       if (persistTimer.current) clearTimeout(persistTimer.current)
@@ -447,10 +459,14 @@ export function useFileIndex() {
         sources.rbaseRoots,
         inferRBaseRootsFromMarkerEntries(shallowRows.map((r) => r.relativePath)),
       )
-      const sourcesWithVaults = { ...sources, vaultRoots, rbaseRoots } as Extract<
+      let darkmarkRoots = mergeDarkmarkRootLists(
+        sources.darkmarkRoots,
+        inferDarkmarkRootsFromMarkerEntries(shallowRows.map((r) => r.relativePath)),
+      )
+      const sourcesWithVaults = { ...sources, vaultRoots, rbaseRoots, darkmarkRoots } as Extract<
         FileSourceStore,
         { kind: 'handles' }
-      > & { vaultRoots: string[]; rbaseRoots: string[] }
+      > & { vaultRoots: string[]; rbaseRoots: string[]; darkmarkRoots: string[] }
       const initial = reconcileLockedVaultsInManifest(
         buildManifestFromRows(rootName, shallowRows),
         vaultRoots,
@@ -506,6 +522,7 @@ export function useFileIndex() {
           pendingIndexRows.current = []
           let mergedVaults: string[] = walkRoots.vaultRoots
           let mergedRbase: string[] = walkRoots.rbaseRoots
+          let mergedDarkmark: string[] = walkRoots.darkmarkRoots
           setManifest((m) => {
             if (!m) return m
             let base = tail.length > 0 ? appendRowsToManifestEntriesOnly(m, tail) : m
@@ -517,15 +534,24 @@ export function useFileIndex() {
               walkRoots.rbaseRoots,
               inferRBaseRootsFromMarkerEntries(base.entries.map((e) => e.path)),
             )
+            mergedDarkmark = mergeDarkmarkRootLists(
+              walkRoots.darkmarkRoots,
+              inferDarkmarkRootsFromMarkerEntries(base.entries.map((e) => e.path)),
+            )
             const reconciled = rebuildManifestTreeFromEntries(
               reconcileLockedVaultsInManifest(base, mergedVaults),
             )
-            persistNow(reconciled, 'handles', '', null, mergedVaults, mergedRbase)
+            persistNow(reconciled, 'handles', '', null, mergedVaults, mergedRbase, mergedDarkmark)
             return reconciled
           })
           setFileSources((fs) =>
             fs?.kind === 'handles'
-              ? { ...fs, vaultRoots: mergedVaults, rbaseRoots: mergedRbase }
+              ? {
+                  ...fs,
+                  vaultRoots: mergedVaults,
+                  rbaseRoots: mergedRbase,
+                  darkmarkRoots: mergedDarkmark,
+                }
               : fs,
           )
           setProgress((p) => ({
@@ -615,7 +641,11 @@ export function useFileIndex() {
             undefined,
             inferRBaseRootsFromMarkerEntries(manifest.entries.map((e) => e.path)),
           )
-          const sources = fileSourcesFromRootHandle(handle, vaultRoots, rbaseRoots)
+          const darkmarkRoots = mergeDarkmarkRootLists(
+            undefined,
+            inferDarkmarkRootsFromMarkerEntries(manifest.entries.map((e) => e.path)),
+          )
+          const sources = fileSourcesFromRootHandle(handle, vaultRoots, rbaseRoots, darkmarkRoots)
           const reconciled = rebuildManifestTreeFromEntries(
             reconcileLockedVaultsInManifest(manifest, vaultRoots),
           )
@@ -624,7 +654,7 @@ export function useFileIndex() {
           setFileSources(sources)
         } else {
           setProgress({ phase: 'ready', scanned: 0 })
-          setFileSources(fileSourcesFromRootHandle(handle, [], []))
+          setFileSources(fileSourcesFromRootHandle(handle, [], [], []))
         }
         setSourceKind('handles')
         return

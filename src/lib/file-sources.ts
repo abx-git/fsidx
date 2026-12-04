@@ -18,6 +18,8 @@ export type FileSourceStore =
       vaultRoots?: string[]
       /** Pfade zu R-Base-Workspace-Stämmen (`r-base.project.json`). */
       rbaseRoots?: string[]
+      /** Pfade zu Darkmark-Workspace-Stämmen (`darkmark.project.json`). */
+      darkmarkRoots?: string[]
     }
   | {
       kind: 'files'
@@ -25,6 +27,7 @@ export type FileSourceStore =
       files: Map<string, File>
       vaultRoots?: string[]
       rbaseRoots?: string[]
+      darkmarkRoots?: string[]
     }
 
 export async function readTextFromStore(

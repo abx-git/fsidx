@@ -2441,6 +2441,7 @@ function App() {
       onUploadFiles={(files) => void handleUploadFilesToScope(currentPath, files)}
       vaultRoots={fileSources?.vaultRoots}
       rbaseRoots={fileSources?.rbaseRoots}
+      darkmarkRoots={fileSources?.darkmarkRoots}
       onUnlockVault={(root) => setVaultUnlockTarget(root)}
       onLockVault={handleVaultLock}
       onRefreshScope={fileSources ? handleRefreshScope : undefined}

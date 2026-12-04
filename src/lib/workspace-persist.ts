@@ -19,6 +19,8 @@ export interface PersistedWorkspaceSession {
   vaultRoots?: string[]
   /** Bekannte R-Base-Workspace-Stämme (`''` = ganzer Workspace-Root). */
   rbaseRoots?: string[]
+  /** Bekannte Darkmark-Workspace-Stämme (`''` = ganzer Workspace-Root). */
+  darkmarkRoots?: string[]
 }
 
 function openDb(): Promise<IDBDatabase> {

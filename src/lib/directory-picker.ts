@@ -3,6 +3,7 @@ import type { FileSourceStore } from './file-sources'
 import { resetIdCounter } from './id'
 import { isVaultDirectory } from './vault/vault-detect'
 import { VAULT_MARKER_FILENAME } from './vault/marker'
+import { inferDarkmarkRootsFromMarkerEntries } from './darkmark/darkmark-roots'
 import { inferRBaseRootsFromMarkerEntries } from './r-base/rbase-roots'
 import { inferVaultRootsFromMarkerEntries } from './vault/vault-paths'
 import { setVaultOpaqueOnDiskCount } from './vault/vault-session'
@@ -31,6 +32,12 @@ function augmentVaultRootsFromRows(rows: RawFileRow[], vaultRoots: string[]): vo
 function augmentRBaseRootsFromRows(rows: RawFileRow[], rbaseRoots: string[]): void {
   for (const root of inferRBaseRootsFromMarkerEntries(rows.map((r) => r.relativePath))) {
     if (!rbaseRoots.includes(root)) rbaseRoots.push(root)
+  }
+}
+
+function augmentDarkmarkRootsFromRows(rows: RawFileRow[], darkmarkRoots: string[]): void {
+  for (const root of inferDarkmarkRootsFromMarkerEntries(rows.map((r) => r.relativePath))) {
+    if (!darkmarkRoots.includes(root)) darkmarkRoots.push(root)
   }
 }
 
@@ -79,7 +86,8 @@ export function fileSourcesFromRootHandle(
   handle: FileSystemDirectoryHandle,
   vaultRoots: string[] = [],
   rbaseRoots: string[] = [],
-): FileSourceStore & { vaultRoots: string[]; rbaseRoots: string[] } {
+  darkmarkRoots: string[] = [],
+): FileSourceStore & { vaultRoots: string[]; rbaseRoots: string[]; darkmarkRoots: string[] } {
   return {
     kind: 'handles',
     rootName: handle.name,
@@ -87,6 +95,7 @@ export function fileSourcesFromRootHandle(
     handles: new Map(),
     vaultRoots,
     rbaseRoots,
+    darkmarkRoots,
   }
 }
 
@@ -95,14 +104,18 @@ export type DirectoryWalkProgress = (scanned: number) => void
 export async function fileSourcesFromDirectoryHandle(
   handle: FileSystemDirectoryHandle,
   onProgress?: DirectoryWalkProgress,
-): Promise<FileSourceStore & { vaultRoots: string[]; rbaseRoots: string[] }> {
+): Promise<
+  FileSourceStore & { vaultRoots: string[]; rbaseRoots: string[]; darkmarkRoots: string[] }
+> {
   const rows: RawFileRow[] = []
   const handles = new Map<string, FileSystemFileHandle>()
   const vaultRoots: string[] = []
   const rbaseRoots: string[] = []
+  const darkmarkRoots: string[] = []
   await walkDirectoryHandle(handle, '', rows, handles, vaultRoots, onProgress)
   augmentVaultRootsFromRows(rows, vaultRoots)
   augmentRBaseRootsFromRows(rows, rbaseRoots)
+  augmentDarkmarkRootsFromRows(rows, darkmarkRoots)
   return {
     kind: 'handles',
     rootName: handle.name,
@@ -110,6 +123,7 @@ export async function fileSourcesFromDirectoryHandle(
     handles,
     vaultRoots,
     rbaseRoots,
+    darkmarkRoots,
   }
 }
 
@@ -153,7 +167,11 @@ export async function pickDirectoryForProgressiveIndex(): Promise<{
   rootName: string
   rootHandle: FileSystemDirectoryHandle
   shallowRows: RawFileRow[]
-  fileSources: FileSourceStore & { vaultRoots: string[]; rbaseRoots: string[] }
+  fileSources: FileSourceStore & {
+    vaultRoots: string[]
+    rbaseRoots: string[]
+    darkmarkRoots: string[]
+  }
 }> {
   resetIdCounter()
   const handle = await window.showDirectoryPicker({
@@ -164,9 +182,11 @@ export async function pickDirectoryForProgressiveIndex(): Promise<{
   const handles = new Map<string, FileSystemFileHandle>()
   const vaultRoots: string[] = []
   const rbaseRoots: string[] = []
+  const darkmarkRoots: string[] = []
   await listDirectoryShallow(handle, '', shallowRows, handles, vaultRoots)
   augmentVaultRootsFromRows(shallowRows, vaultRoots)
   augmentRBaseRootsFromRows(shallowRows, rbaseRoots)
+  augmentDarkmarkRootsFromRows(shallowRows, darkmarkRoots)
   return {
     rootName: handle.name,
     rootHandle: handle,
@@ -178,6 +198,7 @@ export async function pickDirectoryForProgressiveIndex(): Promise<{
       handles,
       vaultRoots,
       rbaseRoots,
+      darkmarkRoots,
     },
   }
 }
@@ -187,16 +208,18 @@ export async function walkDirectoryIndexInBackground(
   fileSources: Extract<FileSourceStore, { kind: 'handles' }> & {
     vaultRoots: string[]
     rbaseRoots: string[]
+    darkmarkRoots: string[]
   },
   callbacks: {
     onProgress?: DirectoryWalkProgress
     onBatch: DirectoryWalkBatch
     shouldAbort?: () => boolean
   },
-): Promise<{ vaultRoots: string[]; rbaseRoots: string[] }> {
+): Promise<{ vaultRoots: string[]; rbaseRoots: string[]; darkmarkRoots: string[] }> {
   const rows: RawFileRow[] = []
   const vaultRoots = [...(fileSources.vaultRoots ?? [])]
   const rbaseRoots = [...(fileSources.rbaseRoots ?? [])]
+  const darkmarkRoots = [...(fileSources.darkmarkRoots ?? [])]
   await walkDirectoryHandle(
     handle,
     '',
@@ -211,7 +234,8 @@ export async function walkDirectoryIndexInBackground(
   )
   augmentVaultRootsFromRows(rows, vaultRoots)
   augmentRBaseRootsFromRows(rows, rbaseRoots)
-  return { vaultRoots, rbaseRoots }
+  augmentDarkmarkRootsFromRows(rows, darkmarkRoots)
+  return { vaultRoots, rbaseRoots, darkmarkRoots }
 }
 
 export async function pickDirectoryWithFsApi(
@@ -231,9 +255,11 @@ export async function pickDirectoryWithFsApi(
   const handles = new Map<string, FileSystemFileHandle>()
   const vaultRoots: string[] = []
   const rbaseRoots: string[] = []
+  const darkmarkRoots: string[] = []
   await walkDirectoryHandle(handle, '', rows, handles, vaultRoots, onProgress)
   augmentVaultRootsFromRows(rows, vaultRoots)
   augmentRBaseRootsFromRows(rows, rbaseRoots)
+  augmentDarkmarkRootsFromRows(rows, darkmarkRoots)
   return {
     rootName: handle.name,
     rows,
@@ -244,6 +270,7 @@ export async function pickDirectoryWithFsApi(
       handles,
       vaultRoots,
       rbaseRoots,
+      darkmarkRoots,
     },
     rootHandle: handle,
   }
@@ -418,9 +445,17 @@ export function rowsFromFileList(
     })
   }
 
+  const paths = rows.map((r) => r.relativePath)
   return {
     rootName,
     rows,
-    fileSources: { kind: 'files', rootName, files },
+    fileSources: {
+      kind: 'files',
+      rootName,
+      files,
+      vaultRoots: inferVaultRootsFromMarkerEntries(paths),
+      rbaseRoots: inferRBaseRootsFromMarkerEntries(paths),
+      darkmarkRoots: inferDarkmarkRootsFromMarkerEntries(paths),
+    },
   }
 }

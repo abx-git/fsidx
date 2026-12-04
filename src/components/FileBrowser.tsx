@@ -1,5 +1,17 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
-import { Folder, File, FileJson, LayoutGrid, Link2, ListTodo, Lock, PenLine, Shield, Upload } from 'lucide-react'
+import {
+  Database,
+  Folder,
+  File,
+  FileJson,
+  LayoutGrid,
+  Link2,
+  ListTodo,
+  Lock,
+  PenLine,
+  Shield,
+  Upload,
+} from 'lucide-react'
 import { isDrawioPath } from '../lib/drawio'
 import { isE2JsonPath } from '../lib/e2/e2-board-paths'
 import { isTskJsonPath } from '../lib/et2/tsk-paths'
@@ -58,6 +70,8 @@ interface FileBrowserProps {
   onNewRBase?: () => void
   onNewVaultFolder?: () => void
   vaultRoots?: string[]
+  /** Ordnerpfade mit r-base.project.json (R-Base-Workspace-Stamm). */
+  rbaseRoots?: string[]
   onUnlockVault?: (vaultRoot: string) => void
   onLockVault?: (vaultRoot: string) => void
   onUploadFiles?: (files: File[]) => void
@@ -111,6 +125,7 @@ export function FileBrowser({
   onNewRBase,
   onNewVaultFolder,
   vaultRoots = [],
+  rbaseRoots = [],
   onUnlockVault,
   onLockVault,
   onUploadFiles,
@@ -136,6 +151,12 @@ export function FileBrowser({
   const inVaultScope = workspaceIsVault || activeVaultRoot !== null
   const scopeVaultLocked = inVaultScope && !isVaultUnlocked(vaultRootKey)
   const scopeVaultOpen = inVaultScope && isVaultUnlocked(vaultRootKey)
+
+  const rbaseRootSet = useMemo(() => {
+    const set = new Set<string>()
+    for (const r of rbaseRoots) set.add(r.replace(/\\/g, '/'))
+    return set
+  }, [rbaseRoots])
 
   const gitToolsSlot = useMemo(() => {
     if (!gitClient) return null
@@ -351,6 +372,8 @@ export function FileBrowser({
           <span className="flex min-w-0 items-center gap-2">
             {row.kind === 'directory' && vaultRoots.includes(row.path) ? (
               <Shield className="h-4 w-4 shrink-0 text-blue-800" />
+            ) : row.kind === 'directory' && rbaseRootSet.has(row.path) ? (
+              <Database className="h-4 w-4 shrink-0 text-sky-700 dark:text-sky-400" />
             ) : row.kind === 'directory' ? (
               <Folder className="h-4 w-4 shrink-0 text-amber-500" />
             ) : isTskJsonPath(row.path) ? (
@@ -402,6 +425,7 @@ export function FileBrowser({
       selectedId,
       selectedIds,
       vaultRoots,
+      rbaseRootSet,
     ],
   )
 

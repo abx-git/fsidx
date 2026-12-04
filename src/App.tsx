@@ -2313,6 +2313,7 @@ function App() {
       onNewRBase={() => void handleNewRBase(currentPath)}
       onUploadFiles={(files) => void handleUploadFilesToScope(currentPath, files)}
       vaultRoots={fileSources?.vaultRoots}
+      rbaseRoots={fileSources?.rbaseRoots}
       onUnlockVault={(root) => setVaultUnlockTarget(root)}
       onLockVault={handleVaultLock}
       onRefreshScope={fileSources ? handleRefreshScope : undefined}

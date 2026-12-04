@@ -22,7 +22,7 @@ Nothing is uploaded; metadata stays in memory unless you export it.
 - Beim **ersten Öffnen** erscheint die Oberfläche nach der **ersten Verzeichnisebene**; der **vollständige Index für Suche und Baum** läuft **parallel im Hintergrund** (Batch-Updates, Hinweis in der Kopfzeile).
 - Der Hintergrund-Scan liest **ohne** Größe/Zeit pro Datei vorab — Metadaten folgen beim Öffnen einer Datei.
 - Fortschritt und UI-Yields verhindern lange Blockaden.
-- Nach einem Reload wird der gespeicherte Manifest aus dem Browser-Speicher genutzt — **kein erneuter Vollscan**; Datei-Handles werden **bei Bedarf** vom Root-Handle aufgelöst.
+- Nach einem Reload wird der gespeicherte Manifest aus dem Browser-Speicher genutzt — **kein erneuter Vollscan**; Datei-Handles werden **bei Bedarf** vom Root-Handle aufgelöst. Danach läuft eine **inkrementelle Aktualisierung** (nur neue/entfernte Pfade und geänderte Datei-Fingerprints, kein kompletter Neuaufbau).
 - Aufgaben-Badges im Baum nutzen einen **vorberechneten Index** statt pro Ordner alle Pfade erneut zu scannen.
 - **Anzeige = Index:** Baum und Dateiliste kommen aus dem Manifest (`entries`), nicht aus Live-Verzeichnislisten bei jedem Render. Inhalt einer Datei wird beim Öffnen vom Datenträger gelesen. Abweichungen (extern angelegte/gelöschte Dateien) gleicht **Scope → Aktualisieren** mit der Platte ab.
 - Sehr lange Dateilisten nutzen **Virtualisierung**; der Hintergrund-Indexer schreibt in größeren Batches mit gedrosselten UI-Updates.
@@ -54,6 +54,19 @@ projekt/phase/
 - Anlegen: **Anlegen → draw.io**; der eingebettete **Editor** (diagrams.net) öffnet rechts in der Detailansicht. Änderungen werden automatisch in die Datei geschrieben (Netzwerk nötig).
 - **Panel verbreitern** (bis ca. 92 % der Fensterbreite) und **Vollbild** über die ganze App (Esc oder „Vollbild aus“ beendet). **Vorschau** (Viewer/Markdown) nutzt den chromeless-Modus von diagrams.net **ohne** deren Toolbar; in der angehefteten Seitenleiste zusätzlich ohne fsidx-Vorschau-Kopf.
 - Unterstützte Endungen: `.drawio`, `.dio`, `.drawio.xml`.
+
+### ET2 Boards (`*.et2.json`)
+
+- **[ET2](https://github.com/abx-git/ET2)** — hierarchisches Aufgaben-Board (`hierarchical-task-manager`), analog zu E2 eingebettet.
+- Vorschau in fsidx nutzt **`Et2Embed`** (Iframe → `VITE_ET2_EMBED_ORIGIN`, Default `https://abx-git.github.io/ET2/embed/`). Host-Protokoll: `et2/embed-*`.
+- **Bearbeiten:** „In ET2 bearbeiten…“ → `et2-edit.html` mit `hostJsonPushMode=session` und Autosave in die eine Datei.
+- **Hinweis:** Die ET2-App braucht die `/embed/`-Route (Patch liegt unter `vendor/et2-embed-upstream/` für [abx-git/ET2](https://github.com/abx-git/ET2)).
+
+### Darkmark-Workspace
+
+- Ordner-Typ wie R-Base: Marker `.fsidx-darkmark.json` / `darkmark.project.json` / `.darkmark/project.json`.
+- Scope auf den Workspace-Stamm → eingebetteter **Darkmark-Arbeitsbereich** (`darkmark-embed.html`, Markdown-Liste + Vorschau). Anlegen: Toolbar → Darkmark-Symbol.
+- Optional: `VITE_DARKMARK_EMBED_ORIGIN` (Default: fsidx-eigene `darkmark-embed.html`).
 
 ### R-Base (Ordner-Typ & Datensatz-Metadaten)
 

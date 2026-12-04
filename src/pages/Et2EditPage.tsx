@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowLeft, CheckSquare, ChevronDown, ChevronRight, Loader2, Save } from 'lucide-react'
+import { ArrowLeft, CheckSquare, Loader2, Save } from 'lucide-react'
+import { Et2Embed, type Et2EmbedHandle } from '../components/et2/Et2Embed'
 import { useEt2File } from '../hooks/useEt2File'
 import { normalizeEt2EditorPathParam } from '../lib/et2/et2-editor-tab'
-import { isEt2BoardSnapshotText } from '../lib/et2/et2-board-paths'
-import { Et2BoardOutline } from '../components/et2/Et2BoardOutline'
 import { FSIDX_MAIN_WINDOW_NAME } from '../lib/named-window'
+import { postEt2Saved } from '../lib/et2/et2-save-broadcast'
 import {
   fileSourcesFromRootHandle,
   requestDirectoryPermission,
@@ -24,21 +24,15 @@ export function Et2EditPage() {
   const [fileSources, setFileSources] = useState<FileSourceStore | null>(null)
   const [bootError, setBootError] = useState<string | null>(null)
   const [booting, setBooting] = useState(true)
-  const [draft, setDraft] = useState('')
-  const [editError, setEditError] = useState<string | null>(null)
-  const [jsonSourceOpen, setJsonSourceOpen] = useState(false)
 
   const et2 = useEt2File(targetPath, fileSources)
+  const embedRef = useRef<Et2EmbedHandle>(null)
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
 
   const canWrite = canWriteToStore(fileSources)
   const fileName = targetPath?.split('/').pop() ?? 'Board.et2.json'
-
-  useEffect(() => {
-    if (et2.json && !et2.loading) setDraft(et2.json)
-  }, [et2.json, et2.loading])
 
   useEffect(() => {
     let cancelled = false
@@ -82,43 +76,36 @@ export function Et2EditPage() {
     async (json: string) => {
       const path = targetPathRef.current
       if (!path || !fileSources || !canWrite) return
-      if (!isEt2BoardSnapshotText(json)) {
-        throw new Error('Ungültiges ET2-Board-JSON.')
-      }
       await writeTextToStore(fileSources, path, json)
+      postEt2Saved(path)
     },
     [fileSources, canWrite],
   )
 
-  const handleSave = useCallback(() => {
-    setSaveError(null)
-    setEditError(null)
-    if (!isEt2BoardSnapshotText(draft)) {
-      setEditError('Kein gültiges ET2-Board (format: hierarchical-task-manager).')
-      return
-    }
-    void (async () => {
-      setSaving(true)
-      try {
-        await persistJson(draft)
-      } catch (err) {
-        setSaveError(err instanceof Error ? err.message : 'Speichern fehlgeschlagen')
-      } finally {
-        setSaving(false)
+  const handleJsonChange = useCallback(
+    (json: string, hostFileId: string, reason: 'autosave' | 'flush') => {
+      const path = targetPathRef.current
+      if (!path || hostFileId !== path || !canWrite) return
+      setSaveError(null)
+      const save = () => {
+        void (async () => {
+          setSaving(true)
+          try {
+            await persistJson(json)
+          } catch (err) {
+            setSaveError(err instanceof Error ? err.message : 'Speichern fehlgeschlagen')
+          } finally {
+            setSaving(false)
+          }
+        })()
       }
-    })()
-  }, [draft, persistJson])
-
-  const handleDraftChange = useCallback(
-    (value: string) => {
-      setDraft(value)
-      setEditError(null)
-      if (!canWrite) return
+      if (reason === 'flush') {
+        if (saveTimerRef.current) clearTimeout(saveTimerRef.current)
+        save()
+        return
+      }
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current)
-      saveTimerRef.current = setTimeout(() => {
-        if (!isEt2BoardSnapshotText(value)) return
-        void persistJson(value).catch(() => {})
-      }, 900)
+      saveTimerRef.current = setTimeout(save, reason === 'autosave' ? 400 : 0)
     },
     [canWrite, persistJson],
   )
@@ -147,7 +134,7 @@ export function Et2EditPage() {
           {canWrite && !booting && !bootError && !et2.loading && !et2.error && (
             <button
               type="button"
-              onClick={handleSave}
+              onClick={() => embedRef.current?.requestFlush()}
               className="inline-flex items-center gap-1 rounded-lg border border-zinc-300 px-2 py-1 text-xs dark:border-zinc-600"
             >
               <Save className="h-3.5 w-3.5" />
@@ -165,9 +152,9 @@ export function Et2EditPage() {
         </div>
       </header>
 
-      {(saveError || editError) && (
+      {saveError && (
         <p className="shrink-0 border-b border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200">
-          {saveError ?? editError}
+          {saveError}
         </p>
       )}
 
@@ -182,37 +169,15 @@ export function Et2EditPage() {
         ) : et2.error ? (
           <p className="m-4 text-sm text-red-700 dark:text-red-300">{et2.error}</p>
         ) : (
-          <div className="flex min-h-0 flex-1 flex-col">
-            <div className="min-h-0 flex-1 overflow-hidden rounded-lg border border-zinc-200 bg-white dark:border-zinc-700 dark:bg-zinc-900">
-              <Et2BoardOutline
-                json={draft}
-                readOnly={!canWrite}
-                onJsonChange={canWrite ? handleDraftChange : undefined}
-              />
-            </div>
-            {canWrite && (
-              <details
-                className="shrink-0 border-t border-zinc-200 dark:border-zinc-800"
-                open={jsonSourceOpen}
-                onToggle={(e) => setJsonSourceOpen((e.target as HTMLDetailsElement).open)}
-              >
-                <summary className="flex cursor-pointer list-none items-center gap-1 px-3 py-2 text-xs font-medium text-zinc-600 dark:text-zinc-400 [&::-webkit-details-marker]:hidden">
-                  {jsonSourceOpen ? (
-                    <ChevronDown className="h-3.5 w-3.5" />
-                  ) : (
-                    <ChevronRight className="h-3.5 w-3.5" />
-                  )}
-                  JSON-Quelltext (erweitert)
-                </summary>
-                <textarea
-                  className="max-h-48 min-h-[6rem] w-full resize-y border-t border-zinc-200 bg-zinc-50 p-2 font-mono text-xs dark:border-zinc-700 dark:bg-zinc-950"
-                  value={draft}
-                  spellCheck={false}
-                  onChange={(e) => handleDraftChange(e.target.value)}
-                />
-              </details>
-            )}
-          </div>
+          <Et2Embed
+            ref={embedRef}
+            hostFileId={targetPath}
+            json={et2.json}
+            canWrite={canWrite}
+            hostJsonPushMode="session"
+            className="min-h-0 flex-1"
+            onJsonChange={handleJsonChange}
+          />
         )}
       </main>
     </div>

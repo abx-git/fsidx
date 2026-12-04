@@ -43,3 +43,18 @@ export function darkmarkRootForPath(path: string, darkmarkRoots: DarkmarkRoots):
 export function isPathInDarkmarkWorkspace(path: string, darkmarkRoots: DarkmarkRoots): boolean {
   return darkmarkRootForPath(path, darkmarkRoots) !== null
 }
+
+export function scopeDarkmarkRoot(
+  scopePath: string,
+  darkmarkRoots: readonly string[],
+): string | null {
+  if (darkmarkRoots.includes('')) return ''
+  const norm = scopePath.replace(/\\/g, '/')
+  let best: string | null = null
+  for (const root of darkmarkRoots) {
+    if (norm === root || norm.startsWith(`${root}/`)) {
+      if (!best || root.length > best.length) best = root
+    }
+  }
+  return best
+}

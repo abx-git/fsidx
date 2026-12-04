@@ -1,4 +1,14 @@
-import { CheckSquare, Database, FileText, FolderPlus, LayoutGrid, Link2, PenLine, Shield } from 'lucide-react'
+import {
+  CheckSquare,
+  Database,
+  FileText,
+  FolderPlus,
+  LayoutGrid,
+  Link2,
+  PenLine,
+  Shield,
+} from 'lucide-react'
+import { DarkmarkIcon } from './icons/DarkmarkIcon'
 import type { ReactNode } from 'react'
 
 interface ScopeCreateActionsProps {
@@ -12,6 +22,7 @@ interface ScopeCreateActionsProps {
   onNewEt2Board?: () => void
   onNewVaultFolder?: () => void
   onNewRBase?: () => void
+  onNewDarkmark?: () => void
   compact?: boolean
   /** Optional extra chips after Markdown (e.g. header “Neue Aufgaben-Datei”). */
   extra?: ReactNode
@@ -28,6 +39,7 @@ export function ScopeCreateActions({
   onNewEt2Board,
   onNewVaultFolder,
   onNewRBase,
+  onNewDarkmark,
   compact,
   extra,
 }: ScopeCreateActionsProps) {
@@ -107,6 +119,18 @@ export function ScopeCreateActions({
           aria-label="R-Base anlegen"
         >
           <Database className="h-4 w-4" />
+        </button>
+      )}
+      {onNewDarkmark && (
+        <button
+          type="button"
+          disabled={!canWrite}
+          onClick={onNewDarkmark}
+          className={iconBtn}
+          title="Darkmark-Workspace in diesem Scope anlegen"
+          aria-label="Darkmark anlegen"
+        >
+          <DarkmarkIcon className="h-4 w-4" />
         </button>
       )}
       {extra}

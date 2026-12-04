@@ -1,5 +1,5 @@
 import { ExternalLink } from 'lucide-react'
-import { Et2BoardOutline } from '../et2/Et2BoardOutline'
+import { Et2Embed } from '../et2/Et2Embed'
 import { openEt2EditorTab } from '../../lib/et2/et2-editor-tab'
 import { ViewerShell } from './ViewerShell'
 
@@ -64,7 +64,7 @@ export function Et2BoardViewer({
               : 'flex min-h-[min(50vh,600px)] flex-1 flex-col overflow-auto'
           }
         >
-          <Et2BoardOutline json={et2.json} readOnly />
+          <Et2Embed hostFileId={filePath} json={et2.json} canWrite={false} className="min-h-0 flex-1" />
         </div>
       )}
     </ViewerShell>

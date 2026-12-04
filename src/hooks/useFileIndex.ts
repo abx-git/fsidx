@@ -41,6 +41,7 @@ import {
 import { buildManifestIndexes, collectEntriesInScope } from '../lib/manifest-index'
 import { entryToShallowNode } from '../lib/manifest-children'
 import { refreshScopeFromDisk } from '../lib/scope-refresh'
+import { syncManifestIncrementally } from '../lib/incremental-manifest-sync'
 import { removePathFromManifest } from '../lib/manifest-remove'
 import { sidecarPathForFile } from '../lib/sidecar'
 import {
@@ -89,6 +90,7 @@ export function useFileIndex() {
   const [taskTitleGeneration, setTaskTitleGeneration] = useState(0)
   const persistTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const backgroundIndexGen = useRef(0)
+  const incrementalSyncGen = useRef(0)
   const pendingIndexRows = useRef<RawFileRow[]>([])
   const indexFlushTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
@@ -378,7 +380,60 @@ export function useFileIndex() {
               setManifest(reconciled)
               setFileSources(sources)
               setNeedsFolderReconnect(false)
-              setProgress({ phase: 'ready', scanned: reconciled.entries.length })
+              incrementalSyncGen.current += 1
+              const syncId = incrementalSyncGen.current
+              setProgress({
+                phase: 'indexing',
+                scanned: reconciled.entries.length,
+                message: 'Inkrementelle Aktualisierung…',
+              })
+              const handleSources = sources as Extract<
+                FileSourceStore,
+                { kind: 'handles' }
+              > & {
+                vaultRoots: string[]
+                rbaseRoots: string[]
+                darkmarkRoots: string[]
+              }
+              const sourcesForSync = {
+                ...handleSources,
+                vaultRoots,
+                rbaseRoots,
+                darkmarkRoots,
+              }
+              void syncManifestIncrementally(reconciled, sourcesForSync, {
+                onProgress: (scanned) => {
+                  if (cancelled || syncId !== incrementalSyncGen.current) return
+                  setProgress({
+                    phase: 'indexing',
+                    scanned,
+                    message: 'Inkrementelle Aktualisierung…',
+                  })
+                },
+                shouldAbort: () => cancelled || syncId !== incrementalSyncGen.current,
+              })
+                .then((next) => {
+                  if (cancelled || syncId !== incrementalSyncGen.current) return
+                  if (next) {
+                    setManifest(next)
+                    persistNow(
+                      next,
+                      'handles',
+                      session.currentPath ?? '',
+                      session.selectedId,
+                      vaultRoots,
+                      rbaseRoots,
+                      darkmarkRoots,
+                    )
+                    setProgress({ phase: 'ready', scanned: next.entries.length })
+                  } else {
+                    setProgress({ phase: 'ready', scanned: reconciled.entries.length })
+                  }
+                })
+                .catch(() => {
+                  if (cancelled || syncId !== incrementalSyncGen.current) return
+                  setProgress({ phase: 'ready', scanned: reconciled.entries.length })
+                })
             }
             return
           }

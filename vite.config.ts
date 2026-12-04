@@ -58,12 +58,18 @@ export default defineConfig({
       workbox: {
         cleanupOutdatedCaches: true,
         globPatterns: ['**/*.{js,css,html,ico,png,svg,json,woff2}'],
-        globIgnores: ['**/e2-edit.html', '**/et2-edit.html', '**/rbase-open.html'],
+        globIgnores: [
+          '**/e2-edit.html',
+          '**/et2-edit.html',
+          '**/rbase-open.html',
+          '**/darkmark-embed.html',
+        ],
         navigateFallback: `${baseWithSlash}index.html`,
         navigateFallbackDenylist: [
           /\/e2-edit\.html/,
           /\/et2-edit\.html/,
           /\/rbase-open\.html/,
+          /\/darkmark-embed\.html/,
           /\/schemas\//,
         ],
         runtimeCaching: [
@@ -91,6 +97,7 @@ export default defineConfig({
         e2Edit: path.resolve(__dirname, 'e2-edit.html'),
         et2Edit: path.resolve(__dirname, 'et2-edit.html'),
         rbaseOpen: path.resolve(__dirname, 'rbase-open.html'),
+        darkmarkEmbed: path.resolve(__dirname, 'darkmark-embed.html'),
       },
     },
   },

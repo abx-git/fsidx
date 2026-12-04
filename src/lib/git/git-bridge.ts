@@ -92,6 +92,71 @@ export async function probeGitCli(force = false): Promise<GitCliCapabilities> {
   return capabilitiesPromise
 }
 
+export type GitBlobRev = 'WORKTREE' | 'INDEX' | (string & {})
+
+export interface GitDiffRequest {
+  cwd: string
+  filePath: string
+  baseRev?: string
+  compareRev?: GitBlobRev
+}
+
+export interface GitDiffResult {
+  ok: boolean
+  patch?: string
+  error?: string
+}
+
+export interface GitBlobRequest {
+  cwd: string
+  filePath: string
+  rev: GitBlobRev
+}
+
+export interface GitBlobResult {
+  ok: boolean
+  content?: string
+  error?: string
+}
+
+async function postGitBridge<T>(path: string, body: unknown): Promise<T> {
+  const res = await fetch(bridgeUrl(path), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify(body),
+  })
+  return (await res.json()) as T
+}
+
+export async function gitDiffViaBridge(req: GitDiffRequest): Promise<GitDiffResult> {
+  const caps = await probeGitCli()
+  if (!caps.bridgeReachable || !caps.available) {
+    return { ok: false, error: caps.reason ?? 'Git-Bridge nicht verfügbar.' }
+  }
+  try {
+    return await postGitBridge<GitDiffResult>('/diff', {
+      cwd: req.cwd,
+      filePath: req.filePath,
+      baseRev: req.baseRev ?? 'HEAD',
+      compareRev: req.compareRev ?? 'WORKTREE',
+    })
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : 'git diff fehlgeschlagen' }
+  }
+}
+
+export async function gitBlobViaBridge(req: GitBlobRequest): Promise<GitBlobResult> {
+  const caps = await probeGitCli()
+  if (!caps.bridgeReachable || !caps.available) {
+    return { ok: false, error: caps.reason ?? 'Git-Bridge nicht verfügbar.' }
+  }
+  try {
+    return await postGitBridge<GitBlobResult>('/blob', req)
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : 'git show fehlgeschlagen' }
+  }
+}
+
 export async function gitPushViaBridge(req: GitPushRequest): Promise<GitPushResult> {
   const caps = await probeGitCli()
   if (!caps.bridgeReachable) {

@@ -3,6 +3,7 @@ import {
   Copy,
   ExternalLink,
   Eye,
+  GitBranch,
   FileJson,
   FileSpreadsheet,
   FileType,
@@ -73,6 +74,8 @@ interface FileContextMenuProps {
   onEditFolderDescription?: () => void
   bookmarked?: boolean
   onToggleBookmark?: () => void
+  canGitDiff?: boolean
+  onGitDiff?: () => void
 }
 
 export function FileContextMenu({
@@ -97,6 +100,8 @@ export function FileContextMenu({
   onEditFolderDescription,
   bookmarked = false,
   onToggleBookmark,
+  canGitDiff = false,
+  onGitDiff,
 }: FileContextMenuProps) {
   const ref = useRef<HTMLDivElement>(null)
 
@@ -337,6 +342,20 @@ export function FileContextMenu({
         <Copy className="h-4 w-4 shrink-0 text-zinc-500" />
         <span className="truncate">Vollständigen Pfad kopieren</span>
       </button>
+      {target.kind === 'file' && canGitDiff && onGitDiff && (
+        <button
+          type="button"
+          role="menuitem"
+          className="flex w-full items-center gap-2 px-3 py-2 text-left hover:bg-violet-50 dark:hover:bg-violet-950/30"
+          onClick={() => {
+            onGitDiff()
+            onClose()
+          }}
+        >
+          <GitBranch className="h-4 w-4 shrink-0 text-violet-600" />
+          <span>Git-Diff…</span>
+        </button>
+      )}
       {onToggleBookmark && (
         <button
           type="button"

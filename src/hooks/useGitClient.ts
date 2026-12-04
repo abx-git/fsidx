@@ -11,6 +11,8 @@ export interface GitClientState {
   workspaceAbsPath: string
   /** Push-UI nur wenn Bridge+Git+Repo+Pfad. */
   canPush: boolean
+  /** Diff-Viewer (Bridge + Repo + Workspace-Pfad). */
+  canDiff: boolean
   refresh: () => void
 }
 
@@ -54,12 +56,15 @@ export function useGitClient(
     }
   }, [fileSources, tick])
 
-  const canPush =
+  const repoReady =
     Boolean(capabilities?.available) &&
     Boolean(capabilities?.bridgeReachable) &&
     isGitRepo &&
     workspaceAbsPath.trim().length > 0 &&
     fileSources?.kind === 'handles'
+
+  const canPush = repoReady
+  const canDiff = repoReady
 
   return {
     loading,
@@ -67,6 +72,7 @@ export function useGitClient(
     isGitRepo,
     workspaceAbsPath,
     canPush,
+    canDiff,
     refresh,
   }
 }

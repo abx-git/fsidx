@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process'
 import type { IncomingMessage, ServerResponse } from 'node:http'
+import fs from 'node:fs/promises'
 import path from 'node:path'
 import type { Plugin } from 'vite'
 
@@ -50,6 +51,34 @@ function isSafeRepoCwd(cwd: string): boolean {
   if (!path.isAbsolute(cwd)) return false
   if (cwd.includes('\0')) return false
   return true
+}
+
+/** POSIX-Pfad innerhalb des Repos — kein `..`, kein absolut. */
+function sanitizeRepoRelativeFilePath(filePath: string): string | null {
+  const norm = filePath.replace(/\\/g, '/').replace(/^\/+/, '')
+  if (!norm || norm.includes('\0')) return null
+  const parts = norm.split('/')
+  if (parts.some((p) => p === '..' || p === '.')) return null
+  return parts.join('/')
+}
+
+function resolveRepoFileAbsolute(cwd: string, filePath: string): string | null {
+  const rel = sanitizeRepoRelativeFilePath(filePath)
+  if (!rel) return null
+  const root = path.resolve(cwd)
+  const abs = path.resolve(root, rel)
+  if (!abs.startsWith(root + path.sep) && abs !== root) return null
+  return abs
+}
+
+const SAFE_REV = /^[A-Za-z0-9_^/~.@:{}\-]+$/
+
+function sanitizeGitRev(rev: string, allowSpecial: boolean): string | null {
+  const t = rev.trim()
+  if (!t) return null
+  if (allowSpecial && (t === 'WORKTREE' || t === 'INDEX')) return t
+  if (!SAFE_REV.test(t)) return null
+  return t
 }
 
 export function fsidxGitBridgePlugin(): Plugin {
@@ -122,6 +151,106 @@ export function fsidxGitBridgePlugin(): Plugin {
             sendJson(res, 500, {
               ok: false,
               error: err instanceof Error ? err.message : 'git push fehlgeschlagen',
+            })
+          }
+          return
+        }
+
+        if (url === `${PREFIX}/diff` && req.method === 'POST') {
+          let payload: { cwd?: string; filePath?: string; baseRev?: string; compareRev?: string }
+          try {
+            payload = JSON.parse(await readBody(req)) as typeof payload
+          } catch {
+            sendJson(res, 400, { ok: false, error: 'Ungültiger JSON-Body.' })
+            return
+          }
+          const cwd = payload.cwd?.trim()
+          const filePath = payload.filePath?.trim()
+          const baseRev = sanitizeGitRev(payload.baseRev ?? 'HEAD', false) ?? 'HEAD'
+          const compareRev = sanitizeGitRev(payload.compareRev ?? 'WORKTREE', true)
+          if (!cwd || !isSafeRepoCwd(cwd) || !filePath || !sanitizeRepoRelativeFilePath(filePath)) {
+            sendJson(res, 400, { ok: false, error: 'cwd und filePath erforderlich.' })
+            return
+          }
+          if (!compareRev) {
+            sendJson(res, 400, { ok: false, error: 'Ungültige Revision.' })
+            return
+          }
+          try {
+            let args: string[]
+            if (compareRev === 'WORKTREE') {
+              args = ['-C', cwd, 'diff', baseRev, '--', filePath]
+            } else if (compareRev === 'INDEX') {
+              args = ['-C', cwd, 'diff', '--cached', '--', filePath]
+            } else {
+              args = ['-C', cwd, 'diff', baseRev, compareRev, '--', filePath]
+            }
+            const { code, stdout, stderr } = await runGit(args)
+            if (code !== 0 && code !== 1) {
+              sendJson(res, 200, {
+                ok: false,
+                error: stderr.trim() || stdout.trim() || `git diff exit ${code}`,
+              })
+              return
+            }
+            sendJson(res, 200, { ok: true, patch: stdout })
+          } catch (err) {
+            sendJson(res, 500, {
+              ok: false,
+              error: err instanceof Error ? err.message : 'git diff fehlgeschlagen',
+            })
+          }
+          return
+        }
+
+        if (url === `${PREFIX}/blob` && req.method === 'POST') {
+          let payload: { cwd?: string; filePath?: string; rev?: string }
+          try {
+            payload = JSON.parse(await readBody(req)) as typeof payload
+          } catch {
+            sendJson(res, 400, { ok: false, error: 'Ungültiger JSON-Body.' })
+            return
+          }
+          const cwd = payload.cwd?.trim()
+          const filePath = payload.filePath?.trim()
+          const rev = sanitizeGitRev(payload.rev ?? 'HEAD', true)
+          if (!cwd || !isSafeRepoCwd(cwd) || !filePath || !sanitizeRepoRelativeFilePath(filePath) || !rev) {
+            sendJson(res, 400, { ok: false, error: 'cwd, filePath und rev erforderlich.' })
+            return
+          }
+          try {
+            if (rev === 'WORKTREE') {
+              const abs = resolveRepoFileAbsolute(cwd, filePath)
+              if (!abs) {
+                sendJson(res, 400, { ok: false, error: 'Ungültiger Dateipfad.' })
+                return
+              }
+              const content = await fs.readFile(abs, 'utf8')
+              sendJson(res, 200, { ok: true, content })
+              return
+            }
+            if (rev === 'INDEX') {
+              const { code, stdout, stderr } = await runGit(['-C', cwd, 'show', `:${filePath}`])
+              if (code !== 0) {
+                sendJson(res, 200, { ok: false, error: stderr.trim() || 'Index-Version nicht lesbar.' })
+                return
+              }
+              sendJson(res, 200, { ok: true, content: stdout })
+              return
+            }
+            const { code, stdout, stderr } = await runGit(['-C', cwd, 'show', `${rev}:${filePath}`])
+            if (code !== 0) {
+              sendJson(res, 200, {
+                ok: false,
+                error: stderr.trim() || `Revision ${rev} für diese Datei nicht gefunden.`,
+              })
+              return
+            }
+            sendJson(res, 200, { ok: true, content: stdout })
+          } catch (err) {
+            sendJson(res, 500, {
+              ok: false,
+              error: err instanceof Error ? err.message : 'Blob lesen fehlgeschlagen',
             })
           }
           return

@@ -105,6 +105,7 @@ import type { FsidxLinkFile } from './types/link-file'
 import { TreeNav } from './components/TreeNav'
 import { FileBrowser } from './components/FileBrowser'
 import { useGitClient } from './hooks/useGitClient'
+import { GitDiffViewer } from './components/git/GitDiffViewer'
 import { DetailPanel } from './components/DetailPanel'
 import { Welcome } from './components/Welcome'
 import { MetadataEditor } from './components/MetadataEditor'
@@ -143,6 +144,11 @@ function App() {
     name: string
     id: string
     size?: number
+  } | null>(null)
+  const [gitDiffView, setGitDiffView] = useState<{
+    path: string
+    name: string
+    id: string
   } | null>(null)
   const [metadataTarget, setMetadataTarget] = useState<{
     path: string
@@ -2259,6 +2265,13 @@ function App() {
       onHostMutated={handleRBaseHostMutated}
       className="h-full min-h-[60vh]"
     />
+  ) : gitDiffView ? (
+    <GitDiffViewer
+      fileName={gitDiffView.name}
+      filePath={gitDiffView.path}
+      repoCwd={gitClient.workspaceAbsPath}
+      onClose={() => setGitDiffView(null)}
+    />
   ) : fileView && !viewerPinned ? (
     <FileViewerRouter
       target={fileViewTarget ?? fileView}
@@ -2742,6 +2755,16 @@ function App() {
         onOpenViewer={(kind) => {
           if (!contextMenu) return
           openViewer(kind, contextMenu.path, contextMenu.name, contextMenu.id)
+        }}
+        canGitDiff={gitClient.canDiff}
+        onGitDiff={() => {
+          if (!contextMenu || contextMenu.kind !== 'file') return
+          setGitDiffView({
+            path: contextMenu.path,
+            name: contextMenu.name,
+            id: contextMenu.id,
+          })
+          setFileView(null)
         }}
         hasDirectoryReadme={
           contextMenu?.kind === 'directory'

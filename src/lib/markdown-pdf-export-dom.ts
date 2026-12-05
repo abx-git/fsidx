@@ -279,13 +279,15 @@ export function setRangeBoundaryAtCharOffset(
   while ((text = walker.nextNode() as Text | null)) {
     const len = text.data.length
     if (left <= len) {
-      range[which](text, left)
+      if (which === 'start') range.setStart(text, left)
+      else range.setEnd(text, left)
       return
     }
     left -= len
   }
   const idx = root.childNodes.length
-  range[which](root, idx)
+  if (which === 'start') range.setStart(root, idx)
+  else range.setEnd(root, idx)
 }
 
 function measurePrefixHeight(container: HTMLElement, charCount: number): number {

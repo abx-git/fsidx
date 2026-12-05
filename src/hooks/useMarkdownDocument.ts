@@ -55,7 +55,7 @@ export function useMarkdownDocument(
     const cached = draftCache.get(targetPath)
     if (!cached) return false
     loadedPathRef.current = targetPath
-    setContent(cached.text)
+    setContent((prev) => (prev === cached.text ? prev : cached.text))
     setDirty(cached.dirty)
     setError(null)
     setLoading(false)
@@ -64,11 +64,15 @@ export function useMarkdownDocument(
 
   const selectionRevision = options?.selectionRevision ?? 0
   const lastSelectionRevisionRef = useRef(selectionRevision)
+  const forceReloadRef = useRef(false)
 
   useEffect(() => {
     if (lastSelectionRevisionRef.current === selectionRevision) return
     lastSelectionRevisionRef.current = selectionRevision
-    if (path) loadedPathRef.current = null
+    if (path && selectionRevision > 0) {
+      forceReloadRef.current = true
+      loadedPathRef.current = null
+    }
   }, [selectionRevision, path])
 
   useEffect(() => {
@@ -82,7 +86,23 @@ export function useMarkdownDocument(
       return
     }
 
-    if (restoreDraft(path)) return
+    if (loadedPathRef.current === path && !forceReloadRef.current) {
+      setLoading(false)
+      setError(null)
+      return
+    }
+    const reselect = forceReloadRef.current
+    forceReloadRef.current = false
+
+    const cached = draftCache.get(path)
+    if (cached?.dirty && (!loadedPathRef.current || reselect)) {
+      loadedPathRef.current = path
+      setContent((prev) => (prev === cached.text ? prev : cached.text))
+      setDirty(true)
+      setError(null)
+      setLoading(false)
+      return
+    }
 
     const fs = fileSourcesRef.current
     if (!fs) {
@@ -94,20 +114,14 @@ export function useMarkdownDocument(
       const cached = draftCache.get(path)
       if (cached) {
         loadedPathRef.current = path
-        setContent(cached.text)
+        setContent((prev) => (prev === cached.text ? prev : cached.text))
         setDirty(cached.dirty)
       } else {
-        setContent('')
+        setContent((prev) => (prev === '' ? prev : ''))
         setDirty(false)
       }
       setError(IMPORTED_INDEX_MESSAGE)
       setLoading(false)
-      return
-    }
-
-    if (loadedPathRef.current === path) {
-      setLoading(false)
-      setError(null)
       return
     }
 
@@ -121,16 +135,16 @@ export function useMarkdownDocument(
         if (cancelled || pathRef.current !== path) return
         const draft = draftCache.get(path)
         if (draft?.dirty) {
-          setContent(draft.text)
+          setContent((prev) => (prev === draft.text ? prev : draft.text))
           setDirty(true)
         } else if (isTaskFilePath(path)) {
           const id = taskIdFromPath(path) ?? path
           const doc = parseTaskMd(text, id)
-          setContent(doc.body)
+          setContent((prev) => (prev === doc.body ? prev : doc.body))
           setDirty(false)
           cacheDraft(path, doc.body, false)
         } else {
-          setContent(text)
+          setContent((prev) => (prev === text ? prev : text))
           setDirty(false)
           cacheDraft(path, text, false)
         }
@@ -140,7 +154,7 @@ export function useMarkdownDocument(
         if (cancelled || pathRef.current !== path) return
         const draft = draftCache.get(path)
         if (draft) {
-          setContent(draft.text)
+          setContent((prev) => (prev === draft.text ? prev : draft.text))
           setDirty(draft.dirty)
           setError(
             err instanceof Error
@@ -159,7 +173,7 @@ export function useMarkdownDocument(
     return () => {
       cancelled = true
     }
-  }, [path, restoreDraft, selectionRevision])
+  }, [path, restoreDraft])
 
   useEffect(() => {
     if (!path || fileSources) {

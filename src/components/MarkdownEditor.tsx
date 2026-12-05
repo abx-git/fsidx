@@ -84,6 +84,20 @@ export function MarkdownEditor({
   const [pdfExporting, setPdfExporting] = useState(false)
   const [pdfExportError, setPdfExportError] = useState<string | null>(null)
   const [pdfDialogOpen, setPdfDialogOpen] = useState(false)
+  const [splitPreviewContent, setSplitPreviewContent] = useState(content)
+
+  useEffect(() => {
+    setSplitPreviewContent(content)
+  }, [filePath])
+
+  useEffect(() => {
+    if (viewMode !== 'split') {
+      setSplitPreviewContent(content)
+      return
+    }
+    const id = window.setTimeout(() => setSplitPreviewContent(content), 220)
+    return () => window.clearTimeout(id)
+  }, [content, viewMode])
   const formatCtxRef = useRef<{
     block?: HTMLElement
     textarea?: HTMLTextAreaElement
@@ -94,6 +108,7 @@ export function MarkdownEditor({
   const {
     blockEditProps,
     markdownContentSource,
+    blockEdits,
     openBlockFromElement,
     openEmptyDocument,
     clearBlockEdits,
@@ -115,8 +130,11 @@ export function MarkdownEditor({
     if (!canWrite && viewMode !== 'view' && viewMode !== 'presentation') onViewModeChange('view')
   }, [canWrite, viewMode, onViewModeChange])
 
+  const selectionRevisionRef = useRef(selectionRevision)
   useEffect(() => {
-    if (!selectionRevision) return
+    if (selectionRevision === selectionRevisionRef.current) return
+    selectionRevisionRef.current = selectionRevision
+    if (selectionRevision <= 0) return
     clearBlockEdits()
     onViewModeChange('view')
   }, [selectionRevision, clearBlockEdits, onViewModeChange])
@@ -351,6 +369,9 @@ export function MarkdownEditor({
     [applyFormatFromPreview, applyFormatToSession],
   )
 
+  const previewMarkdownSource =
+    viewMode === 'split' && blockEdits.length === 0 ? splitPreviewContent : markdownContentSource
+
   const previewPane = (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
       <div
@@ -374,9 +395,9 @@ export function MarkdownEditor({
           onDoubleClick={canWrite ? handlePreviewDoubleClick : undefined}
           onContextMenu={previewAllowsInline ? handlePreviewContextMenu : undefined}
         >
-          {content.trim() ? (
+          {(viewMode === 'split' ? splitPreviewContent : content).trim() ? (
             <MarkdownContent
-              content={markdownContentSource}
+              content={previewMarkdownSource}
               docPath={filePath}
               fileSources={fileSources}
               highlightSourceLine={viewHighlightLine}

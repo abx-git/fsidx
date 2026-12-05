@@ -61,8 +61,14 @@ export function MarkdownTextareaWithToolbar({
     const scrollParent = stickyToolbar ? scrollWrapRef.current : null
     const savedParentScroll = scrollParent?.scrollTop ?? 0
     const savedTextareaScroll = el.scrollTop
+    const prevHeight = el.getBoundingClientRect().height
     el.style.height = 'auto'
-    el.style.height = `${Math.max(el.scrollHeight, 120)}px`
+    const nextHeight = Math.max(el.scrollHeight, 120)
+    if (Math.abs(nextHeight - prevHeight) > 0.5) {
+      el.style.height = `${nextHeight}px`
+    } else {
+      el.style.height = `${prevHeight}px`
+    }
     if (scrollParent) {
       scrollParent.scrollTop = savedParentScroll
     } else {

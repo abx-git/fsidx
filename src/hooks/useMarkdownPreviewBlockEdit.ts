@@ -52,6 +52,7 @@ export function useMarkdownPreviewBlockEdit({
   const writeReadyRef = useRef(false)
 
   const persistTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const mirrorRenderTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const blockEditsRef = useRef(blockEdits)
   const contentRef = useRef(content)
   contentRef.current = content
@@ -72,6 +73,13 @@ export function useMarkdownPreviewBlockEdit({
     redoStackRef.current = []
   }, [workingSource])
 
+  const flushMirrorRender = useCallback(() => {
+    if (!mirrorRenderTimerRef.current) return
+    clearTimeout(mirrorRenderTimerRef.current)
+    mirrorRenderTimerRef.current = null
+    setBlockEdits(() => [...blockEditsRef.current])
+  }, [])
+
   const flushPendingPersist = useCallback(() => {
     if (!persistTimerRef.current) return
     clearTimeout(persistTimerRef.current)
@@ -83,6 +91,7 @@ export function useMarkdownPreviewBlockEdit({
   useEffect(() => {
     return () => {
       if (persistTimerRef.current) clearTimeout(persistTimerRef.current)
+      if (mirrorRenderTimerRef.current) clearTimeout(mirrorRenderTimerRef.current)
     }
   }, [])
 
@@ -335,11 +344,12 @@ export function useMarkdownPreviewBlockEdit({
         pushUndoSnapshot()
         undoBatchPendingRef.current = true
       }
-      setBlockEdits(() => {
-        const next = blockEditsRef.current.map((s) => (s.id === id ? { ...s, text } : s))
-        blockEditsRef.current = next
-        return next
-      })
+      blockEditsRef.current = blockEditsRef.current.map((s) => (s.id === id ? { ...s, text } : s))
+      if (mirrorRenderTimerRef.current) clearTimeout(mirrorRenderTimerRef.current)
+      mirrorRenderTimerRef.current = setTimeout(() => {
+        mirrorRenderTimerRef.current = null
+        setBlockEdits(() => [...blockEditsRef.current])
+      }, 48)
       scheduleBlockPersist(blockEditsRef.current)
     },
     [pushUndoSnapshot, scheduleBlockPersist],
@@ -372,6 +382,7 @@ export function useMarkdownPreviewBlockEdit({
 
   const handleBlockDismiss = useCallback(
     (id: string) => {
+      flushMirrorRender()
       setBlockEdits(() => {
         const prev = blockEditsRef.current
         const next = prev.filter((s) => s.id !== id)
@@ -385,7 +396,7 @@ export function useMarkdownPreviewBlockEdit({
       })
       setFocusBlockId((current) => (current === id ? null : current))
     },
-    [flushBlockEditsToDocument, scheduleBlockPersist],
+    [flushBlockEditsToDocument, flushMirrorRender, scheduleBlockPersist],
   )
 
   const handleFocusBlockApplied = useCallback(() => {

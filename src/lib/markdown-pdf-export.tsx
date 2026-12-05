@@ -10,6 +10,8 @@ import {
 } from './markdown-pdf-export-settings'
 import {
   applyPdfExportHostLayout,
+  attachPdfExportTypography,
+  finalizeExportArticle,
   inlineCanvasSafeStyles,
   inlineCanvasSafeStylesFromPair,
   pdfBaseName,
@@ -83,8 +85,7 @@ async function renderPdfFromArticle(
   html2pdf: Awaited<ReturnType<typeof loadHtml2Pdf>>,
   canvasOpts: Html2CanvasOpts,
 ): Promise<void> {
-  const captureWidth = Math.ceil(host.scrollWidth)
-  const captureHeight = Math.ceil(article.scrollHeight)
+  const captureWidth = Math.ceil(host.getBoundingClientRect().width) || host.offsetWidth
 
   const worker = html2pdf()
     .set({
@@ -94,13 +95,14 @@ async function renderPdfFromArticle(
       html2canvas: {
         ...canvasOpts,
         width: captureWidth,
-        height: captureHeight,
         windowWidth: captureWidth,
         scrollX: 0,
         scrollY: 0,
+        x: 0,
+        y: 0,
       },
       jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
-      pagebreak: { mode: ['avoid-all', 'css', 'legacy'] },
+      pagebreak: { mode: ['css', 'legacy'] },
     })
     .from(article)
 
@@ -121,9 +123,9 @@ export async function exportMarkdownPreviewToPdf(opts: MarkdownPdfExportOptions)
   host.style.cssText =
     'position:fixed;left:0;top:0;opacity:0;pointer-events:none;z-index:-1;overflow:visible;'
   document.body.append(host)
+  attachPdfExportTypography(host)
 
   let unmount: (() => void) | undefined
-  let styleSource: HTMLElement | null = null
 
   try {
     const live =
@@ -132,30 +134,31 @@ export async function exportMarkdownPreviewToPdf(opts: MarkdownPdfExportOptions)
     let article: HTMLElement
 
     if (live) {
-      styleSource = live
       article = live.cloneNode(true) as HTMLElement
       article.classList.add('pdf-export-surface')
-      prepareMarkdownRootForPdf(article)
       host.append(article)
       applyPdfExportHostLayout(host, article, contentWidthPx, settings.fontSizePt)
       await waitForPaint(2)
       inlineCanvasSafeStylesFromPair(live, article)
+      prepareMarkdownRootForPdf(article)
       const liveBasePx = Number.parseFloat(getComputedStyle(live).fontSize) || ptToPx(11.25)
       const targetBasePx = ptToPx(settings.fontSizePt)
       scaleInlineFontSizes(article, targetBasePx / liveBasePx)
       await waitForImages(article)
     } else {
       article = await mountOffscreenPreview(host, opts, contentWidthPx, settings.fontSizePt)
-      styleSource = article
       unmount = (article as HTMLElement & { __pdfUnmount?: () => void }).__pdfUnmount
       inlineCanvasSafeStyles(article)
     }
+
+    finalizeExportArticle(article, contentWidthPx)
+    await waitForPaint(1)
 
     const filename = `${pdfBaseName(opts.fileName)}.pdf`
     const html2pdf = await loadHtml2Pdf()
 
     const baseCanvas: Html2CanvasOpts = {
-      scale: 1.5,
+      scale: 2,
       useCORS: true,
       allowTaint: false,
       logging: false,
@@ -186,6 +189,5 @@ export async function exportMarkdownPreviewToPdf(opts: MarkdownPdfExportOptions)
   } finally {
     unmount?.()
     host.remove()
-    void styleSource
   }
 }

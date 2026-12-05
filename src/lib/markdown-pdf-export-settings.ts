@@ -42,3 +42,10 @@ export function pdfMarginArray(settings: MarkdownPdfExportSettings): [number, nu
     settings.marginRightMm,
   ]
 }
+
+/** Nutzbare Seitenhöhe auf A4 (Hochformat) in CSS-Pixel — entspricht html2pdf inner height. */
+export function pdfPageInnerHeightPx(settings: MarkdownPdfExportSettings): number {
+  const pageHeightMm = 297
+  const innerMm = pageHeightMm - settings.marginTopMm - settings.marginBottomMm
+  return Math.max(80, mmToPx(innerMm))
+}

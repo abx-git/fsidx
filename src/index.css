@@ -505,12 +505,19 @@ body {
   overflow: visible;
 }
 
+.pdf-export-host article p {
+  page-break-inside: avoid;
+  break-inside: avoid-page;
+}
+
 .pdf-export-host article h1,
 .pdf-export-host article h2,
 .pdf-export-host article h3,
 .pdf-export-host article h4 {
   page-break-after: avoid;
   break-after: avoid-page;
+  page-break-inside: avoid;
+  break-inside: avoid-page;
 }
 
 .pdf-export-host article pre,

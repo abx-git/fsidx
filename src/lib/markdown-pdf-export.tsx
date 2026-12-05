@@ -5,6 +5,7 @@ import {
   DEFAULT_MARKDOWN_PDF_EXPORT_SETTINGS,
   pdfContentWidthPx,
   pdfMarginArray,
+  pdfPageInnerHeightPx,
   ptToPx,
   type MarkdownPdfExportSettings,
 } from './markdown-pdf-export-settings'
@@ -16,6 +17,7 @@ import {
   inlineCanvasSafeStylesFromPair,
   pdfBaseName,
   prepareMarkdownRootForPdf,
+  preparePdfPageBreaks,
   scaleInlineFontSizes,
   stripStylesheetsInClone,
   waitForDiagramsReady,
@@ -102,7 +104,10 @@ async function renderPdfFromArticle(
         y: 0,
       },
       jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
-      pagebreak: { mode: ['css', 'legacy'] },
+      pagebreak: {
+        mode: ['css', 'legacy'],
+        avoid: ['p', 'li', 'blockquote', 'h1', 'h2', 'h3', 'h4', 'pre', 'table', 'tr'],
+      },
     })
     .from(article)
 
@@ -152,6 +157,8 @@ export async function exportMarkdownPreviewToPdf(opts: MarkdownPdfExportOptions)
     }
 
     finalizeExportArticle(article, contentWidthPx)
+    await waitForPaint(1)
+    preparePdfPageBreaks(article, pdfPageInnerHeightPx(settings))
     await waitForPaint(1)
 
     const filename = `${pdfBaseName(opts.fileName)}.pdf`

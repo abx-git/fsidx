@@ -169,7 +169,7 @@ export function attachPdfExportTypography(host: HTMLElement): void {
 .pdf-export-host h1 { font-size: 1.55em; font-weight: 600; margin: 1.15em 0 0.45em; line-height: 1.3; }
 .pdf-export-host h2 { font-size: 1.3em; font-weight: 600; margin: 1em 0 0.4em; line-height: 1.35; }
 .pdf-export-host h3, .pdf-export-host h4 { font-size: 1.12em; font-weight: 600; margin: 0.9em 0 0.35em; }
-.pdf-export-host p { margin: 0.65em 0; line-height: 1.65; }
+.pdf-export-host p { margin: 0.65em 0; line-height: 1.65; break-inside: avoid-page; page-break-inside: avoid; }
 .pdf-export-host strong, .pdf-export-host b { font-weight: 600; }
 .pdf-export-host em, .pdf-export-host i { font-style: italic; }
 .pdf-export-host ul { list-style-type: disc; list-style-position: outside; padding-left: 1.5em; margin: 0.65em 0; }
@@ -265,4 +265,105 @@ export function pdfBaseName(fileName: string): string {
 
 export function finalizeExportArticle(article: HTMLElement, contentWidthPx: number): void {
   clampExportLayoutWidths(article, contentWidthPx)
+}
+
+export function setRangeBoundaryAtCharOffset(
+  range: Range,
+  root: HTMLElement,
+  offset: number,
+  which: 'start' | 'end',
+): void {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+  let left = Math.max(0, offset)
+  let text: Text | null
+  while ((text = walker.nextNode() as Text | null)) {
+    const len = text.data.length
+    if (left <= len) {
+      range[which](text, left)
+      return
+    }
+    left -= len
+  }
+  const idx = root.childNodes.length
+  range[which](root, idx)
+}
+
+function measurePrefixHeight(container: HTMLElement, charCount: number): number {
+  if (charCount <= 0) return 0
+  const range = document.createRange()
+  range.setStart(container, 0)
+  setRangeBoundaryAtCharOffset(range, container, charCount, 'end')
+  const rects = range.getClientRects()
+  if (rects.length > 0) {
+    const top = rects[0]!.top
+    const bottom = rects[rects.length - 1]!.bottom
+    return bottom - top
+  }
+  return range.getBoundingClientRect().height
+}
+
+function splitParagraphOnce(p: HTMLParagraphElement, maxHeight: number): boolean {
+  const full = p.textContent ?? ''
+  const total = full.length
+  if (total < 2) return false
+
+  let lo = 1
+  let hi = total - 1
+  let best = 0
+  while (lo <= hi) {
+    const mid = Math.floor((lo + hi) / 2)
+    const h = measurePrefixHeight(p, mid)
+    if (h <= maxHeight) {
+      best = mid
+      lo = mid + 1
+    } else {
+      hi = mid - 1
+    }
+  }
+  if (best < 1) return false
+
+  let breakAt = best
+  const head = full.slice(0, best)
+  const space = head.lastIndexOf(' ')
+  if (space >= Math.max(1, Math.floor(best * 0.2))) breakAt = space + 1
+  if (breakAt <= 0 || breakAt >= total) return false
+
+  const range = document.createRange()
+  setRangeBoundaryAtCharOffset(range, p, breakAt, 'start')
+  range.setEndAfter(p.lastChild ?? p)
+  const tail = range.extractContents()
+  if (!tail.textContent?.trim()) return false
+
+  const next = p.cloneNode(false) as HTMLParagraphElement
+  next.appendChild(tail)
+  p.parentNode?.insertBefore(next, p.nextSibling)
+
+  if (next.firstChild?.nodeType === Node.TEXT_NODE) {
+    next.firstChild.textContent = (next.firstChild.textContent ?? '').replace(/^\s+/, '')
+  }
+  return (p.textContent?.trim().length ?? 0) > 0
+}
+
+function splitParagraphsTallerThan(root: HTMLElement, maxHeight: number): void {
+  const paras = [...root.querySelectorAll('p')]
+  for (const raw of paras) {
+    const p = raw as HTMLParagraphElement
+    if (!p.isConnected || p.closest('li')) continue
+    let guard = 0
+    while (p.isConnected && guard++ < 300) {
+      if (p.getBoundingClientRect().height <= maxHeight) break
+      if (!splitParagraphOnce(p, maxHeight)) break
+    }
+  }
+}
+
+/** Teilt zu hohe Absätze und markiert Blöcke für html2pdf-Seitenumbrüche. */
+export function preparePdfPageBreaks(article: HTMLElement, pageInnerHeightPx: number): void {
+  const maxBlockHeight = pageInnerHeightPx * 0.9
+  for (const el of article.querySelectorAll('p, li, blockquote, h1, h2, h3, h4, pre, table, tr')) {
+    const html = el as HTMLElement
+    html.style.breakInside = 'avoid-page'
+    html.style.pageBreakInside = 'avoid'
+  }
+  splitParagraphsTallerThan(article, maxBlockHeight)
 }

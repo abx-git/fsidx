@@ -17,6 +17,10 @@ import {
   type MarkdownFormatAction,
 } from '../lib/markdown-format-actions'
 import type { TextareaEditResult } from '../lib/markdown-textarea-edit'
+import {
+  findInlineMarkdownTextarea,
+  scheduleFocusInlineMarkdownTextarea,
+} from '../lib/markdown-inline-focus'
 import { sourceRangeFromPreviewClick } from '../lib/markdown-view-click'
 
 type Params = {
@@ -245,15 +249,29 @@ export function useMarkdownPreviewBlockEdit({
     [previewArticleRef],
   )
 
+  const scheduleSessionTextareaFocus = useCallback(
+    (sessionId: string, caret: number | null) => {
+      scheduleFocusInlineMarkdownTextarea(
+        () => findInlineMarkdownTextarea(previewArticleRef.current, sessionId),
+        caret,
+        false,
+      )
+    },
+    [previewArticleRef],
+  )
+
   const openBlockFromElement = useCallback(
     async (block: HTMLElement, clientX?: number, clientY?: number) => {
       if (fileSources?.kind === 'handles') {
-        const ok = await ensureWritePermission(fileSources)
-        if (!ok) {
-          onInlineEditBlocked?.(
-            'Schreibzugriff für den Ordner fehlt — bitte Ordner erneut verbinden und Lese-/Schreibzugriff erlauben.',
-          )
-          return false
+        if (!writeReadyRef.current) {
+          const ok = await ensureWritePermission(fileSources)
+          writeReadyRef.current = ok
+          if (!ok) {
+            onInlineEditBlocked?.(
+              'Schreibzugriff für den Ordner fehlt — bitte Ordner erneut verbinden und Lese-/Schreibzugriff erlauben.',
+            )
+            return false
+          }
         }
         onInlineEditBlocked?.(null)
       }
@@ -304,22 +322,17 @@ export function useMarkdownPreviewBlockEdit({
       setFocusBlockId(id)
       setFocusBlockAtStart(false)
       bumpFocus(caretInBlock)
-      const caretForFocus = caretInBlock
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
-          const ta = block.querySelector('textarea') as HTMLTextAreaElement | null
-          if (!ta) return
-          const pos =
-            caretForFocus != null
-              ? Math.min(Math.max(0, caretForFocus), ta.value.length)
-              : ta.value.length
-          ta.focus()
-          ta.setSelectionRange(pos, pos)
-        })
-      })
+      scheduleSessionTextareaFocus(id, caretInBlock)
       return true
     },
-    [workingSource, previewArticleRef, fileSources, onInlineEditBlocked, bumpFocus],
+    [
+      workingSource,
+      previewArticleRef,
+      fileSources,
+      onInlineEditBlocked,
+      bumpFocus,
+      scheduleSessionTextareaFocus,
+    ],
   )
 
   const handleBlockChange = useCallback(
@@ -426,8 +439,16 @@ export function useMarkdownPreviewBlockEdit({
       setFocusBlockId(merged.id)
       setFocusBlockAtStart(false)
       bumpFocus(caret)
+      scheduleSessionTextareaFocus(merged.id, caret)
     },
-    [bumpFocus, flushPendingPersist, onChange, previewArticleRef, pushUndoSnapshot],
+    [
+      bumpFocus,
+      flushPendingPersist,
+      onChange,
+      previewArticleRef,
+      pushUndoSnapshot,
+      scheduleSessionTextareaFocus,
+    ],
   )
 
   const handleMergeBlockWithPrev = useCallback(

@@ -1,4 +1,8 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import {
+  focusInlineMarkdownTextarea,
+  scheduleFocusInlineMarkdownTextarea,
+} from '../../lib/markdown-inline-focus'
 
 interface MarkdownInlineBlockFieldProps {
   sessionId: string
@@ -63,19 +67,25 @@ function MarkdownInlineBlockFieldInner({
   }, [localValue])
 
   useLayoutEffect(() => {
-    if (!ref.current) return
     const nonceBump = focusNonce !== lastFocusNonceRef.current
     if (!autoFocus && !nonceBump) return
     lastFocusNonceRef.current = focusNonce
-    ref.current.focus()
-    const pos =
-      focusCaret != null
-        ? Math.min(Math.max(0, focusCaret), ref.current.value.length)
-        : focusAtStart
-          ? 0
-          : ref.current.value.length
-    ref.current.setSelectionRange(pos, pos)
-    if (autoFocus) onAutoFocusApplied?.()
+
+    const locate = () => ref.current
+    const caret = focusCaret
+    const atStart = focusAtStart
+
+    if (locate() && focusInlineMarkdownTextarea(locate()!, caret, atStart)) {
+      if (autoFocus) onAutoFocusApplied?.()
+      return
+    }
+
+    scheduleFocusInlineMarkdownTextarea(
+      () => ref.current,
+      caret,
+      atStart,
+      autoFocus ? onAutoFocusApplied : undefined,
+    )
   }, [autoFocus, focusAtStart, focusCaret, focusNonce, onAutoFocusApplied])
 
   useEffect(() => {

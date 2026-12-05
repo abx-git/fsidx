@@ -117,6 +117,7 @@ export function MarkdownEditor({
       if (!canWrite || viewMode !== 'view') return
       const target = e.target as HTMLElement
       if (target.closest(NON_EDIT_ACTIVATE_SEL)) return
+      if (target.closest('textarea[data-md-session-id]')) return
       if (e.type === 'mousedown' || (e.type === 'click' && e.detail === 1)) {
         const sel = document.getSelection()
         if (sel && !sel.isCollapsed) return

@@ -467,6 +467,46 @@ body {
   overflow: auto;
 }
 
+.md-presentation-root:fullscreen {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  min-height: 0;
+  padding: 0;
+  background: #09090b;
+}
+
+.md-presentation-root:fullscreen .md-presentation-stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+}
+
+.md-presentation-root:fullscreen .md-presentation-toolbar--overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 20;
+  border-bottom-color: transparent;
+  background: rgb(9 9 11 / 0.72);
+  backdrop-filter: blur(8px);
+}
+
+.md-presentation-root:fullscreen .md-presentation-slide {
+  box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.45);
+}
+
+.md-presentation-root:fullscreen .md-presentation-slide pre,
+.md-presentation-root:fullscreen .md-presentation-slide .diagram-mermaid {
+  max-height: none;
+  overflow: visible;
+}
+
 .pdf-export-surface pre {
   background: #18181b;
   color: #e4e4e7;

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { ArrowLeft, Columns2, Download, Eye, Loader2, Pencil } from 'lucide-react'
+import { ArrowLeft, Columns2, Download, Eye, FileDown, Loader2, Pencil } from 'lucide-react'
 import {
   lineNumberAtOffset,
   scrollContainerToSourceLine,
@@ -65,6 +65,8 @@ export function MarkdownEditor({
   const [viewHighlightLine, setViewHighlightLine] = useState<number | null>(null)
   const [inlineEditHint, setInlineEditHint] = useState<string | null>(null)
   const [formatMenu, setFormatMenu] = useState<MarkdownFormatMenuState>(null)
+  const [pdfExporting, setPdfExporting] = useState(false)
+  const [pdfExportError, setPdfExportError] = useState<string | null>(null)
   const formatCtxRef = useRef<{
     block?: HTMLElement
     textarea?: HTMLTextAreaElement
@@ -78,6 +80,7 @@ export function MarkdownEditor({
     openBlockFromElement,
     openEmptyDocument,
     clearBlockEdits,
+    getExportMarkdownSource,
     applyFormatToSession,
     applyFormatFromPreview,
   } = useMarkdownPreviewBlockEdit({
@@ -226,6 +229,39 @@ export function MarkdownEditor({
     URL.revokeObjectURL(url)
   }
 
+  const exportPdf = useCallback(async () => {
+    if (!content.trim() || pdfExporting) return
+    setPdfExportError(null)
+    setPdfExporting(true)
+    try {
+      clearBlockEdits()
+      const source = getExportMarkdownSource()
+      const liveArticle =
+        viewMode === 'view' || viewMode === 'split' ? previewArticleRef.current : null
+      const { exportMarkdownPreviewToPdf } = await import('../lib/markdown-pdf-export')
+      await exportMarkdownPreviewToPdf({
+        content: source,
+        fileName,
+        docPath: filePath,
+        fileSources,
+        liveArticle,
+      })
+    } catch (err) {
+      setPdfExportError(err instanceof Error ? err.message : 'PDF-Export fehlgeschlagen.')
+    } finally {
+      setPdfExporting(false)
+    }
+  }, [
+    content,
+    pdfExporting,
+    clearBlockEdits,
+    getExportMarkdownSource,
+    fileName,
+    filePath,
+    fileSources,
+    viewMode,
+  ])
+
   const showSource = canWrite && (viewMode === 'edit' || viewMode === 'split')
   const previewAllowsInline = canWrite && viewMode === 'view'
 
@@ -334,6 +370,8 @@ export function MarkdownEditor({
         onClose={() => setFormatMenu(null)}
         onAction={handleFormatMenuAction}
         disabled={!canWrite}
+        onExportPdf={content.trim() ? exportPdf : undefined}
+        pdfExporting={pdfExporting}
       />
       <header
         className={`z-30 flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-zinc-200 bg-white/95 shadow-sm backdrop-blur-sm dark:border-zinc-800 dark:bg-zinc-950/95 ${
@@ -437,12 +475,27 @@ export function MarkdownEditor({
           </div>
           <button
             type="button"
+            onClick={() => void exportPdf()}
+            disabled={!content.trim() || pdfExporting}
+            title="Gerenderte Vorschau als PDF (A4)"
+            className="inline-flex items-center gap-1 rounded-lg border border-zinc-300 px-2 py-1 text-xs disabled:opacity-50 dark:border-zinc-600"
+          >
+            {pdfExporting ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+            ) : (
+              <FileDown className="h-3.5 w-3.5" aria-hidden />
+            )}
+            PDF
+          </button>
+          <button
+            type="button"
             onClick={downloadEdited}
             disabled={!content}
+            title="Markdown-Quelltext herunterladen"
             className="inline-flex items-center gap-1 rounded-lg border border-zinc-300 px-2 py-1 text-xs disabled:opacity-50 dark:border-zinc-600"
           >
             <Download className="h-3.5 w-3.5" />
-            Download
+            .md
           </button>
         </div>
       </header>
@@ -466,6 +519,11 @@ export function MarkdownEditor({
         {error && (
           <p className="mx-4 mt-2 shrink-0 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-950 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-100">
             {error}
+          </p>
+        )}
+        {pdfExportError && (
+          <p className="mx-4 mt-2 shrink-0 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-950 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-100">
+            {pdfExportError}
           </p>
         )}
         {inlineEditHint && (

@@ -523,6 +523,11 @@ export function useMarkdownPreviewBlockEdit({
 
   const markdownContentSource = blockEdits.length > 0 ? previewContent : content
 
+  const getExportMarkdownSource = useCallback(() => {
+    flushPendingPersist()
+    return workingSource()
+  }, [flushPendingPersist, workingSource])
+
   const blockEditProps =
     canWrite && viewMode === 'view'
       ? {
@@ -552,6 +557,7 @@ export function useMarkdownPreviewBlockEdit({
     openEmptyDocument,
     clearBlockEdits,
     flushPendingPersist,
+    getExportMarkdownSource,
     applyFormatToSession,
     applyFormatFromPreview,
   }

@@ -420,6 +420,21 @@ body {
   margin: 0.75rem 0;
 }
 
+/* PDF-Export: helles, druckfreundliches Layout (Offscreen-Klon) */
+.pdf-export-surface {
+  background: #ffffff;
+  color: #18181b;
+}
+
+.pdf-export-surface pre {
+  background: #18181b;
+  color: #e4e4e7;
+}
+
+.pdf-export-surface blockquote {
+  color: #52525b;
+}
+
 .markdown-preview img,
 .markdown-preview .diagram-svg-img,
 .diagram-svg-object {

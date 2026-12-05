@@ -13,6 +13,8 @@ interface MarkdownInlineBlockFieldProps {
   disabled?: boolean
   className?: string
   variant?: 'prose' | 'code'
+  /** Unsichtbares Markdown in der Textarea; sichtbar ist die ReactMarkdown-Schicht darunter. */
+  overlay?: boolean
   autoFocus?: boolean
   focusAtStart?: boolean
   focusCaret?: number | null
@@ -35,6 +37,7 @@ function MarkdownInlineBlockFieldInner({
   disabled = false,
   className,
   variant = 'prose',
+  overlay = false,
   autoFocus = false,
   focusAtStart = false,
   focusCaret = null,
@@ -94,6 +97,7 @@ function MarkdownInlineBlockFieldInner({
   }, [autoFocus])
 
   const ghost = variant === 'prose'
+  const ghostOverlay = ghost && overlay
 
   return (
     <textarea
@@ -179,6 +183,8 @@ function MarkdownInlineBlockFieldInner({
       spellCheck
       className={[
         ghost ? 'md-inline-ghost-field' : 'md-inline-code-field',
+        ghostOverlay ? 'md-inline-ghost-overlay' : undefined,
+        !ghost && overlay ? 'md-inline-code-overlay' : undefined,
         className,
       ]
         .filter(Boolean)
@@ -199,6 +205,7 @@ export const MarkdownInlineBlockField = memo(
     && prev.focusCaret === next.focusCaret
     && prev.focusNonce === next.focusNonce
     && prev.variant === next.variant
+    && prev.overlay === next.overlay
     && prev.className === next.className,
   // navigation/undo callbacks intentionally ignored (stable via editor)
 )

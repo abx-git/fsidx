@@ -277,6 +277,32 @@ body {
   max-width: 100%;
 }
 
+.markdown-preview .md-inline-edit-stack {
+  display: grid;
+  grid-template-areas: 'edit';
+  width: 100%;
+  min-width: 0;
+}
+
+.markdown-preview .md-inline-render-layer,
+.markdown-preview .md-inline-ghost-field,
+.markdown-preview .md-inline-code-field.md-inline-code-overlay {
+  grid-area: edit;
+}
+
+.markdown-preview .md-inline-render-layer {
+  pointer-events: none;
+  min-width: 0;
+}
+
+.markdown-preview .md-inline-render-layer > :first-child {
+  margin-top: 0;
+}
+
+.markdown-preview .md-inline-render-layer > :last-child {
+  margin-bottom: 0;
+}
+
 .markdown-preview .md-inline-ghost-field {
   display: block;
   width: 100%;
@@ -292,6 +318,22 @@ body {
   overflow: hidden;
   outline: none;
   box-shadow: inset 0 -1px 0 rgb(14 165 233 / 0.45);
+}
+
+.markdown-preview .md-inline-ghost-field.md-inline-ghost-overlay,
+.markdown-preview .md-inline-code-field.md-inline-code-overlay {
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  caret-color: #18181b;
+  background: transparent;
+  z-index: 1;
+}
+
+@media (prefers-color-scheme: dark) {
+  .markdown-preview .md-inline-ghost-field.md-inline-ghost-overlay,
+  .markdown-preview .md-inline-code-field.md-inline-code-overlay {
+    caret-color: #f4f4f5;
+  }
 }
 
 .markdown-preview .md-inline-ghost-field:focus {

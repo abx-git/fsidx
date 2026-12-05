@@ -20,6 +20,7 @@ import {
   type BlockEditSession,
 } from '../../lib/markdown-block-edit'
 import { MarkdownInlineBlockField } from './MarkdownInlineBlockField'
+import { MarkdownInlineBlockPreview } from './MarkdownInlineBlockPreview'
 
 function blockAttrs(
   node: HastElement | undefined,
@@ -47,18 +48,43 @@ type BlockEditHandlers = {
   focusSessionNonce: number
   onMergeWithPrev: (sessionId: string) => void
   onMergeWithNext: (sessionId: string) => void
+  docPath?: string
+  fileSources: FileSourceStore | null
+  compact: boolean
+}
+
+function inlineEditStack(
+  session: BlockEditSession,
+  blockEdit: BlockEditHandlers,
+  variant: 'prose' | 'code',
+) {
+  return (
+    <div className="md-inline-edit-stack">
+      <div className="md-inline-render-layer" aria-hidden>
+        <MarkdownInlineBlockPreview
+          text={session.text}
+          docPath={blockEdit.docPath}
+          fileSources={blockEdit.fileSources}
+          compact={blockEdit.compact}
+        />
+      </div>
+      {inlineFieldForSession(session, blockEdit, variant, true)}
+    </div>
+  )
 }
 
 function inlineFieldForSession(
   session: BlockEditSession,
   blockEdit: BlockEditHandlers,
   variant: 'prose' | 'code' = 'prose',
+  overlay = false,
 ) {
   return (
     <MarkdownInlineBlockField
       key={session.id}
       sessionId={session.id}
       variant={variant}
+      overlay={overlay}
       value={session.text}
       onChange={(text) => blockEdit.onBlockChange(session.id, text)}
       onEnterSplit={(cursor) => blockEdit.onBlockSplit(session.id, cursor)}
@@ -107,7 +133,7 @@ function inlineBlockWrap(
         className={[className, 'md-block-editing'].filter(Boolean).join(' ') || 'md-block-editing'}
         {...attrs}
       >
-        {inlineFieldForSession(session, blockEdit, variant)}
+        {inlineEditStack(session, blockEdit, variant)}
       </div>
     )
   }
@@ -131,119 +157,80 @@ function buildMdComponents(
 
   return {
   p({ node, children, ...props }) {
-    const session = blockEdit ? sessionForNode(node, blockEdit.sessions) : undefined
     const className = [pClass, focus(node)].filter(Boolean).join(' ') || undefined
-    if (session && blockEdit?.canWrite) {
-      return (
-        <p
-          className={[className, 'md-block-editing'].filter(Boolean).join(' ') || 'md-block-editing'}
-          {...props}
-          {...blockAttrs(node)}
-        >
-          {inlineFieldForSession(session, blockEdit)}
-        </p>
-      )
-    }
-    return (
-      <p className={className} {...props} {...blockAttrs(node)}>
+    return inlineBlockWrap(
+      node,
+      blockEdit,
+      className,
+      <p className={className} {...props}>
         {children}
-      </p>
+      </p>,
     )
   },
   h1: ({ node, children, ...props }) => {
-    const session = blockEdit ? sessionForNode(node, blockEdit.sessions) : undefined
     const className = focus(node)
-    if (session && blockEdit?.canWrite) {
-      return (
-        <h1 className={[className, 'md-block-editing'].filter(Boolean).join(' ') || 'md-block-editing'} {...props} {...blockAttrs(node)}>
-          {inlineFieldForSession(session, blockEdit)}
-        </h1>
-      )
-    }
-    return (
-      <h1 className={className} {...props} {...blockAttrs(node)}>
+    return inlineBlockWrap(
+      node,
+      blockEdit,
+      className,
+      <h1 className={className} {...props}>
         {children}
-      </h1>
+      </h1>,
     )
   },
   h2: ({ node, children, ...props }) => {
-    const session = blockEdit ? sessionForNode(node, blockEdit.sessions) : undefined
     const className = focus(node)
-    if (session && blockEdit?.canWrite) {
-      return (
-        <h2 className={[className, 'md-block-editing'].filter(Boolean).join(' ') || 'md-block-editing'} {...props} {...blockAttrs(node)}>
-          {inlineFieldForSession(session, blockEdit)}
-        </h2>
-      )
-    }
-    return (
-      <h2 className={className} {...props} {...blockAttrs(node)}>
+    return inlineBlockWrap(
+      node,
+      blockEdit,
+      className,
+      <h2 className={className} {...props}>
         {children}
-      </h2>
+      </h2>,
     )
   },
   h3: ({ node, children, ...props }) => {
-    const session = blockEdit ? sessionForNode(node, blockEdit.sessions) : undefined
     const className = focus(node)
-    if (session && blockEdit?.canWrite) {
-      return (
-        <h3 className={[className, 'md-block-editing'].filter(Boolean).join(' ') || 'md-block-editing'} {...props} {...blockAttrs(node)}>
-          {inlineFieldForSession(session, blockEdit)}
-        </h3>
-      )
-    }
-    return (
-      <h3 className={className} {...props} {...blockAttrs(node)}>
+    return inlineBlockWrap(
+      node,
+      blockEdit,
+      className,
+      <h3 className={className} {...props}>
         {children}
-      </h3>
+      </h3>,
     )
   },
   h4: ({ node, children, ...props }) => {
-    const session = blockEdit ? sessionForNode(node, blockEdit.sessions) : undefined
     const className = focus(node)
-    if (session && blockEdit?.canWrite) {
-      return (
-        <h4 className={[className, 'md-block-editing'].filter(Boolean).join(' ') || 'md-block-editing'} {...props} {...blockAttrs(node)}>
-          {inlineFieldForSession(session, blockEdit)}
-        </h4>
-      )
-    }
-    return (
-      <h4 className={className} {...props} {...blockAttrs(node)}>
+    return inlineBlockWrap(
+      node,
+      blockEdit,
+      className,
+      <h4 className={className} {...props}>
         {children}
-      </h4>
+      </h4>,
     )
   },
   h5: ({ node, children, ...props }) => {
-    const session = blockEdit ? sessionForNode(node, blockEdit.sessions) : undefined
     const className = focus(node)
-    if (session && blockEdit?.canWrite) {
-      return (
-        <h5 className={[className, 'md-block-editing'].filter(Boolean).join(' ') || 'md-block-editing'} {...props} {...blockAttrs(node)}>
-          {inlineFieldForSession(session, blockEdit)}
-        </h5>
-      )
-    }
-    return (
-      <h5 className={className} {...props} {...blockAttrs(node)}>
+    return inlineBlockWrap(
+      node,
+      blockEdit,
+      className,
+      <h5 className={className} {...props}>
         {children}
-      </h5>
+      </h5>,
     )
   },
   h6: ({ node, children, ...props }) => {
-    const session = blockEdit ? sessionForNode(node, blockEdit.sessions) : undefined
     const className = focus(node)
-    if (session && blockEdit?.canWrite) {
-      return (
-        <h6 className={[className, 'md-block-editing'].filter(Boolean).join(' ') || 'md-block-editing'} {...props} {...blockAttrs(node)}>
-          {inlineFieldForSession(session, blockEdit)}
-        </h6>
-      )
-    }
-    return (
-      <h6 className={className} {...props} {...blockAttrs(node)}>
+    return inlineBlockWrap(
+      node,
+      blockEdit,
+      className,
+      <h6 className={className} {...props}>
         {children}
-      </h6>
+      </h6>,
     )
   },
   ul({ node, children, className, ...props }) {
@@ -285,7 +272,7 @@ function buildMdComponents(
           {...props}
           {...blockAttrs(node)}
         >
-          {inlineFieldForSession(session, blockEdit)}
+          {inlineEditStack(session, blockEdit, 'prose')}
         </li>
       )
     }
@@ -470,6 +457,9 @@ export function MarkdownContent({
       focusSessionNonce: focusBlockNonce,
       onMergeWithPrev: (sessionId) => onMergeBlockWithPrev?.(sessionId),
       onMergeWithNext: (sessionId) => onMergeBlockWithNext?.(sessionId),
+      docPath,
+      fileSources: fileSources ?? null,
+      compact,
     }
   }, [
     sessionLayoutKey,
@@ -488,6 +478,9 @@ export function MarkdownContent({
     onMergeBlockWithPrev,
     onMergeBlockWithNext,
     blockEdits.length,
+    docPath,
+    fileSources,
+    compact,
   ])
   const components = useMemo(
     () =>

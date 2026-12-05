@@ -12,7 +12,7 @@
 
 ## Modi
 
-- **Vorschau** (`viewMode: view`): formatiertes Markdown; **Klick auf einen Block** startet Inline-Bearbeitung (Ghost-Textarea, keine Toolbar, kein Sprung in den Quelltext). Diagramm-Fences bleiben gerendert.
+- **Vorschau** (`viewMode: view`): formatiertes Markdown; **Klick oder Doppelklick auf einen Block** startet Inline-Bearbeitung (Ghost-Textarea mit Markdown-Zeilen, keine Toolbar). Erfordert **Schreibzugriff** (`FileSourceStore` mit Handles, nicht Legacy-Import). Diagramm-Fences bleiben gerendert.
 - **Geteilt** (`viewMode: split`): Quelltext links, Vorschau rechts; Doppelklick in der Vorschau setzt den Cursor im Quelltext.
 - **Quelltext** (`viewMode: edit`): Monospace-Textarea mit Toolbar (nur wenn Schreibrecht).
 

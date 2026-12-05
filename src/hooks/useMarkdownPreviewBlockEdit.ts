@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
+import type { FileSourceStore } from '../lib/file-sources'
+import { ensureWritePermission } from '../lib/file-sources'
 import {
   applyBlockEditsToSource,
   blockEditKey,
@@ -19,6 +21,8 @@ type Params = {
   canWrite: boolean
   viewMode: string
   previewArticleRef: RefObject<HTMLElement | null>
+  fileSources: FileSourceStore | null
+  onInlineEditBlocked?: (message: string | null) => void
 }
 
 export function useMarkdownPreviewBlockEdit({
@@ -28,6 +32,8 @@ export function useMarkdownPreviewBlockEdit({
   canWrite,
   viewMode,
   previewArticleRef,
+  fileSources,
+  onInlineEditBlocked,
 }: Params) {
   const [blockEdits, setBlockEdits] = useState<BlockEditSession[]>([])
   const [focusBlockId, setFocusBlockId] = useState<string | null>(null)
@@ -198,7 +204,18 @@ export function useMarkdownPreviewBlockEdit({
   }, [viewMode, flushPendingPersist])
 
   const openBlockFromElement = useCallback(
-    (block: HTMLElement, clientX?: number, clientY?: number) => {
+    async (block: HTMLElement, clientX?: number, clientY?: number) => {
+      if (fileSources?.kind === 'handles') {
+        const ok = await ensureWritePermission(fileSources)
+        if (!ok) {
+          onInlineEditBlocked?.(
+            'Schreibzugriff für den Ordner fehlt — bitte Ordner erneut verbinden und Lese-/Schreibzugriff erlauben.',
+          )
+          return false
+        }
+        onInlineEditBlocked?.(null)
+      }
+
       const startLine = Number.parseInt(block.dataset.mdSourceStart ?? '', 10)
       const endLine = Number.parseInt(block.dataset.mdSourceEnd ?? String(startLine), 10)
       if (!Number.isFinite(startLine) || startLine < 1) return false
@@ -247,7 +264,7 @@ export function useMarkdownPreviewBlockEdit({
       setFocusBlockCaret(caretInBlock)
       return true
     },
-    [workingSource, previewArticleRef],
+    [workingSource, previewArticleRef, fileSources, onInlineEditBlocked],
   )
 
   const handleBlockChange = useCallback(

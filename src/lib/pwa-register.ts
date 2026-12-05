@@ -18,10 +18,11 @@ function notifyUpdate(reload: () => void) {
 export function registerFsidxServiceWorker(): void {
   if (!import.meta.env.PROD) return
 
-  registerSW({
+  const updateSW = registerSW({
     immediate: true,
     onNeedRefresh() {
       notifyUpdate(() => {
+        void updateSW(true)
         window.location.reload()
       })
     },

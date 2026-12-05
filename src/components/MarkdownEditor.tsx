@@ -57,6 +57,7 @@ export function MarkdownEditor({
     null,
   )
   const [viewHighlightLine, setViewHighlightLine] = useState<number | null>(null)
+  const [inlineEditHint, setInlineEditHint] = useState<string | null>(null)
 
   const {
     blockEditProps,
@@ -71,6 +72,8 @@ export function MarkdownEditor({
     canWrite,
     viewMode,
     previewArticleRef,
+    fileSources,
+    onInlineEditBlocked: setInlineEditHint,
   })
 
   useEffect(() => {
@@ -94,20 +97,22 @@ export function MarkdownEditor({
     [canWrite, content, onViewModeChange, viewMode],
   )
 
-  const handlePreviewClick = useCallback(
+  const activateInlinePreviewAt = useCallback(
     (e: React.MouseEvent<HTMLElement>) => {
       if (!canWrite || viewMode !== 'view') return
       const target = e.target as HTMLElement
       if (target.closest(NON_EDIT_CLICK_SEL)) return
-      const sel = document.getSelection()
-      if (sel && !sel.isCollapsed) return
+      if (e.type === 'click' && e.detail === 1) {
+        const sel = document.getSelection()
+        if (sel && !sel.isCollapsed) return
+      }
 
       const hit = document.elementFromPoint(e.clientX, e.clientY)
       const block = hit?.closest('[data-md-source-start]') as HTMLElement | null
       if (block && e.currentTarget.contains(block)) {
         e.preventDefault()
         setViewHighlightLine(null)
-        openBlockFromElement(block, e.clientX, e.clientY)
+        void openBlockFromElement(block, e.clientX, e.clientY)
         return
       }
       if (!content.trim()) {
@@ -119,13 +124,19 @@ export function MarkdownEditor({
 
   const handlePreviewDoubleClick = useCallback(
     (e: React.MouseEvent<HTMLElement>) => {
-      if (!canWrite || viewMode !== 'split') return
+      if (!canWrite) return
       const target = e.target as HTMLElement
       if (target.closest(NON_EDIT_CLICK_SEL)) return
       e.preventDefault()
-      jumpFromPreview(e.clientX, e.clientY)
+      if (viewMode === 'view') {
+        activateInlinePreviewAt(e)
+        return
+      }
+      if (viewMode === 'split') {
+        jumpFromPreview(e.clientX, e.clientY)
+      }
     },
-    [canWrite, viewMode, jumpFromPreview],
+    [canWrite, viewMode, jumpFromPreview, activateInlinePreviewAt],
   )
 
   const returnToViewAtCaret = useCallback(
@@ -221,8 +232,8 @@ export function MarkdownEditor({
                 ? 'Doppelklick: Quelltext an dieser Stelle (geteilte Ansicht)'
                 : undefined
           }
-          onClick={previewAllowsInline ? handlePreviewClick : undefined}
-          onDoubleClick={viewMode === 'split' ? handlePreviewDoubleClick : undefined}
+          onClick={previewAllowsInline ? activateInlinePreviewAt : undefined}
+          onDoubleClick={canWrite ? handlePreviewDoubleClick : undefined}
         >
           {content.trim() ? (
             <MarkdownContent
@@ -385,10 +396,22 @@ export function MarkdownEditor({
             {error}
           </p>
         )}
+        {inlineEditHint && (
+          <p className="mx-auto max-w-3xl shrink-0 border-b border-amber-200 bg-amber-50 px-4 py-1.5 text-center text-[11px] leading-snug text-amber-950 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-100">
+            {inlineEditHint}
+          </p>
+        )}
         {!error && previewAllowsInline && (
-          <p className="sr-only">
-            Vorschau bearbeitbar: Klick in einen Absatz. Enter neuer Absatz, Escape beendet die
-            Blockbearbeitung. Strg+Z Undo. Quelltext-Tab für Roh-Markdown.
+          <p className="mx-auto max-w-3xl shrink-0 border-b border-sky-200/80 bg-sky-50/90 px-4 py-1.5 text-center text-[11px] leading-snug text-sky-950 dark:border-sky-900 dark:bg-sky-950/50 dark:text-sky-100">
+            <span className="font-medium">Klick oder Doppelklick</span> auf einen Absatz — direkt in
+            der Vorschau bearbeiten (Markdown-Zeilen im Block, keine Toolbar). Tab{' '}
+            <span className="font-medium">Quelltext</span> für die ganze Datei.
+          </p>
+        )}
+        {!error && !canWrite && !loading && viewMode === 'view' && (
+          <p className="mx-auto max-w-3xl shrink-0 border-b border-zinc-200 bg-zinc-50 px-4 py-1.5 text-center text-[11px] leading-snug text-zinc-600 dark:border-zinc-800 dark:bg-zinc-900/80 dark:text-zinc-300">
+            Inline-Bearbeitung nur mit <span className="font-medium">Schreibzugriff</span> (Ordner in
+            Chrome/Edge öffnen, nicht Legacy-Import oder reiner JSON-Index).
           </p>
         )}
         {!error && canWrite && viewMode === 'split' && (

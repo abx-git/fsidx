@@ -18,7 +18,7 @@ export default defineConfig({
     react(),
     tailwindcss(),
     VitePWA({
-      registerType: 'prompt',
+      registerType: 'autoUpdate',
       scope: baseWithSlash,
       includeAssets: ['favicon.svg', 'icons.svg', 'schemas/**/*.json'],
       manifest: {

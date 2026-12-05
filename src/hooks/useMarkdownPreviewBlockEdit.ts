@@ -12,6 +12,11 @@ import {
   type BlockEditSession,
 } from '../lib/markdown-block-edit'
 import { findPreviewBlockIndex, listPreviewBlocks } from '../lib/markdown-block-nav'
+import {
+  runMarkdownFormatAction,
+  type MarkdownFormatAction,
+} from '../lib/markdown-format-actions'
+import type { TextareaEditResult } from '../lib/markdown-textarea-edit'
 import { sourceRangeFromPreviewClick } from '../lib/markdown-view-click'
 
 type Params = {
@@ -39,7 +44,9 @@ export function useMarkdownPreviewBlockEdit({
   const [focusBlockId, setFocusBlockId] = useState<string | null>(null)
   const [focusBlockAtStart, setFocusBlockAtStart] = useState(false)
   const [focusBlockCaret, setFocusBlockCaret] = useState<number | null>(null)
+  const [focusBlockNonce, setFocusBlockNonce] = useState(0)
   const [previewContent, setPreviewContent] = useState(content)
+  const writeReadyRef = useRef(false)
 
   const persistTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const blockEditsRef = useRef(blockEdits)
@@ -122,6 +129,11 @@ export function useMarkdownPreviewBlockEdit({
     [onChange],
   )
 
+  const bumpFocus = useCallback((caret: number | null) => {
+    setFocusBlockCaret(caret)
+    setFocusBlockNonce((n) => n + 1)
+  }, [])
+
   const activatePreviewBlock = useCallback(
     (startLine: number, endLine: number, focusAtStart: boolean, caretInBlock: number | null = null) => {
       const base = workingSource()
@@ -141,9 +153,9 @@ export function useMarkdownPreviewBlockEdit({
       })
       setFocusBlockId(id)
       setFocusBlockAtStart(focusAtStart)
-      setFocusBlockCaret(caretInBlock)
+      bumpFocus(caretInBlock)
     },
-    [workingSource],
+    [workingSource, bumpFocus],
   )
 
   const handleNavigateBlock = useCallback(
@@ -203,6 +215,36 @@ export function useMarkdownPreviewBlockEdit({
     }
   }, [viewMode, flushPendingPersist])
 
+  useEffect(() => {
+    writeReadyRef.current = false
+    if (!canWrite || fileSources?.kind !== 'handles') return
+    let cancelled = false
+    void ensureWritePermission(fileSources).then((ok) => {
+      if (!cancelled) writeReadyRef.current = ok
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [canWrite, fileSources, filePath])
+
+  const selectionInBlockFromPointer = useCallback(
+    (block: HTMLElement, clientX: number, clientY: number) => {
+      const startLine = Number.parseInt(block.dataset.mdSourceStart ?? '', 10)
+      const endLine = Number.parseInt(block.dataset.mdSourceEnd ?? String(startLine), 10)
+      const article = previewArticleRef.current
+      if (!article || !Number.isFinite(startLine)) {
+        return { start: 0, end: 0, sessionId: '' }
+      }
+      const end = Number.isFinite(endLine) ? endLine : startLine
+      const range = sourceRangeFromPreviewClick(contentRef.current, article, clientX, clientY)
+      const blockOff = sourceOffsetsForLineRange(contentRef.current, startLine, end).start
+      const start = Math.max(0, range.start - blockOff)
+      const endOff = Math.max(start, range.end - blockOff)
+      return { start, end: endOff, sessionId: blockEditKey(startLine, end) }
+    },
+    [previewArticleRef],
+  )
+
   const openBlockFromElement = useCallback(
     async (block: HTMLElement, clientX?: number, clientY?: number) => {
       if (fileSources?.kind === 'handles') {
@@ -261,10 +303,23 @@ export function useMarkdownPreviewBlockEdit({
       })
       setFocusBlockId(id)
       setFocusBlockAtStart(false)
-      setFocusBlockCaret(caretInBlock)
+      bumpFocus(caretInBlock)
+      const caretForFocus = caretInBlock
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          const ta = block.querySelector('textarea') as HTMLTextAreaElement | null
+          if (!ta) return
+          const pos =
+            caretForFocus != null
+              ? Math.min(Math.max(0, caretForFocus), ta.value.length)
+              : ta.value.length
+          ta.focus()
+          ta.setSelectionRange(pos, pos)
+        })
+      })
       return true
     },
-    [workingSource, previewArticleRef, fileSources, onInlineEditBlocked],
+    [workingSource, previewArticleRef, fileSources, onInlineEditBlocked, bumpFocus],
   )
 
   const handleBlockChange = useCallback(
@@ -370,9 +425,9 @@ export function useMarkdownPreviewBlockEdit({
       blockEditsRef.current = [merged]
       setFocusBlockId(merged.id)
       setFocusBlockAtStart(false)
-      setFocusBlockCaret(caret)
+      bumpFocus(caret)
     },
-    [flushPendingPersist, onChange, previewArticleRef, pushUndoSnapshot],
+    [bumpFocus, flushPendingPersist, onChange, previewArticleRef, pushUndoSnapshot],
   )
 
   const handleMergeBlockWithPrev = useCallback(
@@ -400,8 +455,50 @@ export function useMarkdownPreviewBlockEdit({
     blockEditsRef.current = [{ id: '1:1', startLine: 1, endLine: 1, text: '' }]
     setFocusBlockId('1:1')
     setFocusBlockAtStart(true)
-    setFocusBlockCaret(0)
-  }, [])
+    bumpFocus(0)
+  }, [bumpFocus])
+
+  const applyFormatToSession = useCallback(
+    (sessionId: string, result: TextareaEditResult) => {
+      if (!undoBatchPendingRef.current) {
+        pushUndoSnapshot()
+        undoBatchPendingRef.current = true
+      }
+      setBlockEdits((prev) => {
+        const next = prev.map((s) => (s.id === sessionId ? { ...s, text: result.value } : s))
+        blockEditsRef.current = next
+        scheduleBlockPersist(next)
+        return next
+      })
+      bumpFocus(result.selectionStart)
+    },
+    [bumpFocus, pushUndoSnapshot, scheduleBlockPersist],
+  )
+
+  const applyFormatFromPreview = useCallback(
+    async (
+      block: HTMLElement,
+      clientX: number,
+      clientY: number,
+      action: MarkdownFormatAction,
+    ) => {
+      const opened = await openBlockFromElement(block, clientX, clientY)
+      if (!opened) return
+      const { start, end, sessionId } = selectionInBlockFromPointer(block, clientX, clientY)
+      const session = blockEditsRef.current.find((s) => s.id === sessionId)
+      if (!session) return
+      const result = runMarkdownFormatAction(session.text, start, end, action)
+      if (!result) return
+      applyFormatToSession(sessionId, result)
+      requestAnimationFrame(() => {
+        const ta = block.querySelector('textarea') as HTMLTextAreaElement | null
+        if (!ta) return
+        ta.focus()
+        ta.setSelectionRange(result.selectionStart, result.selectionEnd)
+      })
+    },
+    [applyFormatToSession, openBlockFromElement, selectionInBlockFromPointer],
+  )
 
   const markdownContentSource = blockEdits.length > 0 ? previewContent : content
 
@@ -420,6 +517,7 @@ export function useMarkdownPreviewBlockEdit({
           onBlockUndo: handleBlockUndo,
           onBlockRedo: handleBlockRedo,
           focusBlockCaret,
+          focusBlockNonce,
           onMergeBlockWithPrev: handleMergeBlockWithPrev,
           onMergeBlockWithNext: handleMergeBlockWithNext,
         }
@@ -433,5 +531,7 @@ export function useMarkdownPreviewBlockEdit({
     openEmptyDocument,
     clearBlockEdits,
     flushPendingPersist,
+    applyFormatToSession,
+    applyFormatFromPreview,
   }
 }

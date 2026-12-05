@@ -44,6 +44,7 @@ type BlockEditHandlers = {
   onUndo: () => void
   onRedo: () => void
   focusSessionCaret: number | null
+  focusSessionNonce: number
   onMergeWithPrev: (sessionId: string) => void
   onMergeWithNext: (sessionId: string) => void
 }
@@ -66,6 +67,9 @@ function inlineFieldForSession(
       focusAtStart={blockEdit.focusSessionAtStart && session.id === blockEdit.focusSessionId}
       focusCaret={
         session.id === blockEdit.focusSessionId ? blockEdit.focusSessionCaret : null
+      }
+      focusNonce={
+        session.id === blockEdit.focusSessionId ? blockEdit.focusSessionNonce : 0
       }
       onAutoFocusApplied={blockEdit.onFocusSessionApplied}
       onNavigatePrev={() => blockEdit.onNavigatePrev(session.id)}
@@ -411,6 +415,7 @@ export interface MarkdownContentProps {
   onBlockUndo?: () => void
   onBlockRedo?: () => void
   focusBlockCaret?: number | null
+  focusBlockNonce?: number
   onMergeBlockWithPrev?: (sessionId: string) => void
   onMergeBlockWithNext?: (sessionId: string) => void
 }
@@ -433,6 +438,7 @@ export function MarkdownContent({
   onBlockUndo,
   onBlockRedo,
   focusBlockCaret = null,
+  focusBlockNonce = 0,
   onMergeBlockWithPrev,
   onMergeBlockWithNext,
 }: MarkdownContentProps) {
@@ -461,6 +467,7 @@ export function MarkdownContent({
       onUndo: onBlockUndo ?? (() => {}),
       onRedo: onBlockRedo ?? (() => {}),
       focusSessionCaret: focusBlockCaret,
+      focusSessionNonce: focusBlockNonce,
       onMergeWithPrev: (sessionId) => onMergeBlockWithPrev?.(sessionId),
       onMergeWithNext: (sessionId) => onMergeBlockWithNext?.(sessionId),
     }
@@ -477,6 +484,7 @@ export function MarkdownContent({
     onBlockUndo,
     onBlockRedo,
     focusBlockCaret,
+    focusBlockNonce,
     onMergeBlockWithPrev,
     onMergeBlockWithNext,
     blockEdits.length,

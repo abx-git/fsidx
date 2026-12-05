@@ -12,6 +12,7 @@ interface MarkdownInlineBlockFieldProps {
   autoFocus?: boolean
   focusAtStart?: boolean
   focusCaret?: number | null
+  focusNonce?: number
   onAutoFocusApplied?: () => void
   onNavigatePrev?: () => void
   onNavigateNext?: () => void
@@ -33,6 +34,7 @@ function MarkdownInlineBlockFieldInner({
   autoFocus = false,
   focusAtStart = false,
   focusCaret = null,
+  focusNonce = 0,
   onAutoFocusApplied,
   onNavigatePrev,
   onNavigateNext,
@@ -42,11 +44,12 @@ function MarkdownInlineBlockFieldInner({
   onRedo,
 }: MarkdownInlineBlockFieldProps) {
   const ref = useRef<HTMLTextAreaElement>(null)
+  const lastFocusNonceRef = useRef(0)
   const [localValue, setLocalValue] = useState(value)
 
   useEffect(() => {
     setLocalValue(value)
-  }, [sessionId])
+  }, [sessionId, value, focusNonce])
 
   const syncHeight = () => {
     const el = ref.current
@@ -60,7 +63,10 @@ function MarkdownInlineBlockFieldInner({
   }, [localValue])
 
   useLayoutEffect(() => {
-    if (!autoFocus || !ref.current) return
+    if (!ref.current) return
+    const nonceBump = focusNonce !== lastFocusNonceRef.current
+    if (!autoFocus && !nonceBump) return
+    lastFocusNonceRef.current = focusNonce
     ref.current.focus()
     const pos =
       focusCaret != null
@@ -69,8 +75,8 @@ function MarkdownInlineBlockFieldInner({
           ? 0
           : ref.current.value.length
     ref.current.setSelectionRange(pos, pos)
-    onAutoFocusApplied?.()
-  }, [autoFocus, focusAtStart, focusCaret, onAutoFocusApplied])
+    if (autoFocus) onAutoFocusApplied?.()
+  }, [autoFocus, focusAtStart, focusCaret, focusNonce, onAutoFocusApplied])
 
   useEffect(() => {
     if (!autoFocus) return
@@ -168,6 +174,7 @@ function MarkdownInlineBlockFieldInner({
         .filter(Boolean)
         .join(' ')}
       aria-label="Block bearbeiten"
+      data-md-session-id={sessionId}
     />
   )
 }
@@ -179,6 +186,8 @@ export const MarkdownInlineBlockField = memo(
     && prev.disabled === next.disabled
     && prev.autoFocus === next.autoFocus
     && prev.focusAtStart === next.focusAtStart
+    && prev.focusCaret === next.focusCaret
+    && prev.focusNonce === next.focusNonce
     && prev.variant === next.variant
     && prev.className === next.className,
   // navigation/undo callbacks intentionally ignored (stable via editor)

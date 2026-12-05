@@ -9,7 +9,13 @@ import type { FileSourceStore } from '../lib/file-sources'
 import type { MarkdownViewMode } from '../hooks/useMarkdownDocument'
 import { useMarkdownPreviewBlockEdit } from '../hooks/useMarkdownPreviewBlockEdit'
 import { isTaskFilePath } from '../lib/et2/paths'
+import type { MarkdownFormatAction } from '../lib/markdown-format-actions'
+import { runMarkdownFormatAction } from '../lib/markdown-format-actions'
 import { MarkdownContent } from './markdown/MarkdownContent'
+import {
+  MarkdownFormatContextMenu,
+  type MarkdownFormatMenuState,
+} from './markdown/MarkdownFormatContextMenu'
 import { MarkdownTextareaWithToolbar } from './markdown/MarkdownTextareaWithToolbar'
 const SCROLL_ANCHOR_PX = 96
 
@@ -31,8 +37,8 @@ interface MarkdownEditorProps {
   fileSources: FileSourceStore | null
 }
 
-const NON_EDIT_CLICK_SEL =
-  'a, button, input, textarea, [data-md-no-inline-edit], .md-inline-ghost-field, .md-inline-code-field'
+const NON_EDIT_ACTIVATE_SEL =
+  'a, button, input, textarea, [data-md-no-inline-edit]'
 
 export function MarkdownEditor({
   fileName,
@@ -58,6 +64,13 @@ export function MarkdownEditor({
   )
   const [viewHighlightLine, setViewHighlightLine] = useState<number | null>(null)
   const [inlineEditHint, setInlineEditHint] = useState<string | null>(null)
+  const [formatMenu, setFormatMenu] = useState<MarkdownFormatMenuState>(null)
+  const formatCtxRef = useRef<{
+    block?: HTMLElement
+    textarea?: HTMLTextAreaElement
+    clientX: number
+    clientY: number
+  } | null>(null)
 
   const {
     blockEditProps,
@@ -65,6 +78,8 @@ export function MarkdownEditor({
     openBlockFromElement,
     openEmptyDocument,
     clearBlockEdits,
+    applyFormatToSession,
+    applyFormatFromPreview,
   } = useMarkdownPreviewBlockEdit({
     content,
     onChange,
@@ -101,8 +116,8 @@ export function MarkdownEditor({
     (e: React.MouseEvent<HTMLElement>) => {
       if (!canWrite || viewMode !== 'view') return
       const target = e.target as HTMLElement
-      if (target.closest(NON_EDIT_CLICK_SEL)) return
-      if (e.type === 'click' && e.detail === 1) {
+      if (target.closest(NON_EDIT_ACTIVATE_SEL)) return
+      if (e.type === 'mousedown' || (e.type === 'click' && e.detail === 1)) {
         const sel = document.getSelection()
         if (sel && !sel.isCollapsed) return
       }
@@ -126,7 +141,7 @@ export function MarkdownEditor({
     (e: React.MouseEvent<HTMLElement>) => {
       if (!canWrite) return
       const target = e.target as HTMLElement
-      if (target.closest(NON_EDIT_CLICK_SEL)) return
+      if (target.closest(NON_EDIT_ACTIVATE_SEL)) return
       e.preventDefault()
       if (viewMode === 'view') {
         activateInlinePreviewAt(e)
@@ -213,6 +228,55 @@ export function MarkdownEditor({
   const showSource = canWrite && (viewMode === 'edit' || viewMode === 'split')
   const previewAllowsInline = canWrite && viewMode === 'view'
 
+  const handlePreviewContextMenu = useCallback(
+    (e: React.MouseEvent<HTMLElement>) => {
+      if (!canWrite || viewMode !== 'view') return
+      const target = e.target as HTMLElement
+      if (target.closest('a, button, [data-md-no-inline-edit]')) return
+      e.preventDefault()
+      const ta = target.closest('textarea[data-md-session-id]') as HTMLTextAreaElement | null
+      if (ta) {
+        formatCtxRef.current = { textarea: ta, clientX: e.clientX, clientY: e.clientY }
+      } else {
+        const hit = document.elementFromPoint(e.clientX, e.clientY)
+        const block = hit?.closest('[data-md-source-start]') as HTMLElement | null
+        if (!block || !e.currentTarget.contains(block)) return
+        formatCtxRef.current = { block, clientX: e.clientX, clientY: e.clientY }
+      }
+      setFormatMenu({ x: e.clientX, y: e.clientY })
+    },
+    [canWrite, viewMode],
+  )
+
+  const handleFormatMenuAction = useCallback(
+    (action: MarkdownFormatAction) => {
+      const ctx = formatCtxRef.current
+      if (!ctx) return
+      if (ctx.textarea) {
+        const ta = ctx.textarea
+        const sessionId = ta.dataset.mdSessionId
+        if (!sessionId) return
+        const result = runMarkdownFormatAction(
+          ta.value,
+          ta.selectionStart,
+          ta.selectionEnd,
+          action,
+        )
+        if (!result) return
+        applyFormatToSession(sessionId, result)
+        requestAnimationFrame(() => {
+          ta.focus()
+          ta.setSelectionRange(result.selectionStart, result.selectionEnd)
+        })
+        return
+      }
+      if (ctx.block) {
+        void applyFormatFromPreview(ctx.block, ctx.clientX, ctx.clientY, action)
+      }
+    },
+    [applyFormatFromPreview, applyFormatToSession],
+  )
+
   const previewPane = (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
       <div
@@ -232,8 +296,9 @@ export function MarkdownEditor({
                 ? 'Doppelklick: Quelltext an dieser Stelle (geteilte Ansicht)'
                 : undefined
           }
-          onClick={previewAllowsInline ? activateInlinePreviewAt : undefined}
+          onMouseDown={previewAllowsInline ? activateInlinePreviewAt : undefined}
           onDoubleClick={canWrite ? handlePreviewDoubleClick : undefined}
+          onContextMenu={previewAllowsInline ? handlePreviewContextMenu : undefined}
         >
           {content.trim() ? (
             <MarkdownContent
@@ -263,6 +328,12 @@ export function MarkdownEditor({
 
   return (
     <section className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-white dark:bg-zinc-950">
+      <MarkdownFormatContextMenu
+        menu={formatMenu}
+        onClose={() => setFormatMenu(null)}
+        onAction={handleFormatMenuAction}
+        disabled={!canWrite}
+      />
       <header
         className={`z-30 flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-zinc-200 bg-white/95 shadow-sm backdrop-blur-sm dark:border-zinc-800 dark:bg-zinc-950/95 ${
           fillHeight ? 'px-2 py-1.5' : 'sticky top-0 px-3 py-2'
@@ -403,8 +474,8 @@ export function MarkdownEditor({
         )}
         {!error && previewAllowsInline && (
           <p className="mx-auto max-w-3xl shrink-0 border-b border-sky-200/80 bg-sky-50/90 px-4 py-1.5 text-center text-[11px] leading-snug text-sky-950 dark:border-sky-900 dark:bg-sky-950/50 dark:text-sky-100">
-            <span className="font-medium">Klick oder Doppelklick</span> auf einen Absatz — direkt in
-            der Vorschau bearbeiten (Markdown-Zeilen im Block, keine Toolbar). Tab{' '}
+            <span className="font-medium">Klick</span> in einen Absatz zum Bearbeiten (Cursor sofort
+            gesetzt). <span className="font-medium">Rechtsklick</span> = Formatieren. Tab{' '}
             <span className="font-medium">Quelltext</span> für die ganze Datei.
           </p>
         )}

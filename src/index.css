@@ -505,6 +505,16 @@ body {
   width: 100%;
 }
 
+.md-presentation-slide--valign-center {
+  margin-top: auto;
+  margin-bottom: auto;
+}
+
+.md-presentation-slide--valign-bottom {
+  margin-top: auto;
+  margin-bottom: 0;
+}
+
 .markdown-preview.md-presentation-slide h1 {
   font-size: 1.65em;
   margin-top: 0;

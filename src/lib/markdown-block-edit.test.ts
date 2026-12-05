@@ -12,6 +12,12 @@ import {
 } from './markdown-block-edit'
 
 describe('markdown-block-edit', () => {
+  it('erkennt ATX-Überschriftenebene', () => {
+    expect(atxHeadingLevel('## Abschnitt')).toBe(2)
+    expect(atxHeadingLevel('######')).toBe(6)
+    expect(atxHeadingLevel('Normaler Text')).toBeNull()
+  })
+
   it('ersetzt Zeilenbereich', () => {
     const src = 'a\nb\nc'
     expect(replaceLineRange(src, 2, 2, 'B')).toBe('a\nB\nc')

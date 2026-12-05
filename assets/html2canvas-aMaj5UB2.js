@@ -1,1 +1,0 @@
-import{n as e}from"./html2pdf-BeonBHRV.js";export default e();

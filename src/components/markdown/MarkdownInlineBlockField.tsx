@@ -1,4 +1,5 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { atxHeadingLevel } from '../../lib/markdown-block-edit'
 import {
   focusInlineMarkdownTextarea,
   scheduleFocusInlineMarkdownTextarea,
@@ -62,12 +63,19 @@ function MarkdownInlineBlockFieldInner({
     const el = ref.current
     if (!el) return
     el.style.height = 'auto'
-    el.style.height = `${el.scrollHeight}px`
+    let height = el.scrollHeight
+    if (overlay) {
+      const layer = el.closest('.md-inline-edit-stack')?.querySelector('.md-inline-render-layer')
+      if (layer instanceof HTMLElement) {
+        height = Math.max(height, layer.offsetHeight)
+      }
+    }
+    el.style.height = `${height}px`
   }
 
   useLayoutEffect(() => {
     syncHeight()
-  }, [localValue])
+  }, [localValue, overlay])
 
   useLayoutEffect(() => {
     const nonceBump = focusNonce !== lastFocusNonceRef.current
@@ -98,6 +106,9 @@ function MarkdownInlineBlockFieldInner({
 
   const ghost = variant === 'prose'
   const ghostOverlay = ghost && overlay
+  const headingLevel = ghost ? atxHeadingLevel(localValue) : null
+  const headingClass =
+    headingLevel != null ? `md-inline-ghost-h${headingLevel}` : undefined
 
   return (
     <textarea
@@ -184,6 +195,7 @@ function MarkdownInlineBlockFieldInner({
       className={[
         ghost ? 'md-inline-ghost-field' : 'md-inline-code-field',
         ghostOverlay ? 'md-inline-ghost-overlay' : undefined,
+        headingClass,
         !ghost && overlay ? 'md-inline-code-overlay' : undefined,
         className,
       ]

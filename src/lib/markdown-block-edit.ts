@@ -27,6 +27,12 @@ export function blockEditKey(startLine: number, endLine: number): string {
   return `${startLine}:${endLine}`
 }
 
+/** ATX-Überschrift: 1–6 für `#` … `######`, sonst null. */
+export function atxHeadingLevel(blockText: string): number | null {
+  const m = /^(#{1,6})(?:\s|$)/.exec(blockText)
+  return m ? m[1]!.length : null
+}
+
 /** Diagramm-/Drawio-Fences: in der Vorschau rendern, nicht als Inline-Block bearbeiten. */
 export function isDiagramFenceBlockText(blockText: string): boolean {
   const trimmed = blockText.trim()

@@ -124,13 +124,16 @@ function inlineBlockWrap(
   className: string | undefined,
   defaultChild: ReactNode,
   variant: 'prose' | 'code' = 'prose',
+  editingMargin: 'prose' | 'heading' = 'prose',
 ) {
   const session = blockEdit ? sessionForNode(node, blockEdit.sessions) : undefined
   const attrs = blockAttrs(node)
   if (session && blockEdit?.canWrite) {
+    const editingClass =
+      editingMargin === 'heading' ? 'md-block-editing-heading' : 'md-block-editing-prose'
     return (
       <div
-        className={[className, 'md-block-editing'].filter(Boolean).join(' ') || 'md-block-editing'}
+        className={[className, 'md-block-editing', editingClass].filter(Boolean).join(' ') || 'md-block-editing'}
         {...attrs}
       >
         {inlineEditStack(session, blockEdit, variant)}
@@ -176,6 +179,8 @@ function buildMdComponents(
       <h1 className={className} {...props}>
         {children}
       </h1>,
+      'prose',
+      'heading',
     )
   },
   h2: ({ node, children, ...props }) => {
@@ -187,6 +192,8 @@ function buildMdComponents(
       <h2 className={className} {...props}>
         {children}
       </h2>,
+      'prose',
+      'heading',
     )
   },
   h3: ({ node, children, ...props }) => {
@@ -198,6 +205,8 @@ function buildMdComponents(
       <h3 className={className} {...props}>
         {children}
       </h3>,
+      'prose',
+      'heading',
     )
   },
   h4: ({ node, children, ...props }) => {
@@ -209,6 +218,8 @@ function buildMdComponents(
       <h4 className={className} {...props}>
         {children}
       </h4>,
+      'prose',
+      'heading',
     )
   },
   h5: ({ node, children, ...props }) => {
@@ -220,6 +231,8 @@ function buildMdComponents(
       <h5 className={className} {...props}>
         {children}
       </h5>,
+      'prose',
+      'heading',
     )
   },
   h6: ({ node, children, ...props }) => {
@@ -231,6 +244,8 @@ function buildMdComponents(
       <h6 className={className} {...props}>
         {children}
       </h6>,
+      'prose',
+      'heading',
     )
   },
   ul({ node, children, className, ...props }) {

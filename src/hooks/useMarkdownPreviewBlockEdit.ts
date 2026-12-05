@@ -49,12 +49,10 @@ export function useMarkdownPreviewBlockEdit({
   const [focusBlockAtStart, setFocusBlockAtStart] = useState(false)
   const [focusBlockCaret, setFocusBlockCaret] = useState<number | null>(null)
   const [focusBlockNonce, setFocusBlockNonce] = useState(0)
-  const [previewContent, setPreviewContent] = useState(content)
   const writeReadyRef = useRef(false)
 
   const persistTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const blockEditsRef = useRef(blockEdits)
-  blockEditsRef.current = blockEdits
   const contentRef = useRef(content)
   contentRef.current = content
   const undoStackRef = useRef<string[]>([])
@@ -83,10 +81,6 @@ export function useMarkdownPreviewBlockEdit({
   }, [onChange])
 
   useEffect(() => {
-    if (blockEdits.length === 0) setPreviewContent(content)
-  }, [content, blockEdits.length])
-
-  useEffect(() => {
     return () => {
       if (persistTimerRef.current) clearTimeout(persistTimerRef.current)
     }
@@ -100,7 +94,6 @@ export function useMarkdownPreviewBlockEdit({
       }
       const merged = applyBlockEditsToSource(contentRef.current, sessions)
       onChange(merged)
-      setPreviewContent(merged)
     },
     [onChange],
   )
@@ -128,7 +121,6 @@ export function useMarkdownPreviewBlockEdit({
       blockEditsRef.current = []
       setFocusBlockId(null)
       onChange(source)
-      setPreviewContent(source)
     },
     [onChange],
   )
@@ -143,7 +135,8 @@ export function useMarkdownPreviewBlockEdit({
       const base = workingSource()
       const text = getBlockSourceSlice(base, startLine, endLine)
       const id = blockEditKey(startLine, endLine)
-      setBlockEdits((prev) => {
+      setBlockEdits(() => {
+        const prev = blockEditsRef.current
         const exists = prev.find((s) => s.id === id)
         const next = exists
           ? prev.map((s) =>
@@ -199,6 +192,7 @@ export function useMarkdownPreviewBlockEdit({
 
   const resetForPath = useCallback(() => {
     flushPendingPersist()
+    blockEditsRef.current = []
     setBlockEdits([])
     setFocusBlockId(null)
     setFocusBlockCaret(null)
@@ -214,6 +208,7 @@ export function useMarkdownPreviewBlockEdit({
   useEffect(() => {
     if (viewMode === 'edit' || viewMode === 'split' || viewMode === 'presentation') {
       flushPendingPersist()
+      blockEditsRef.current = []
       setBlockEdits([])
       setFocusBlockId(null)
     }
@@ -308,15 +303,14 @@ export function useMarkdownPreviewBlockEdit({
         }
       }
 
-      setBlockEdits((prev) => {
+      setBlockEdits(() => {
+        const prev = blockEditsRef.current
         if (prev.some((s) => s.id === id)) {
-          blockEditsRef.current = prev
           return prev
         }
         const text = getBlockSourceSlice(base, startLine, end)
         const next = [...prev, { id, startLine, endLine: end, text }]
         blockEditsRef.current = next
-        setPreviewContent(applyBlockEditsToSource(contentRef.current, next))
         return next
       })
       setFocusBlockId(id)
@@ -353,14 +347,14 @@ export function useMarkdownPreviewBlockEdit({
     (id: string, cursor: number) => {
       pushUndoSnapshot()
       undoBatchPendingRef.current = false
-      setBlockEdits((prev) => {
+      setBlockEdits(() => {
+        const prev = blockEditsRef.current
         const session = prev.find((s) => s.id === id)
         if (!session) return prev
         const base = applyBlockEditsToSource(contentRef.current, prev)
         const { nextSource, sessions: split } = sessionsAfterBlockSplit(base, session, cursor)
         const nextSessions = [...prev.filter((s) => s.id !== id), ...split]
         onChange(nextSource)
-        setPreviewContent(nextSource)
         if (persistTimerRef.current) {
           clearTimeout(persistTimerRef.current)
           persistTimerRef.current = null
@@ -376,14 +370,14 @@ export function useMarkdownPreviewBlockEdit({
 
   const handleBlockDismiss = useCallback(
     (id: string) => {
-      setBlockEdits((prev) => {
+      setBlockEdits(() => {
+        const prev = blockEditsRef.current
         const next = prev.filter((s) => s.id !== id)
         blockEditsRef.current = next
         if (next.length === 0) {
           flushBlockEditsToDocument(prev)
         } else {
           scheduleBlockPersist(next)
-          setPreviewContent(applyBlockEditsToSource(contentRef.current, next))
         }
         return next
       })
@@ -429,7 +423,6 @@ export function useMarkdownPreviewBlockEdit({
         lowerText,
       )
       onChange(nextSource)
-      setPreviewContent(nextSource)
       if (persistTimerRef.current) {
         clearTimeout(persistTimerRef.current)
         persistTimerRef.current = null
@@ -463,6 +456,7 @@ export function useMarkdownPreviewBlockEdit({
 
   const clearBlockEdits = useCallback(() => {
     flushPendingPersist()
+    blockEditsRef.current = []
     setBlockEdits([])
     setFocusBlockId(null)
   }, [flushPendingPersist])
@@ -485,7 +479,8 @@ export function useMarkdownPreviewBlockEdit({
         pushUndoSnapshot()
         undoBatchPendingRef.current = true
       }
-      setBlockEdits((prev) => {
+      setBlockEdits(() => {
+        const prev = blockEditsRef.current
         const next = prev.map((s) => (s.id === sessionId ? { ...s, text: result.value } : s))
         blockEditsRef.current = next
         scheduleBlockPersist(next)
@@ -521,7 +516,10 @@ export function useMarkdownPreviewBlockEdit({
     [applyFormatToSession, openBlockFromElement, selectionInBlockFromPointer],
   )
 
-  const markdownContentSource = blockEdits.length > 0 ? previewContent : content
+  const markdownContentSource =
+    blockEdits.length > 0
+      ? applyBlockEditsToSource(contentRef.current, blockEditsRef.current)
+      : content
 
   const getExportMarkdownSource = useCallback(() => {
     flushPendingPersist()

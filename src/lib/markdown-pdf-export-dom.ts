@@ -8,6 +8,7 @@ export function prepareMarkdownRootForPdf(root: HTMLElement): void {
   root.querySelectorAll('[data-md-block-edit]').forEach((el) => {
     el.removeAttribute('data-md-block-edit')
   })
+  root.querySelectorAll('.md-inline-ghost-field').forEach((el) => el.remove())
 }
 
 const MODERN_COLOR_FN = /oklch|oklab|lab\(|lch\(|color-mix/i
@@ -22,6 +23,9 @@ const CANVAS_INLINE_PROPS = [
   'border-bottom',
   'border-left',
   'border-radius',
+  'border-left-width',
+  'border-left-style',
+  'border-left-color',
   'padding',
   'padding-top',
   'padding-right',
@@ -41,11 +45,16 @@ const CANVAS_INLINE_PROPS = [
   'font-size',
   'font-weight',
   'font-style',
+  'font-variant',
   'line-height',
+  'letter-spacing',
   'text-align',
   'text-decoration',
+  'text-decoration-line',
+  'text-transform',
   'list-style-type',
   'list-style-position',
+  'list-style-image',
   'opacity',
   'box-shadow',
   'fill',
@@ -57,47 +66,97 @@ const CANVAS_INLINE_PROPS = [
   'flex-direction',
   'gap',
   'border-collapse',
+  'table-layout',
 ] as const
 
 function hasUnsupportedColor(value: string): boolean {
   return MODERN_COLOR_FN.test(value)
 }
 
+function applyComputedAsInline(source: Element, target: HTMLElement | SVGElement): void {
+  const cs = window.getComputedStyle(source)
+  const style = target.style
+
+  for (const prop of CANVAS_INLINE_PROPS) {
+    const val = cs.getPropertyValue(prop)
+    if (!val) continue
+    if (prop === 'background-image' && val !== 'none') {
+      if (hasUnsupportedColor(val)) {
+        style.setProperty('background-image', 'none')
+        style.setProperty('background-color', cs.backgroundColor)
+      } else {
+        style.setProperty(prop, val)
+      }
+      continue
+    }
+    if (prop === 'box-shadow' && val !== 'none' && hasUnsupportedColor(val)) {
+      continue
+    }
+    if (hasUnsupportedColor(val)) continue
+    style.setProperty(prop, val)
+  }
+
+  if (target instanceof HTMLElement) {
+    target.removeAttribute('class')
+  }
+}
+
+function walkPairInline(source: Element, target: Element): void {
+  if (target instanceof HTMLElement || target instanceof SVGElement) {
+    applyComputedAsInline(source, target)
+  }
+  const sourceKids = [...source.children]
+  const targetKids = [...target.children]
+  for (let i = 0; i < sourceKids.length; i++) {
+    const t = targetKids[i]
+    if (t) walkPairInline(sourceKids[i]!, t)
+  }
+}
+
 /**
- * html2canvas kann keine oklch/color-mix (Tailwind v4) aus Stylesheets parsen.
- * Berechnete rgb-Werte als Inline-Styles setzen und Klassen entfernen.
+ * Kopiert berechnete Styles (rgb) von der Live-Vorschau auf den Export-Klon.
  */
+export function inlineCanvasSafeStylesFromPair(
+  sourceRoot: HTMLElement,
+  targetRoot: HTMLElement,
+): void {
+  walkPairInline(sourceRoot, targetRoot)
+}
+
 export function inlineCanvasSafeStyles(root: HTMLElement): void {
+  inlineCanvasSafeStylesFromPair(root, root)
+}
+
+export function scaleInlineFontSizes(root: HTMLElement, factor: number): void {
+  if (Math.abs(factor - 1) < 0.01) return
   const nodes: Element[] = [root, ...root.querySelectorAll('*')]
   for (const el of nodes) {
-    const styled = el as HTMLElement | SVGElement
-    if (!('style' in styled)) continue
-    const cs = window.getComputedStyle(styled)
-    const style = styled.style
-
-    for (const prop of CANVAS_INLINE_PROPS) {
-      const val = cs.getPropertyValue(prop)
-      if (!val) continue
-      if (prop === 'background-image' && val !== 'none') {
-        if (hasUnsupportedColor(val)) {
-          style.setProperty('background-image', 'none')
-          style.setProperty('background-color', cs.backgroundColor)
-        } else {
-          style.setProperty(prop, val)
-        }
-        continue
-      }
-      if (prop === 'box-shadow' && val !== 'none' && hasUnsupportedColor(val)) {
-        continue
-      }
-      if (hasUnsupportedColor(val)) continue
-      style.setProperty(prop, val)
-    }
-
-    if (styled instanceof HTMLElement) {
-      styled.removeAttribute('class')
-    }
+    const html = el as HTMLElement
+    const fs = html.style.fontSize
+    if (!fs) continue
+    const px = Number.parseFloat(fs)
+    if (Number.isFinite(px)) html.style.fontSize = `${px * factor}px`
   }
+}
+
+export function applyPdfExportHostLayout(
+  host: HTMLElement,
+  article: HTMLElement,
+  contentWidthPx: number,
+  fontSizePt: number,
+): void {
+  host.style.width = `${Math.round(contentWidthPx)}px`
+  host.style.maxWidth = `${Math.round(contentWidthPx)}px`
+  host.style.overflow = 'visible'
+
+  article.style.width = '100%'
+  article.style.maxWidth = '100%'
+  article.style.boxSizing = 'border-box'
+  article.style.margin = '0'
+  article.style.padding = '0'
+  article.style.fontSize = `${fontSizePt}pt`
+  article.style.lineHeight = '1.65'
+  article.style.overflow = 'visible'
 }
 
 export function stripStylesheetsInClone(doc: Document): void {
@@ -128,7 +187,6 @@ export function waitForImages(root: ParentNode, timeoutMs = 12_000): Promise<voi
   })
 }
 
-/** Mermaid/PlantUML laden asynchron — kurz warten, bis Spinner weg sind. */
 export async function waitForDiagramsReady(root: ParentNode, maxMs = 15_000): Promise<void> {
   const start = Date.now()
   while (Date.now() - start < maxMs) {

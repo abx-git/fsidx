@@ -426,6 +426,32 @@ body {
   color: #18181b;
 }
 
+.pdf-export-host article {
+  overflow: visible;
+}
+
+.pdf-export-host article h1,
+.pdf-export-host article h2,
+.pdf-export-host article h3,
+.pdf-export-host article h4 {
+  page-break-after: avoid;
+  break-after: avoid-page;
+}
+
+.pdf-export-host article pre,
+.pdf-export-host article table,
+.pdf-export-host article .diagram-mermaid,
+.pdf-export-host article .diagram-plantuml {
+  page-break-inside: avoid;
+  break-inside: avoid-page;
+}
+
+.pdf-export-host article img,
+.pdf-export-host article svg {
+  max-width: 100%;
+  height: auto;
+}
+
 .pdf-export-surface pre {
   background: #18181b;
   color: #e4e4e7;

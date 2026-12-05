@@ -17,6 +17,8 @@ import {
   type MarkdownFormatMenuState,
 } from './markdown/MarkdownFormatContextMenu'
 import { MarkdownTextareaWithToolbar } from './markdown/MarkdownTextareaWithToolbar'
+import { MarkdownPdfExportDialog } from './markdown/MarkdownPdfExportDialog'
+import type { MarkdownPdfExportSettings } from '../lib/markdown-pdf-export-settings'
 const SCROLL_ANCHOR_PX = 96
 
 interface MarkdownEditorProps {
@@ -67,6 +69,7 @@ export function MarkdownEditor({
   const [formatMenu, setFormatMenu] = useState<MarkdownFormatMenuState>(null)
   const [pdfExporting, setPdfExporting] = useState(false)
   const [pdfExportError, setPdfExportError] = useState<string | null>(null)
+  const [pdfDialogOpen, setPdfDialogOpen] = useState(false)
   const formatCtxRef = useRef<{
     block?: HTMLElement
     textarea?: HTMLTextAreaElement
@@ -229,37 +232,52 @@ export function MarkdownEditor({
     URL.revokeObjectURL(url)
   }
 
-  const exportPdf = useCallback(async () => {
-    if (!content.trim() || pdfExporting) return
+  const runPdfExport = useCallback(
+    async (settings: MarkdownPdfExportSettings) => {
+      if (!content.trim() || pdfExporting) return
+      setPdfExportError(null)
+      setPdfExporting(true)
+      try {
+        if (canWrite) clearBlockEdits()
+        const source = canWrite ? getExportMarkdownSource() : content
+        const liveArticle = viewMode !== 'edit' ? previewArticleRef.current : null
+        const { exportMarkdownPreviewToPdf } = await import('../lib/markdown-pdf-export')
+        await exportMarkdownPreviewToPdf({
+          content: source,
+          fileName,
+          docPath: filePath,
+          fileSources,
+          liveArticle,
+          settings,
+        })
+        setPdfDialogOpen(false)
+      } catch (err) {
+        const message =
+          err instanceof Error ? err.message : 'PDF-Export fehlgeschlagen.'
+        console.error('[pdf-export]', err)
+        setPdfExportError(message)
+      } finally {
+        setPdfExporting(false)
+      }
+    },
+    [
+      content,
+      pdfExporting,
+      canWrite,
+      clearBlockEdits,
+      getExportMarkdownSource,
+      fileName,
+      filePath,
+      fileSources,
+      viewMode,
+    ],
+  )
+
+  const openPdfExportDialog = useCallback(() => {
+    if (!content.trim()) return
     setPdfExportError(null)
-    setPdfExporting(true)
-    try {
-      clearBlockEdits()
-      const source = getExportMarkdownSource()
-      const { exportMarkdownPreviewToPdf } = await import('../lib/markdown-pdf-export')
-      await exportMarkdownPreviewToPdf({
-        content: source,
-        fileName,
-        docPath: filePath,
-        fileSources,
-      })
-    } catch (err) {
-      const message =
-        err instanceof Error ? err.message : 'PDF-Export fehlgeschlagen.'
-      console.error('[pdf-export]', err)
-      setPdfExportError(message)
-    } finally {
-      setPdfExporting(false)
-    }
-  }, [
-    content,
-    pdfExporting,
-    clearBlockEdits,
-    getExportMarkdownSource,
-    fileName,
-    filePath,
-    fileSources,
-  ])
+    setPdfDialogOpen(true)
+  }, [content])
 
   const showSource = canWrite && (viewMode === 'edit' || viewMode === 'split')
   const previewAllowsInline = canWrite && viewMode === 'view'
@@ -364,12 +382,20 @@ export function MarkdownEditor({
 
   return (
     <section className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-white dark:bg-zinc-950">
+      <MarkdownPdfExportDialog
+        open={pdfDialogOpen}
+        exporting={pdfExporting}
+        onClose={() => {
+          if (!pdfExporting) setPdfDialogOpen(false)
+        }}
+        onExport={(settings) => void runPdfExport(settings)}
+      />
       <MarkdownFormatContextMenu
         menu={formatMenu}
         onClose={() => setFormatMenu(null)}
         onAction={handleFormatMenuAction}
         disabled={!canWrite}
-        onExportPdf={content.trim() ? exportPdf : undefined}
+        onExportPdf={content.trim() ? openPdfExportDialog : undefined}
         pdfExporting={pdfExporting}
       />
       <header
@@ -474,7 +500,7 @@ export function MarkdownEditor({
           </div>
           <button
             type="button"
-            onClick={() => void exportPdf()}
+            onClick={openPdfExportDialog}
             disabled={!content.trim() || pdfExporting}
             title="Gerenderte Vorschau als PDF (A4)"
             className="inline-flex items-center gap-1 rounded-lg border border-zinc-300 px-2 py-1 text-xs disabled:opacity-50 dark:border-zinc-600"

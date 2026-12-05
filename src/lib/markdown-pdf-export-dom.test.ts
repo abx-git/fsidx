@@ -1,5 +1,9 @@
-import { describe, expect, it } from 'vitest'
-import { pdfBaseName, prepareMarkdownRootForPdf } from './markdown-pdf-export-dom'
+import { describe, expect, it, vi } from 'vitest'
+import {
+  inlineCanvasSafeStyles,
+  pdfBaseName,
+  prepareMarkdownRootForPdf,
+} from './markdown-pdf-export-dom'
 
 describe('markdown-pdf-export-dom', () => {
   it('prepareMarkdownRootForPdf removes textarea and keeps render layer', () => {
@@ -19,5 +23,23 @@ describe('markdown-pdf-export-dom', () => {
   it('pdfBaseName strips .md and unsafe chars', () => {
     expect(pdfBaseName('Notes.md')).toBe('Notes')
     expect(pdfBaseName('')).toBe('document')
+  })
+
+  it('inlineCanvasSafeStyles removes class attributes', () => {
+    const el = document.createElement('div')
+    el.className = 'text-zinc-900 dark:text-zinc-100'
+    document.body.append(el)
+    const spy = vi.spyOn(window, 'getComputedStyle').mockReturnValue({
+      getPropertyValue: (prop: string) => {
+        if (prop === 'color') return 'rgb(24, 24, 27)'
+        if (prop === 'background-color') return 'rgb(255, 255, 255)'
+        return ''
+      },
+    } as unknown as CSSStyleDeclaration)
+    inlineCanvasSafeStyles(el)
+    expect(el.getAttribute('class')).toBeNull()
+    expect(el.style.color).toBe('rgb(24, 24, 27)')
+    spy.mockRestore()
+    el.remove()
   })
 })

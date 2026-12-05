@@ -236,18 +236,18 @@ export function MarkdownEditor({
     try {
       clearBlockEdits()
       const source = getExportMarkdownSource()
-      const liveArticle =
-        viewMode === 'view' || viewMode === 'split' ? previewArticleRef.current : null
       const { exportMarkdownPreviewToPdf } = await import('../lib/markdown-pdf-export')
       await exportMarkdownPreviewToPdf({
         content: source,
         fileName,
         docPath: filePath,
         fileSources,
-        liveArticle,
       })
     } catch (err) {
-      setPdfExportError(err instanceof Error ? err.message : 'PDF-Export fehlgeschlagen.')
+      const message =
+        err instanceof Error ? err.message : 'PDF-Export fehlgeschlagen.'
+      console.error('[pdf-export]', err)
+      setPdfExportError(message)
     } finally {
       setPdfExporting(false)
     }
@@ -259,7 +259,6 @@ export function MarkdownEditor({
     fileName,
     filePath,
     fileSources,
-    viewMode,
   ])
 
   const showSource = canWrite && (viewMode === 'edit' || viewMode === 'split')
@@ -522,8 +521,11 @@ export function MarkdownEditor({
           </p>
         )}
         {pdfExportError && (
-          <p className="mx-4 mt-2 shrink-0 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-950 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-100">
-            {pdfExportError}
+          <p
+            role="alert"
+            className="mx-4 mt-2 shrink-0 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-900 dark:border-red-800 dark:bg-red-950/50 dark:text-red-100"
+          >
+            PDF-Export: {pdfExportError}
           </p>
         )}
         {inlineEditHint && (

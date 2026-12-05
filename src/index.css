@@ -452,6 +452,23 @@ body {
   height: auto;
 }
 
+.md-presentation-stage {
+  box-sizing: border-box;
+  width: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: 1rem 1.25rem 1.5rem;
+}
+
+.md-presentation-stage--fullscreen {
+  padding: 3rem 2.5rem 2rem;
+}
+
+.markdown-preview.md-presentation-slide {
+  max-width: none !important;
+  width: 100%;
+}
+
 .markdown-preview.md-presentation-slide h1 {
   font-size: 1.65em;
   margin-top: 0;

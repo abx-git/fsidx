@@ -14,7 +14,7 @@
 ## Modi
 
 - **Vorschau** (`viewMode: view`): formatiertes Markdown; **Klick oder Doppelklick auf einen Block** startet Inline-Bearbeitung (sichtbar nur die gerenderte Ansicht; Markdown wird in einer transparenten Textarea gehalten, keine Toolbar). Erfordert **Schreibzugriff** (`FileSourceStore` mit Handles, nicht Legacy-Import). Diagramm-Fences bleiben gerendert.
-- **Folien** (`viewMode: presentation`): Präsentationsmodus — eine Folie pro Abschnitt; **Folientrenner** ist eine eigene Zeile mit `---` (auch `***` / `___`). Rendering über dieselbe `MarkdownContent`-Pipeline. Folien werden an die verfügbare Fläche angepasst (vergrößert/verkleinert). Navigation: Pfeiltasten, Leertaste, **F** oder Vollbild-Button (echtes Browser-Vollbild über gesamten Bildschirm), Esc.
+- **Folien** (`viewMode: presentation`): Präsentationsmodus — eine Folie pro Abschnitt; **Folientrenner** ist eine eigene Zeile mit `---` (auch `***` / `___`). Rendering über dieselbe `MarkdownContent`-Pipeline. Folien nutzen die **volle verfügbare Breite**; lange Inhalte scrollen vertikal. Navigation: Pfeiltasten, Leertaste, **F** oder Vollbild-Button (echtes Browser-Vollbild über gesamten Bildschirm), Esc.
 - **Geteilt** (`viewMode: split`): Quelltext links, Vorschau rechts; Doppelklick in der Vorschau setzt den Cursor im Quelltext.
 - **Quelltext** (`viewMode: edit`): Monospace-Textarea mit Toolbar (nur wenn Schreibrecht).
 - **PDF**: Toolbar-Button **PDF** (Dialog: Schriftgröße, Ränder) oder Rechtsklick → **Als PDF exportieren** — Klon der Live-Vorschau, A4 mit Seitenumbrüchen.

@@ -1,12 +1,8 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, Maximize2, Minimize2 } from 'lucide-react'
 import type { FileSourceStore } from '../../lib/file-sources'
 import { splitMarkdownIntoSlides } from '../../lib/markdown-presentation'
-import { computePresentationFitScale } from '../../lib/markdown-presentation-scale'
 import { MarkdownContent } from './MarkdownContent'
-
-/** Logische Folienbreite vor Skalierung (px). */
-const SLIDE_BASE_WIDTH_PX = 1024
 
 type MarkdownPresentationProps = {
   content: string
@@ -22,12 +18,8 @@ export function MarkdownPresentation({
   onExit,
 }: MarkdownPresentationProps) {
   const shellRef = useRef<HTMLDivElement>(null)
-  const stageRef = useRef<HTMLDivElement>(null)
-  const slideMeasureRef = useRef<HTMLElement>(null)
   const [index, setIndex] = useState(0)
   const [fullscreen, setFullscreen] = useState(false)
-  const [fitScale, setFitScale] = useState(1)
-  const [slideSize, setSlideSize] = useState({ w: SLIDE_BASE_WIDTH_PX, h: 480 })
 
   const slides = useMemo(() => splitMarkdownIntoSlides(content), [content])
 
@@ -99,56 +91,6 @@ export function MarkdownPresentation({
 
   const slide = slides[index] ?? ''
 
-  const updateFitScale = useCallback(() => {
-    const stage = stageRef.current
-    const slideEl = slideMeasureRef.current
-    if (!stage || !slideEl) return
-    const padding = fullscreen ? 40 : 28
-    const scale = computePresentationFitScale(
-      stage.clientWidth,
-      stage.clientHeight,
-      slideEl.offsetWidth,
-      slideEl.offsetHeight,
-      padding,
-    )
-    setSlideSize({
-      w: slideEl.offsetWidth || SLIDE_BASE_WIDTH_PX,
-      h: slideEl.offsetHeight || 480,
-    })
-    setFitScale(Number.isFinite(scale) && scale > 0 ? scale : 1)
-  }, [fullscreen])
-
-  useLayoutEffect(() => {
-    updateFitScale()
-    const stage = stageRef.current
-    const slideEl = slideMeasureRef.current
-    if (!stage || !slideEl) return
-
-    const ro = new ResizeObserver(() => {
-      updateFitScale()
-    })
-    ro.observe(stage)
-    ro.observe(slideEl)
-
-    const mo = new MutationObserver(() => {
-      requestAnimationFrame(updateFitScale)
-    })
-    mo.observe(slideEl, { childList: true, subtree: true, attributes: true })
-
-    return () => {
-      ro.disconnect()
-      mo.disconnect()
-    }
-  }, [updateFitScale, index, slide])
-
-  useEffect(() => {
-    const t = window.setTimeout(updateFitScale, 400)
-    return () => window.clearTimeout(t)
-  }, [updateFitScale, index, slide])
-
-  const scaledW = slideSize.w * fitScale
-  const scaledH = slideSize.h * fitScale
-
   return (
     <div
       ref={shellRef}
@@ -196,34 +138,20 @@ export function MarkdownPresentation({
       </div>
 
       <div
-        ref={stageRef}
-        className="md-presentation-stage relative flex min-h-0 flex-1 items-center justify-center overflow-hidden"
+        className={`md-presentation-stage relative flex min-h-0 w-full flex-1 ${
+          fullscreen ? 'md-presentation-stage--fullscreen' : ''
+        }`}
       >
-        <div
-          className="md-presentation-scaler flex items-center justify-center"
-          style={{
-            width: scaledW,
-            height: scaledH,
-            flexShrink: 0,
-          }}
+        <article
+          className="markdown-preview md-presentation-slide mx-auto box-border w-full max-w-none rounded-xl bg-white px-6 py-8 text-[17px] leading-relaxed text-zinc-900 shadow-2xl md:px-10 md:py-12"
+          aria-live="polite"
         >
-          <article
-            ref={slideMeasureRef}
-            className="markdown-preview md-presentation-slide rounded-xl bg-white px-6 py-8 text-[17px] leading-relaxed text-zinc-900 shadow-2xl md:px-10 md:py-12"
-            style={{
-              width: SLIDE_BASE_WIDTH_PX,
-              transform: `scale(${fitScale})`,
-              transformOrigin: 'center center',
-            }}
-            aria-live="polite"
-          >
-            {slide.trim() ? (
-              <MarkdownContent content={slide} docPath={docPath} fileSources={fileSources} />
-            ) : (
-              <p className="text-center text-zinc-400">Leere Folie</p>
-            )}
-          </article>
-        </div>
+          {slide.trim() ? (
+            <MarkdownContent content={slide} docPath={docPath} fileSources={fileSources} />
+          ) : (
+            <p className="text-center text-zinc-400">Leere Folie</p>
+          )}
+        </article>
       </div>
 
       {!fullscreen && (

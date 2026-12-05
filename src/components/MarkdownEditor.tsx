@@ -47,6 +47,8 @@ interface MarkdownEditorProps {
   saving?: boolean
   saveError?: string | null
   fileSources: FileSourceStore | null
+  /** Erhöhen, wenn dieselbe Datei erneut gewählt wurde (Inline-Edit beenden). */
+  selectionRevision?: number
 }
 
 const NON_EDIT_ACTIVATE_SEL =
@@ -68,6 +70,7 @@ export function MarkdownEditor({
   saving = false,
   saveError,
   fileSources,
+  selectionRevision = 0,
 }: MarkdownEditorProps) {
   const viewScrollRef = useRef<HTMLDivElement>(null)
   const previewArticleRef = useRef<HTMLElement>(null)
@@ -110,6 +113,12 @@ export function MarkdownEditor({
   useEffect(() => {
     if (!canWrite && viewMode !== 'view' && viewMode !== 'presentation') onViewModeChange('view')
   }, [canWrite, viewMode, onViewModeChange])
+
+  useEffect(() => {
+    if (!selectionRevision) return
+    clearBlockEdits()
+    onViewModeChange('view')
+  }, [selectionRevision, clearBlockEdits, onViewModeChange])
 
   useEffect(() => {
     setEditFocus(null)

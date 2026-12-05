@@ -493,7 +493,7 @@ export function Et2TaskList({
                 className="min-w-0 flex-1 cursor-pointer py-2 pr-1 text-left"
                 onClick={(e) => {
                   if (e.detail > 1) return
-                  if (selectedTaskRef !== task.relativePath) onSelectTask(task.relativePath)
+                  onSelectTask(task.relativePath)
                   if (e.shiftKey) {
                     onOpenTaskDetail?.(task.relativePath)
                     return

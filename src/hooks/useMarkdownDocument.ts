@@ -31,6 +31,7 @@ export function useMarkdownDocument(
   options?: {
     autosave?: boolean
     onPersisted?: (stats: { size: number; lastModified: number }) => void
+    selectionRevision?: number
   },
 ) {
   const onPersistedRef = useRef(options?.onPersisted)
@@ -60,6 +61,15 @@ export function useMarkdownDocument(
     setLoading(false)
     return true
   }, [])
+
+  const selectionRevision = options?.selectionRevision ?? 0
+  const lastSelectionRevisionRef = useRef(selectionRevision)
+
+  useEffect(() => {
+    if (lastSelectionRevisionRef.current === selectionRevision) return
+    lastSelectionRevisionRef.current = selectionRevision
+    if (path) loadedPathRef.current = null
+  }, [selectionRevision, path])
 
   useEffect(() => {
     if (!path) {
@@ -149,7 +159,7 @@ export function useMarkdownDocument(
     return () => {
       cancelled = true
     }
-  }, [path, restoreDraft])
+  }, [path, restoreDraft, selectionRevision])
 
   useEffect(() => {
     if (!path || fileSources) {

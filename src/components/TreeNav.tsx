@@ -10,6 +10,7 @@ import {
   visibleDirectoryChildEntries,
 } from '../lib/manifest-children'
 import { expandFsidxFileDrag, fsidxFileDragMime } from '../lib/move-workspace'
+import { scopePathForTreeSelection } from '../lib/tree-selection-scope'
 import type { ContextMenuTarget } from './FileContextMenu'
 
 const TREE_EXPANDED_KEY = 'fsidx.treeExpanded'
@@ -201,7 +202,7 @@ function TreeNode({
           aria-selected={isActive}
           onFocus={() => onFocusItem(node.id)}
           onKeyDown={(e) => onTreeKeyDown(e, node.id)}
-          onClick={() => onSelectPath(node.path, node.id)}
+          onClick={() => onSelectPath(scopePathForTreeSelection(node), node.id)}
           onContextMenu={emitContext}
           onDragOver={(e) => {
             if (!acceptFileDrop(e)) return

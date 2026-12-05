@@ -175,6 +175,9 @@ function App() {
   const [titleFocusTick, setTitleFocusTick] = useState(0)
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set())
   const selectionAnchorRef = useRef<string | null>(null)
+  const [selectionRevision, setSelectionRevision] = useState(0)
+  const [preferFileDetails, setPreferFileDetails] = useState(false)
+  const prevSelectedIdForDetailsRef = useRef<string | null>(null)
 
   const {
     manifest,
@@ -489,7 +492,11 @@ function App() {
   const markdown = useMarkdownDocument(
     fileView?.viewer === 'markdown' ? fileView.path : null,
     fileSources,
-    { autosave: canWrite, onPersisted: markdownOnPersisted },
+    {
+      autosave: canWrite,
+      onPersisted: markdownOnPersisted,
+      selectionRevision,
+    },
   )
 
   const indexedPathList = useMemo(
@@ -626,7 +633,7 @@ function App() {
   const [linkDraft, setLinkDraft] = useState<FsidxLinkFile | null>(null)
   const [linkSaving, setLinkSaving] = useState(false)
   const [linkSaveError, setLinkSaveError] = useState<string | null>(null)
-  const et2TaskEditor = useEt2TaskEditor(selectedTskTaskRef, fileSources)
+  const et2TaskEditor = useEt2TaskEditor(selectedTskTaskRef, fileSources, selectionRevision)
 
   useEffect(() => {
     if (linkFile.doc) setLinkDraft(linkFile.doc)
@@ -669,8 +676,30 @@ function App() {
     return selectedNode ?? currentNode ?? manifest.tree
   }, [manifest, selectedNode, currentNode])
 
+  const bumpFileDetailsReselect = useCallback(
+    (entry: { id: string; path: string; kind: string } | null) => {
+      if (!entry || entry.kind !== 'file') return
+      setSelectionRevision((r) => r + 1)
+      if (detailMetadataVisible) setPreferFileDetails(true)
+      if (fileView?.id === entry.id && !viewerPinned) {
+        setFileView(null)
+      }
+      const ref = taskRefFromPath(entry.path)
+      if (ref) {
+        setSelectedTskTaskRef(makeBundledTaskRef(ref.bundlePath, ref.taskId))
+      }
+    },
+    [detailMetadataVisible, fileView, viewerPinned],
+  )
+
   const navigateToPath = useCallback(
     (path: string, selectId?: string | null) => {
+      if (selectId != null && selectId === selectedId && manifest) {
+        const entry = manifest.entries.find((e) => e.id === selectId) ?? null
+        bumpFileDetailsReselect(entry)
+      } else if (selectId !== undefined && selectId !== selectedId) {
+        setPreferFileDetails(false)
+      }
       setCurrentPath(sanitizeScopePath(path, showEt2DotFiles))
       setSearchQuery('')
       setMetadataTarget(null)
@@ -678,7 +707,15 @@ function App() {
       setFileView(null)
       if (selectId !== undefined) setSelectedId(selectId)
     },
-    [setCurrentPath, setSearchQuery, setSelectedId, showEt2DotFiles],
+    [
+      setCurrentPath,
+      setSearchQuery,
+      setSelectedId,
+      showEt2DotFiles,
+      selectedId,
+      manifest,
+      bumpFileDetailsReselect,
+    ],
   )
 
   useEffect(() => {
@@ -709,10 +746,21 @@ function App() {
     return JSON.stringify(slice, null, 2)
   }, [manifest, inspectNode])
 
+  useEffect(() => {
+    if (
+      prevSelectedIdForDetailsRef.current !== null &&
+      prevSelectedIdForDetailsRef.current !== selectedId
+    ) {
+      setPreferFileDetails(false)
+    }
+    prevSelectedIdForDetailsRef.current = selectedId
+  }, [selectedId])
+
   const handleSelectEntry = useCallback(
     (id: string, event?: React.MouseEvent, orderedIds?: string[]) => {
       const toggle = Boolean(event && (event.ctrlKey || event.metaKey))
       const shift = Boolean(event?.shiftKey)
+      const isSamePrimary = !toggle && !shift && selectedId === id
       if (toggle && manifest) {
         setSelectedIds((prev) => {
           const next = new Set<string>(
@@ -752,6 +800,11 @@ function App() {
         setSearchQuery('')
         return
       }
+      if (isSamePrimary && entry.kind === 'file') {
+        bumpFileDetailsReselect(entry)
+      } else if (!isSamePrimary) {
+        setPreferFileDetails(false)
+      }
       setSelectedId(id)
     },
     [
@@ -763,6 +816,7 @@ function App() {
       selectedId,
       setSearchQuery,
       navigateToPath,
+      bumpFileDetailsReselect,
     ],
   )
 
@@ -866,9 +920,10 @@ function App() {
             canWrite,
             saving: markdown.saving,
             saveError: markdown.saveError,
+            selectionRevision,
           }
         : null,
-    [fileView?.viewer, markdown, canWrite],
+    [fileView?.viewer, markdown, canWrite, selectionRevision],
   )
 
   const handleDirectoryReadme = useCallback(
@@ -2810,6 +2865,7 @@ function App() {
                   editorTaskId={et2TaskEditor.taskId}
                   titleFocusTick={titleFocusTick}
                   fileSources={fileSources}
+                  selectionRevision={selectionRevision}
                 />
               ) : undefined
             }
@@ -2966,6 +3022,7 @@ function App() {
             sidebarMaxWidth={sidebarMaxWidthEffective}
             metadataVisible={detailMetadataVisible}
             onMetadataVisibleChange={setDetailMetadataVisible}
+            suppressPinnedViewer={preferFileDetails}
           />
             </div>
           </div>

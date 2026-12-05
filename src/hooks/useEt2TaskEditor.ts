@@ -19,7 +19,11 @@ export type Et2TaskEditorPersisted = Pick<
   'title' | 'body' | 'status' | 'tags' | 'dueDate' | 'reminderDate' | 'link' | 'command' | 'effort' | 'effortUnit'
 >
 
-export function useEt2TaskEditor(taskPath: string | null, fileSources: FileSourceStore | null) {
+export function useEt2TaskEditor(
+  taskPath: string | null,
+  fileSources: FileSourceStore | null,
+  selectionRevision = 0,
+) {
   const [title, setTitle] = useState('')
   const [body, setBody] = useState('')
   const [status, setStatus] = useState<Et2TaskStatus>('open')
@@ -160,7 +164,7 @@ export function useEt2TaskEditor(taskPath: string | null, fileSources: FileSourc
     return () => {
       cancelled = true
     }
-  }, [taskPath, fileSources])
+  }, [taskPath, fileSources, selectionRevision])
 
   const updateTitle = useCallback((v: string) => {
     setTitle(v)

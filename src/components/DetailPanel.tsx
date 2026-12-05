@@ -26,6 +26,8 @@ interface DetailPanelProps {
   sidebarMaxWidth?: number
   metadataVisible: boolean
   onMetadataVisibleChange: (value: boolean) => void
+  /** Kurzzeitig angeheftete Vorschau ausblenden, um Index-Details zu zeigen (Erneut-Klick). */
+  suppressPinnedViewer?: boolean
   drawioDetailSlot?: ReactNode
   drawioFullscreen?: boolean
   e2DetailSlot?: ReactNode
@@ -55,6 +57,7 @@ export function DetailPanel({
   sidebarMaxWidth = 960,
   metadataVisible,
   onMetadataVisibleChange,
+  suppressPinnedViewer = false,
   drawioDetailSlot,
   drawioFullscreen = false,
   e2DetailSlot,
@@ -64,7 +67,8 @@ export function DetailPanel({
   rBaseDetailSlot,
 }: DetailPanelProps) {
   const detailFullscreen = drawioFullscreen || e2Fullscreen || et2Fullscreen
-  const showViewer = viewerPinned && viewerSlot && !detailFullscreen
+  const showViewer =
+    viewerPinned && viewerSlot && !detailFullscreen && !suppressPinnedViewer
   const showAggregateTasks = Boolean(aggregateTaskSlot) && !detailFullscreen
   const showTskDetail = Boolean(tskDetailSlot) && !showAggregateTasks
   const showLinkDetail = Boolean(linkDetailSlot) && !showAggregateTasks && !showTskDetail

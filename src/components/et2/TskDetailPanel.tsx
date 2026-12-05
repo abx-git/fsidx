@@ -54,6 +54,7 @@ interface TskDetailPanelProps {
   editorTaskId: string | null
   titleFocusTick?: number
   fileSources?: FileSourceStore | null
+  selectionRevision?: number
 }
 
 export function TskDetailPanel({
@@ -103,12 +104,17 @@ export function TskDetailPanel({
   editorTaskId,
   titleFocusTick = 0,
   fileSources = null,
+  selectionRevision = 0,
 }: TskDetailPanelProps) {
   const [detailExpanded, setDetailExpanded] = useState(false)
 
   useEffect(() => {
     setDetailExpanded(false)
   }, [tskPath])
+
+  useEffect(() => {
+    if (selectionRevision > 0 && selectedTaskRef) setDetailExpanded(true)
+  }, [selectionRevision, selectedTaskRef])
 
   return (
     <div

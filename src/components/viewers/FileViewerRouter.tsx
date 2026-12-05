@@ -34,6 +34,7 @@ interface MarkdownSlice {
   canWrite?: boolean
   saving?: boolean
   saveError?: string | null
+  selectionRevision?: number
 }
 
 interface FileViewerRouterProps {
@@ -162,6 +163,7 @@ export function FileViewerRouter({
         saving={markdown.saving}
         saveError={markdown.saveError}
         fileSources={fileSources}
+        selectionRevision={markdown.selectionRevision}
       />
     )
   }

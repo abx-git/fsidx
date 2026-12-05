@@ -371,13 +371,20 @@ export function useMarkdownPreviewBlockEdit({
           clearTimeout(persistTimerRef.current)
           persistTimerRef.current = null
         }
-        setFocusBlockId(split[1]?.id ?? split[0]?.id ?? null)
-        setFocusBlockAtStart(Boolean(split[1]))
+        const focusId = split[1]?.id ?? split[0]?.id ?? null
+        setFocusBlockId(focusId)
+        const focusNew = Boolean(split[1])
+        setFocusBlockAtStart(focusNew)
         blockEditsRef.current = nextSessions
         return nextSessions
       })
+      const newBlock = blockEditsRef.current[1]
+      if (newBlock) {
+        bumpFocus(0)
+        requestAnimationFrame(() => scheduleSessionTextareaFocus(newBlock.id, 0))
+      }
     },
-    [onChange, pushUndoSnapshot],
+    [bumpFocus, onChange, pushUndoSnapshot, scheduleSessionTextareaFocus],
   )
 
   const handleBlockDismiss = useCallback(

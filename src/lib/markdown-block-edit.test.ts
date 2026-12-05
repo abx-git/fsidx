@@ -68,4 +68,21 @@ describe('markdown-block-edit', () => {
     expect(sessions[1]!.text).toBe('Welt')
     expect(sessions[1]!.startLine).toBeGreaterThan(sessions[0]!.endLine)
   })
+
+  it('Enter am Ende einer Überschrift erzeugt Absatz in Zeile 2', () => {
+    const session = { id: '1:1', startLine: 1, endLine: 1, text: '## Title' }
+    const { nextSource, sessions } = sessionsAfterBlockSplit('## Title', session, 3)
+    expect(nextSource).toBe('## Title\n')
+    expect(sessions[0]!.text).toBe('## Title')
+    expect(sessions[1]!.startLine).toBe(2)
+    expect(sessions[1]!.text).toBe('')
+  })
+
+  it('Enter in Überschrift zerlegt die Zeile nicht', () => {
+    const session = { id: '1:1', startLine: 1, endLine: 1, text: '## Title' }
+    const { nextSource, sessions } = sessionsAfterBlockSplit('## Title', session, 0)
+    expect(nextSource).toBe('## Title\n')
+    expect(sessions[0]!.text).toBe('## Title')
+    expect(sessions[1]!.text).toBe('')
+  })
 })

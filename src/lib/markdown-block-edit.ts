@@ -108,29 +108,74 @@ export function splitBlockTextAtCursor(blockText: string, cursor: number): [stri
   return [left.replace(/\s+$/u, ''), right.replace(/^\s+/u, '')]
 }
 
+/** Enter in einzeiligen ATX-Überschriften: neuen Absatz darunter, Überschrift nicht zerlegen. */
+export function resolveEnterSplitCursor(blockText: string, cursor: number): number {
+  const firstNewline = blockText.indexOf('\n')
+  const firstLine = firstNewline === -1 ? blockText : blockText.slice(0, firstNewline)
+  if (atxHeadingLevel(firstLine) != null && firstNewline === -1) {
+    return blockText.length
+  }
+  return cursor
+}
+
+/** Quelltext für Block-Split ohne überzählige Leerzeilen (z. B. „## T\\n\\n“ → zwei Zeilen). */
+export function buildBlockSplitReplacement(partA: string, partB: string): string {
+  const aLines = partA.length > 0 ? partA.split('\n') : []
+  const bLines = partB.length > 0 ? partB.split('\n') : []
+  if (aLines.length === 0 && bLines.length === 0) return ''
+  if (aLines.length === 0) return bLines.join('\n')
+  const out = [...aLines]
+  if (bLines.length > 0) {
+    out.push('')
+    out.push(...bLines)
+  } else {
+    out.push('')
+  }
+  return out.join('\n')
+}
+
 export function sessionsAfterBlockSplit(
   source: string,
   session: BlockEditSession,
   cursor: number,
 ): { nextSource: string; sessions: BlockEditSession[] } {
-  const [partA, partB] = splitBlockTextAtCursor(session.text, cursor)
-  const middle = partA === '' && partB === '' ? '\n\n' : `${partA}\n\n${partB}`
+  const splitAt = resolveEnterSplitCursor(session.text, cursor)
+  const [partA, partB] = splitBlockTextAtCursor(session.text, splitAt)
+  const middle = buildBlockSplitReplacement(partA, partB)
   const nextSource = replaceLineRange(source, session.startLine, session.endLine, middle)
-  const linesA = lineCountForText(partA)
-  const secondStart = session.startLine + linesA + 1
-  const linesB = lineCountForText(partB)
+
+  const aLineCount = partA.length > 0 ? partA.split('\n').length : 0
+  const bLineCount = partB.length > 0 ? partB.split('\n').length : 0
+
   const sessionA: BlockEditSession = {
-    id: blockEditKey(session.startLine, session.startLine + linesA - 1),
+    id: blockEditKey(
+      session.startLine,
+      session.startLine + Math.max(0, aLineCount - 1),
+    ),
     startLine: session.startLine,
-    endLine: session.startLine + linesA - 1,
+    endLine: session.startLine + Math.max(0, aLineCount - 1),
     text: partA,
   }
+
+  let secondStart: number
+  if (aLineCount > 0 && bLineCount > 0) {
+    secondStart = session.startLine + aLineCount + 1
+  } else if (aLineCount > 0) {
+    secondStart = session.startLine + aLineCount
+  } else {
+    secondStart = session.startLine
+  }
+
   const sessionB: BlockEditSession = {
-    id: blockEditKey(secondStart, secondStart + linesB - 1),
+    id: blockEditKey(
+      secondStart,
+      secondStart + Math.max(0, bLineCount - 1),
+    ),
     startLine: secondStart,
-    endLine: secondStart + linesB - 1,
+    endLine: secondStart + Math.max(0, bLineCount - 1),
     text: partB,
   }
+
   return { nextSource, sessions: [sessionA, sessionB] }
 }
 

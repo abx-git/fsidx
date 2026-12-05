@@ -29,6 +29,7 @@ import { MarkdownTextareaWithToolbar } from './markdown/MarkdownTextareaWithTool
 import { MarkdownPdfExportDialog } from './markdown/MarkdownPdfExportDialog'
 import { MarkdownPresentation } from './markdown/MarkdownPresentation'
 import type { MarkdownPdfExportSettings } from '../lib/markdown-pdf-export-settings'
+import { loadMarkdownPdfExportModule } from '../lib/load-markdown-pdf-export'
 const SCROLL_ANCHOR_PX = 96
 
 interface MarkdownEditorProps {
@@ -260,7 +261,7 @@ export function MarkdownEditor({
         if (canWrite) clearBlockEdits()
         const source = canWrite ? getExportMarkdownSource() : content
         const liveArticle = viewMode !== 'edit' ? previewArticleRef.current : null
-        const { exportMarkdownPreviewToPdf } = await import('../lib/markdown-pdf-export')
+        const { exportMarkdownPreviewToPdf } = await loadMarkdownPdfExportModule()
         await exportMarkdownPreviewToPdf({
           content: source,
           fileName,

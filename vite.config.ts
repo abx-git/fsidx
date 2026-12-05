@@ -59,6 +59,7 @@ export default defineConfig({
         cleanupOutdatedCaches: true,
         globPatterns: ['**/*.{js,css,html,ico,png,svg,json,woff2}'],
         globIgnores: [
+          '**/assets/**',
           '**/e2-edit.html',
           '**/et2-edit.html',
           '**/rbase-open.html',
@@ -73,6 +74,27 @@ export default defineConfig({
           /\/schemas\//,
         ],
         runtimeCaching: [
+          {
+            urlPattern: ({ url, request }) =>
+              request.destination === 'script'
+              && (url.pathname.includes('/assets/') || url.pathname.endsWith('.js')),
+            handler: 'NetworkFirst',
+            options: {
+              cacheName: 'fsidx-scripts',
+              expiration: { maxEntries: 80, maxAgeSeconds: 60 * 60 * 24 * 7 },
+              networkTimeoutSeconds: 8,
+            },
+          },
+          {
+            urlPattern: ({ url, request }) =>
+              request.destination === 'style' && url.pathname.includes('/assets/'),
+            handler: 'NetworkFirst',
+            options: {
+              cacheName: 'fsidx-styles',
+              expiration: { maxEntries: 40, maxAgeSeconds: 60 * 60 * 24 * 7 },
+              networkTimeoutSeconds: 8,
+            },
+          },
           {
             urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
             handler: 'CacheFirst',

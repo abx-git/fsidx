@@ -78,6 +78,16 @@ function MarkdownInlineBlockFieldInner({
   }, [localValue, overlay])
 
   useLayoutEffect(() => {
+    if (!overlay) return
+    const ta = ref.current
+    const layer = ta?.closest('.md-inline-edit-stack')?.querySelector('.md-inline-render-layer')
+    if (!(layer instanceof HTMLElement)) return
+    const ro = new ResizeObserver(() => syncHeight())
+    ro.observe(layer)
+    return () => ro.disconnect()
+  }, [overlay, sessionId])
+
+  useLayoutEffect(() => {
     const nonceBump = focusNonce !== lastFocusNonceRef.current
     if (!autoFocus && !nonceBump) return
     lastFocusNonceRef.current = focusNonce

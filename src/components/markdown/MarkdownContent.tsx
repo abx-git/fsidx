@@ -20,7 +20,7 @@ import {
   type BlockEditSession,
 } from '../../lib/markdown-block-edit'
 import { MarkdownInlineBlockField } from './MarkdownInlineBlockField'
-import { MarkdownInlineBlockPreview } from './MarkdownInlineBlockPreview'
+import { MarkdownInlinePlainMirror } from './MarkdownInlinePlainMirror'
 
 function blockAttrs(
   node: HastElement | undefined,
@@ -61,12 +61,7 @@ function inlineEditStack(
   return (
     <div className="md-inline-edit-stack">
       <div className="md-inline-render-layer" aria-hidden>
-        <MarkdownInlineBlockPreview
-          text={session.text}
-          docPath={blockEdit.docPath}
-          fileSources={blockEdit.fileSources}
-          compact={blockEdit.compact}
-        />
+        <MarkdownInlinePlainMirror text={session.text} compact={blockEdit.compact} />
       </div>
       {inlineFieldForSession(session, blockEdit, variant, true)}
     </div>

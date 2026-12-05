@@ -313,6 +313,42 @@ body {
   margin-bottom: 0;
 }
 
+.markdown-preview .md-inline-plain-mirror {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  line-height: 1.65;
+}
+
+.markdown-preview .md-inline-plain-mirror-h1 {
+  font-size: 2em;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.markdown-preview .md-inline-plain-mirror-h2 {
+  font-size: 1.5em;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.markdown-preview .md-inline-plain-mirror-h3 {
+  font-size: 1.25em;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.markdown-preview .md-inline-plain-mirror-h4,
+.markdown-preview .md-inline-plain-mirror-h5,
+.markdown-preview .md-inline-plain-mirror-h6 {
+  font-size: 1em;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
 .markdown-preview .md-inline-ghost-field {
   display: block;
   width: 100%;
@@ -321,9 +357,12 @@ body {
   border: none;
   background: transparent;
   font: inherit;
-  line-height: inherit;
+  line-height: 1.65;
   letter-spacing: inherit;
   color: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
   resize: none;
   overflow: hidden;
   outline: none;

@@ -335,9 +335,11 @@ export function useMarkdownPreviewBlockEdit({
         pushUndoSnapshot()
         undoBatchPendingRef.current = true
       }
-      blockEditsRef.current = blockEditsRef.current.map((s) =>
-        s.id === id ? { ...s, text } : s,
-      )
+      setBlockEdits(() => {
+        const next = blockEditsRef.current.map((s) => (s.id === id ? { ...s, text } : s))
+        blockEditsRef.current = next
+        return next
+      })
       scheduleBlockPersist(blockEditsRef.current)
     },
     [pushUndoSnapshot, scheduleBlockPersist],

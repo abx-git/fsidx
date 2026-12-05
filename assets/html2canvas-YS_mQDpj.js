@@ -1,1 +1,0 @@
-import{n as e}from"./html2pdf-BLviCia6.js";export default e();

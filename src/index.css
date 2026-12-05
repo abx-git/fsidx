@@ -452,6 +452,21 @@ body {
   height: auto;
 }
 
+.markdown-preview.md-presentation-slide h1 {
+  font-size: 1.65em;
+  margin-top: 0;
+}
+
+.markdown-preview.md-presentation-slide h2 {
+  font-size: 1.35em;
+}
+
+.markdown-preview.md-presentation-slide pre,
+.markdown-preview.md-presentation-slide .diagram-mermaid {
+  max-height: min(50vh, 420px);
+  overflow: auto;
+}
+
 .pdf-export-surface pre {
   background: #18181b;
   color: #e4e4e7;

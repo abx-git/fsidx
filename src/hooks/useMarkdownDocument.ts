@@ -7,7 +7,7 @@ import { serializeTaskMd } from '../lib/et2/serialize-task-md'
 import { useEt2Autosave } from './useEt2Autosave'
 
 /** Vorschau, Quelltext oder geteilte Ansicht (VS Code / Obsidian Quellmodus). */
-export type MarkdownViewMode = 'view' | 'edit' | 'split'
+export type MarkdownViewMode = 'view' | 'edit' | 'split' | 'presentation'
 
 type DraftEntry = {
   text: string

@@ -212,7 +212,7 @@ export function useMarkdownPreviewBlockEdit({
   }, [filePath, resetForPath])
 
   useEffect(() => {
-    if (viewMode === 'edit' || viewMode === 'split') {
+    if (viewMode === 'edit' || viewMode === 'split' || viewMode === 'presentation') {
       flushPendingPersist()
       setBlockEdits([])
       setFocusBlockId(null)

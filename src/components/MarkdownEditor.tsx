@@ -1,5 +1,14 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { ArrowLeft, Columns2, Download, Eye, FileDown, Loader2, Pencil } from 'lucide-react'
+import {
+  ArrowLeft,
+  Columns2,
+  Download,
+  Eye,
+  FileDown,
+  Loader2,
+  Pencil,
+  Presentation,
+} from 'lucide-react'
 import {
   lineNumberAtOffset,
   scrollContainerToSourceLine,
@@ -18,6 +27,7 @@ import {
 } from './markdown/MarkdownFormatContextMenu'
 import { MarkdownTextareaWithToolbar } from './markdown/MarkdownTextareaWithToolbar'
 import { MarkdownPdfExportDialog } from './markdown/MarkdownPdfExportDialog'
+import { MarkdownPresentation } from './markdown/MarkdownPresentation'
 import type { MarkdownPdfExportSettings } from '../lib/markdown-pdf-export-settings'
 const SCROLL_ANCHOR_PX = 96
 
@@ -98,7 +108,7 @@ export function MarkdownEditor({
   })
 
   useEffect(() => {
-    if (!canWrite && viewMode !== 'view') onViewModeChange('view')
+    if (!canWrite && viewMode !== 'view' && viewMode !== 'presentation') onViewModeChange('view')
   }, [canWrite, viewMode, onViewModeChange])
 
   useEffect(() => {
@@ -457,6 +467,25 @@ export function MarkdownEditor({
               <Eye className="h-3.5 w-3.5" />
               Vorschau
             </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={viewMode === 'presentation'}
+              onClick={() => {
+                setViewHighlightLine(null)
+                clearBlockEdits()
+                onViewModeChange('presentation')
+              }}
+              className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium ${
+                viewMode === 'presentation'
+                  ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
+                  : 'text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800'
+              }`}
+              title="Folien (Trenner: Zeile mit nur ---)"
+            >
+              <Presentation className="h-3.5 w-3.5" />
+              Folien
+            </button>
             {canWrite && (
               <>
                 <button
@@ -613,6 +642,14 @@ export function MarkdownEditor({
           </div>
         )}
         {viewMode === 'view' && previewPane}
+        {viewMode === 'presentation' && !error && (
+          <MarkdownPresentation
+            content={content}
+            docPath={filePath}
+            fileSources={fileSources}
+            onExit={() => onViewModeChange('view')}
+          />
+        )}
       </div>
     </section>
   )

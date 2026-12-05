@@ -2,6 +2,8 @@ import type { FileViewerKind } from '../../lib/file-viewers'
 import type { FileSourceStore } from '../../lib/file-sources'
 import { useFileBlob, useFileText } from '../../hooks/useFileResource'
 import { MarkdownEditor } from '../MarkdownEditor'
+import { HtmlEditor } from './HtmlEditor'
+import type { HtmlViewMode } from '../../hooks/useHtmlDocument'
 import type { MarkdownViewMode } from '../../hooks/useMarkdownDocument'
 import { ImageViewer } from './ImageViewer'
 import { TextViewer } from './TextViewer'
@@ -24,6 +26,19 @@ export interface FileViewTarget {
   name: string
 }
 
+interface HtmlSlice {
+  content: string
+  updateContent: (v: string) => void
+  viewMode: HtmlViewMode
+  setViewMode: (m: HtmlViewMode) => void
+  loading: boolean
+  error: string | null
+  canWrite?: boolean
+  saving?: boolean
+  saveError?: string | null
+  selectionRevision?: number
+}
+
 interface MarkdownSlice {
   content: string
   updateContent: (v: string) => void
@@ -42,6 +57,7 @@ interface FileViewerRouterProps {
   fileSources: FileSourceStore | null
   onClose: () => void
   markdown?: MarkdownSlice | null
+  html?: HtmlSlice | null
   e2Board?: E2BoardViewerSlice | null
   et2Board?: Et2BoardViewerSlice | null
   rBase?: RBaseViewerSlice | null
@@ -56,6 +72,7 @@ export function FileViewerRouter({
   fileSources,
   onClose,
   markdown,
+  html,
   e2Board,
   et2Board,
   rBase,
@@ -141,6 +158,28 @@ export function FileViewerRouter({
         fillHeight={fillHeight}
         indexedPaths={indexedPaths}
         rBase={rBase}
+      />
+    )
+  }
+
+  if (target.viewer === 'html' && html) {
+    return (
+      <HtmlEditor
+        fileName={target.name}
+        filePath={target.path}
+        content={html.content}
+        onChange={html.updateContent}
+        viewMode={html.viewMode}
+        onViewModeChange={html.setViewMode}
+        loading={html.loading}
+        error={html.error}
+        onClose={onClose}
+        showBackButton={showBackButton}
+        fillHeight={fillHeight}
+        canWrite={html.canWrite}
+        saving={html.saving}
+        saveError={html.saveError}
+        selectionRevision={html.selectionRevision}
       />
     )
   }

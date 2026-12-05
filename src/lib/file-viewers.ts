@@ -9,6 +9,7 @@ import { isRBaseIndexedPath } from './r-base/r-base-paths'
 
 export type FileViewerKind =
   | 'markdown'
+  | 'html'
   | 'image'
   | 'diagram'
   | 'e2-board'
@@ -29,6 +30,7 @@ export interface ViewerMenuOption {
   label: string
 }
 
+const HTML = new Set(['html', 'htm'])
 const IMAGE = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'bmp', 'ico', 'avif'])
 const DIAGRAM = new Set(['puml', 'plantuml', 'iuml', 'wsd', 'mmd', 'mermaid'])
 const TEXT = new Set([
@@ -43,8 +45,6 @@ const TEXT = new Set([
   'cjs',
   'css',
   'scss',
-  'html',
-  'htm',
   'xml',
   'yaml',
   'yml',
@@ -74,6 +74,7 @@ const VIDEO = new Set(['mp4', 'webm', 'ogv', 'mov', 'mkv'])
 
 export const VIEWER_MENU_LABELS: Record<FileViewerKind, string> = {
   markdown: 'Markdown (Lesen / Bearbeiten)',
+  html: 'HTML (Vorschau / Quelltext)',
   image: 'Bildvorschau',
   diagram: 'Diagramm (Mermaid / PlantUML / draw.io)',
   'e2-board': 'E2 Domänenmodell (Event Storming / DDD)',
@@ -99,6 +100,10 @@ export function viewerOptionsForFile(path: string, ext?: string): ViewerMenuOpti
   const kinds = new Set<FileViewerKind>()
 
   if (isMarkdownPath(path)) kinds.add('markdown')
+  if (HTML.has(e)) {
+    kinds.add('html')
+    kinds.add('text')
+  }
   if (IMAGE.has(e)) kinds.add('image')
   if (isE2JsonPath(path)) kinds.add('e2-board')
   if (isEt2JsonPath(path)) kinds.add('et2-board')
@@ -120,6 +125,7 @@ export function viewerOptionsForFile(path: string, ext?: string): ViewerMenuOpti
 
   const order: FileViewerKind[] = [
     'markdown',
+    'html',
     'e2-board',
     'et2-board',
     'r-base',
@@ -144,6 +150,7 @@ export function viewerOptionsForFile(path: string, ext?: string): ViewerMenuOpti
 export function defaultViewerForFile(path: string, ext?: string): FileViewerKind {
   const e = fileExtension(path, ext)
   if (isMarkdownPath(path)) return 'markdown'
+  if (HTML.has(e)) return 'html'
   if (isE2JsonPath(path)) return 'e2-board'
   if (isEt2JsonPath(path)) return 'et2-board'
   if (isRBaseIndexedPath(path)) return 'r-base'

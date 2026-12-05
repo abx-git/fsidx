@@ -39,6 +39,7 @@ export interface ContextMenuTarget {
 
 const VIEWER_ICONS: Partial<Record<FileViewerKind, LucideIcon>> = {
   markdown: Eye,
+  html: Eye,
   diagram: Eye,
   image: Eye,
   text: Eye,

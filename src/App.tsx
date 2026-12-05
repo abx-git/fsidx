@@ -135,6 +135,7 @@ import { useTreePanelLayout } from './hooks/useTreePanelLayout'
 import { TreeResizeHandle } from './components/TreeResizeHandle'
 import { SidePanelToggle } from './components/SidePanelToggle'
 import { clearMarkdownDrafts, useMarkdownDocument } from './hooks/useMarkdownDocument'
+import { clearHtmlDrafts, useHtmlDocument } from './hooks/useHtmlDocument'
 import { clearSidecarDrafts, useSidecarMetadata } from './hooks/useSidecarMetadata'
 import { WorkspaceConnectionBanner } from './components/WorkspaceConnectionBanner'
 import { PwaUpdateBanner } from './components/PwaUpdateBanner'
@@ -474,9 +475,9 @@ function App() {
   const canWrite = canWriteToStore(fileSources)
   const connectionState = getWorkspaceConnectionState(fileSources)
 
-  const markdownOnPersisted = useCallback(
+  const registerFileViewPersisted = useCallback(
     (stats: { size: number; lastModified: number }) => {
-      if (fileView?.viewer !== 'markdown') return
+      if (!fileView || (fileView.viewer !== 'markdown' && fileView.viewer !== 'html')) return
       const name = fileView.path.split('/').pop() ?? fileView.name
       registerSidecarFile({
         relativePath: fileView.path,
@@ -494,7 +495,17 @@ function App() {
     fileSources,
     {
       autosave: canWrite,
-      onPersisted: markdownOnPersisted,
+      onPersisted: registerFileViewPersisted,
+      selectionRevision,
+    },
+  )
+
+  const htmlDoc = useHtmlDocument(
+    fileView?.viewer === 'html' ? fileView.path : null,
+    fileSources,
+    {
+      autosave: canWrite,
+      onPersisted: registerFileViewPersisted,
       selectionRevision,
     },
   )
@@ -926,6 +937,25 @@ function App() {
     [fileView?.viewer, markdown, canWrite, selectionRevision],
   )
 
+  const htmlEditorProps = useMemo(
+    () =>
+      fileView?.viewer === 'html'
+        ? {
+            content: htmlDoc.content,
+            updateContent: htmlDoc.updateContent,
+            viewMode: htmlDoc.viewMode,
+            setViewMode: htmlDoc.setViewMode,
+            loading: htmlDoc.loading,
+            error: htmlDoc.error,
+            canWrite,
+            saving: htmlDoc.saving,
+            saveError: htmlDoc.saveError,
+            selectionRevision,
+          }
+        : null,
+    [fileView?.viewer, htmlDoc, canWrite, selectionRevision],
+  )
+
   const handleDirectoryReadme = useCallback(
     async (dirPath: string, dirId: string) => {
       if (!manifest) return
@@ -955,7 +985,7 @@ function App() {
           lastModified,
         })
         entryId = id ?? entryId
-        clearMarkdownDrafts()
+        clearMarkdownDrafts(); clearHtmlDrafts()
       }
 
       setMetadataTarget(null)
@@ -978,7 +1008,7 @@ function App() {
       if (!files?.length) return
       const first = files[0] as File & { webkitRelativePath?: string }
       const rootName = first.webkitRelativePath?.split('/')[0] ?? 'Selected folder'
-      clearMarkdownDrafts()
+      clearMarkdownDrafts(); clearHtmlDrafts()
       clearSidecarDrafts()
       setFileView(null)
       setMetadataTarget(null)
@@ -995,7 +1025,7 @@ function App() {
       const reader = new FileReader()
       reader.onload = () => {
         try {
-          clearMarkdownDrafts()
+          clearMarkdownDrafts(); clearHtmlDrafts()
           clearSidecarDrafts()
           setFileView(null)
           setMetadataTarget(null)
@@ -1011,7 +1041,7 @@ function App() {
   )
 
   const handleClear = useCallback(() => {
-    clearMarkdownDrafts()
+    clearMarkdownDrafts(); clearHtmlDrafts()
     clearSidecarDrafts()
     setFileView(null)
     setMetadataTarget(null)
@@ -1021,7 +1051,7 @@ function App() {
   }, [clearIndex])
 
   const handleOpenFolder = useCallback(async () => {
-    clearMarkdownDrafts()
+    clearMarkdownDrafts(); clearHtmlDrafts()
     clearSidecarDrafts()
     setFileView(null)
     setMetadataTarget(null)
@@ -1819,7 +1849,7 @@ function App() {
       try {
         const { relativePath, row } = await createMarkdownInScope(fileSources, parentPath, name)
         const id = registerSidecarFile(row)
-        clearMarkdownDrafts()
+        clearMarkdownDrafts(); clearHtmlDrafts()
         if (id) {
           openViewer('markdown', relativePath, row.name, id, row.size)
         }
@@ -1871,7 +1901,7 @@ function App() {
           indexedPaths: indexedPathList,
         })
         registerSidecarFile(result.row)
-        clearMarkdownDrafts()
+        clearMarkdownDrafts(); clearHtmlDrafts()
         et2Tasks.reload()
         await tskFile.reload()
         setSelectedTskTaskRef(result.relativePath)
@@ -1919,7 +1949,7 @@ function App() {
           indexedPaths: indexedPathList,
         })
         registerSidecarFile(result.row)
-        clearMarkdownDrafts()
+        clearMarkdownDrafts(); clearHtmlDrafts()
         et2Tasks.reload()
         await tskFile.reload()
         setSelectedTskTaskRef(result.relativePath)
@@ -2005,7 +2035,7 @@ function App() {
         indexedPaths: indexedPathList,
       })
       const entryId = registerSidecarFile(row)
-      clearMarkdownDrafts()
+      clearMarkdownDrafts(); clearHtmlDrafts()
       et2Tasks.reload()
       if (entryId) setSelectedId(entryId)
       setSelectedTskTaskRef(makeBundledTaskRef(bundlePath, taskId))
@@ -2571,6 +2601,7 @@ function App() {
       onClose={() => setFileView(null)}
       variant="center"
       markdown={markdownEditorProps}
+      html={htmlEditorProps}
       e2Board={e2BoardViewerProps}
       et2Board={et2BoardViewerProps}
       rBase={rBaseViewerProps}
@@ -3001,6 +3032,7 @@ function App() {
                   onClose={() => setFileView(null)}
                   variant="sidebar"
                   markdown={markdownEditorProps}
+                  html={htmlEditorProps}
                   e2Board={e2BoardViewerProps}
                   et2Board={et2BoardViewerProps}
                   rBase={rBaseViewerProps}

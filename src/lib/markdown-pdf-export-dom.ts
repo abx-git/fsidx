@@ -193,10 +193,10 @@ export function attachPdfExportTypography(host: HTMLElement): void {
 .pdf-export-host p { margin: 0.65em 0; line-height: 1.65; break-inside: avoid-page; page-break-inside: avoid; }
 .pdf-export-host strong, .pdf-export-host b { font-weight: 600; }
 .pdf-export-host em, .pdf-export-host i { font-style: italic; }
-.pdf-export-host ul { list-style-type: disc; list-style-position: outside; padding-left: 1.5em; margin: 0.65em 0; }
-.pdf-export-host ol { list-style-type: decimal; list-style-position: outside; padding-left: 1.5em; margin: 0.65em 0; }
-.pdf-export-host li { margin: 0.2em 0; }
-.pdf-export-host li > p { margin: 0.25em 0; }
+.pdf-export-host ul:not(.contains-task-list) { list-style: none; padding-left: 0; margin: 0.65em 0; }
+.pdf-export-host ol:not(.contains-task-list) { list-style: none; padding-left: 0; margin: 0.65em 0; }
+.pdf-export-host [data-pdf-list-row] { line-height: 1.65; }
+.pdf-export-host [data-pdf-list-marker] { color: #18181b; }
 .pdf-export-host blockquote { border-left: 3px solid #10b981; padding-left: 1em; margin: 0.75em 0; color: #52525b; }
 .pdf-export-host code { font-family: ui-monospace, monospace; font-size: 0.9em; background: #f4f4f5; padding: 0.12em 0.32em; border-radius: 4px; }
 .pdf-export-host pre {
@@ -295,9 +295,85 @@ export function pdfBaseName(fileName: string): string {
   return base.replace(/[^\wÄÖÜäöüß .-]+/g, '_').slice(0, 120)
 }
 
+const LEADING_MD_BULLET = /^\s*[-*+]\s+/
+
+function stripLeadingMarkdownBullet(root: HTMLElement): void {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+  const first = walker.nextNode() as Text | null
+  if (!first?.data) return
+  const next = first.data.replace(LEADING_MD_BULLET, '')
+  if (next !== first.data) first.data = next
+}
+
+/** html2canvas/html2pdf render ::marker poorly; use flex rows with • / 1. prefixes. */
+export function preparePdfLists(article: HTMLElement): void {
+  for (const list of article.querySelectorAll('ul, ol')) {
+    const listEl = list as HTMLElement
+    if (listEl.classList.contains('contains-task-list')) continue
+
+    const ordered = list.tagName === 'OL'
+    let index = 0
+
+    for (const rawLi of list.querySelectorAll(':scope > li')) {
+      const li = rawLi as HTMLElement
+      if (li.classList.contains('task-list-item')) continue
+      if (li.dataset.pdfListPrepared === '1') continue
+      li.dataset.pdfListPrepared = '1'
+      index += 1
+
+      const glyph = ordered ? `${index}.` : '•'
+      li.style.listStyle = 'none'
+      li.style.display = 'block'
+      li.style.margin = '0.35em 0'
+
+      const paras = [...li.querySelectorAll(':scope > p')]
+      const row = document.createElement('div')
+      row.setAttribute('data-pdf-list-row', '1')
+      row.style.display = 'flex'
+      row.style.alignItems = 'flex-start'
+      row.style.gap = '0.5em'
+      row.style.lineHeight = '1.65'
+
+      const mark = document.createElement('span')
+      mark.setAttribute('data-pdf-list-marker', '1')
+      mark.style.flexShrink = '0'
+      mark.style.width = ordered ? '1.35em' : '0.85em'
+      mark.textContent = glyph
+
+      const body = document.createElement('div')
+      body.style.flex = '1'
+      body.style.minWidth = '0'
+
+      if (paras.length > 0) {
+        for (let i = 0; i < paras.length; i++) {
+          const p = paras[i]!
+          if (i === 0) stripLeadingMarkdownBullet(p)
+          const block = document.createElement('div')
+          block.style.margin = i === 0 ? '0' : '0.35em 0 0 0'
+          while (p.firstChild) block.appendChild(p.firstChild)
+          body.appendChild(block)
+          p.remove()
+        }
+      } else {
+        stripLeadingMarkdownBullet(li)
+        const movable = [...li.childNodes].filter((n) => n !== row)
+        for (const n of movable) body.appendChild(n)
+      }
+
+      row.append(mark, body)
+      li.appendChild(row)
+    }
+
+    listEl.style.listStyle = 'none'
+    listEl.style.paddingLeft = '0'
+    listEl.style.margin = '0.65em 0'
+  }
+}
+
 export function finalizeExportArticle(article: HTMLElement, contentWidthPx: number): void {
   normalizePdfExportArticleBox(article, contentWidthPx)
   clampExportLayoutWidths(article, contentWidthPx)
+  preparePdfLists(article)
 }
 
 export function setRangeBoundaryAtCharOffset(

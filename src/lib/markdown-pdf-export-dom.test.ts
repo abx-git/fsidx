@@ -1,9 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
+  finalizeExportArticle,
   inlineCanvasSafeStyles,
   normalizePdfExportArticleBox,
   pdfBaseName,
   prepareMarkdownRootForPdf,
+  preparePdfLists,
 } from './markdown-pdf-export-dom'
 
 describe('markdown-pdf-export-dom', () => {
@@ -24,6 +26,29 @@ describe('markdown-pdf-export-dom', () => {
   it('pdfBaseName strips .md and unsafe chars', () => {
     expect(pdfBaseName('Notes.md')).toBe('Notes')
     expect(pdfBaseName('')).toBe('document')
+  })
+
+  it('preparePdfLists builds flex rows with bullet prefix', () => {
+    const article = document.createElement('article')
+    article.innerHTML = `
+      <ul>
+        <li><p>* Aktive Mitgliedschaft</p></li>
+        <li><p>Fluglehrer mit mind. 50, maximal aber 150 Stunden</p></li>
+      </ul>
+    `
+    preparePdfLists(article)
+    const rows = article.querySelectorAll('[data-pdf-list-row]')
+    expect(rows.length).toBe(2)
+    expect(article.querySelector('[data-pdf-list-marker]')?.textContent).toBe('•')
+    expect(article.textContent).toContain('Aktive Mitgliedschaft')
+    expect(article.textContent).not.toMatch(/\*\s+Aktive/)
+  })
+
+  it('finalizeExportArticle runs list preparation', () => {
+    const article = document.createElement('article')
+    article.innerHTML = '<ol><li><p>Eins</p></li></ol>'
+    finalizeExportArticle(article, 600)
+    expect(article.querySelector('[data-pdf-list-marker]')?.textContent).toBe('1.')
   })
 
   it('normalizePdfExportArticleBox clears preview padding and margins', () => {

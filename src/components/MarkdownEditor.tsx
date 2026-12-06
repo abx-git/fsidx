@@ -19,7 +19,6 @@ import type { MarkdownViewMode } from '../hooks/useMarkdownDocument'
 import { useMarkdownPreviewBlockEdit } from '../hooks/useMarkdownPreviewBlockEdit'
 import { isTaskFilePath } from '../lib/et2/paths'
 import type { MarkdownFormatAction } from '../lib/markdown-format-actions'
-import { runMarkdownFormatAction } from '../lib/markdown-format-actions'
 import { MarkdownContent } from './markdown/MarkdownContent'
 import {
   MarkdownFormatContextMenu,
@@ -79,7 +78,6 @@ export function MarkdownEditor({
     null,
   )
   const [viewHighlightLine, setViewHighlightLine] = useState<number | null>(null)
-  const [inlineEditHint, setInlineEditHint] = useState<string | null>(null)
   const [formatMenu, setFormatMenu] = useState<MarkdownFormatMenuState>(null)
   const [pdfExporting, setPdfExporting] = useState(false)
   const [pdfExportError, setPdfExportError] = useState<string | null>(null)
@@ -107,14 +105,8 @@ export function MarkdownEditor({
 
   const {
     blockEditProps,
-    markdownContentSource,
-    blockEdits,
-    openBlockFromElement,
-    openEmptyDocument,
     clearBlockEdits,
     getExportMarkdownSource,
-    applyFormatToSession,
-    applyFormatFromPreview,
   } = useMarkdownPreviewBlockEdit({
     content,
     onChange,
@@ -123,7 +115,6 @@ export function MarkdownEditor({
     viewMode,
     previewArticleRef,
     fileSources,
-    onInlineEditBlocked: setInlineEditHint,
   })
 
   useEffect(() => {
@@ -156,48 +147,54 @@ export function MarkdownEditor({
     [canWrite, content, onViewModeChange, viewMode],
   )
 
-  const activateInlinePreviewAt = useCallback(
+  const highlightPreviewAt = useCallback(
+    (clientX: number, clientY: number) => {
+      const article = previewArticleRef.current
+      if (!article || !canWrite) return
+      const range = sourceRangeFromPreviewClick(content, article, clientX, clientY)
+      setViewHighlightLine(range.line)
+    },
+    [canWrite, content],
+  )
+
+  const openSplitForPreviewPoint = useCallback(
+    (clientX: number, clientY: number) => {
+      clearBlockEdits()
+      jumpFromPreview(clientX, clientY)
+    },
+    [clearBlockEdits, jumpFromPreview],
+  )
+
+  const handlePreviewClick = useCallback(
     (e: React.MouseEvent<HTMLElement>) => {
-      if (!canWrite || viewMode !== 'view') return
+      if (!canWrite || e.detail !== 1) return
+      if (viewMode !== 'view' && viewMode !== 'split') return
       const target = e.target as HTMLElement
       if (target.closest(NON_EDIT_ACTIVATE_SEL)) return
-      if (target.closest('textarea[data-md-session-id]')) return
-      if (e.type === 'mousedown' || (e.type === 'click' && e.detail === 1)) {
-        const sel = document.getSelection()
-        if (sel && !sel.isCollapsed) return
-      }
-
-      const hit = document.elementFromPoint(e.clientX, e.clientY)
-      const block = hit?.closest('[data-md-source-start]') as HTMLElement | null
-      if (block && e.currentTarget.contains(block)) {
-        e.preventDefault()
-        setViewHighlightLine(null)
-        void openBlockFromElement(block, e.clientX, e.clientY)
-        return
-      }
-      if (!content.trim()) {
-        openEmptyDocument()
-      }
+      highlightPreviewAt(e.clientX, e.clientY)
     },
-    [canWrite, viewMode, content, openBlockFromElement, openEmptyDocument],
+    [canWrite, viewMode, highlightPreviewAt],
   )
 
   const handlePreviewDoubleClick = useCallback(
     (e: React.MouseEvent<HTMLElement>) => {
       if (!canWrite) return
+      if (viewMode !== 'view' && viewMode !== 'split') return
       const target = e.target as HTMLElement
       if (target.closest(NON_EDIT_ACTIVATE_SEL)) return
       e.preventDefault()
-      if (viewMode === 'view') {
-        activateInlinePreviewAt(e)
-        return
-      }
-      if (viewMode === 'split') {
-        jumpFromPreview(e.clientX, e.clientY)
-      }
+      openSplitForPreviewPoint(e.clientX, e.clientY)
     },
-    [canWrite, viewMode, jumpFromPreview, activateInlinePreviewAt],
+    [canWrite, viewMode, openSplitForPreviewPoint],
   )
+
+  const openSplitAtEmptyDocument = useCallback(() => {
+    if (!canWrite) return
+    clearBlockEdits()
+    setViewHighlightLine(1)
+    setEditFocus({ start: 0, end: 0, line: 1 })
+    onViewModeChange('split')
+  }, [canWrite, clearBlockEdits, onViewModeChange])
 
   const returnToViewAtCaret = useCallback(
     (caret: number) => {
@@ -318,59 +315,27 @@ export function MarkdownEditor({
   }, [content])
 
   const showSource = canWrite && (viewMode === 'edit' || viewMode === 'split')
-  const previewAllowsInline = canWrite && viewMode === 'view'
+  const previewLinked = canWrite && (viewMode === 'view' || viewMode === 'split')
 
   const handlePreviewContextMenu = useCallback(
     (e: React.MouseEvent<HTMLElement>) => {
-      if (!canWrite || viewMode !== 'view') return
+      if (!canWrite) return
+      if (viewMode !== 'view' && viewMode !== 'split') return
       const target = e.target as HTMLElement
       if (target.closest('a, button, [data-md-no-inline-edit]')) return
       e.preventDefault()
-      const ta = target.closest('textarea[data-md-session-id]') as HTMLTextAreaElement | null
-      if (ta) {
-        formatCtxRef.current = { textarea: ta, clientX: e.clientX, clientY: e.clientY }
-      } else {
-        const hit = document.elementFromPoint(e.clientX, e.clientY)
-        const block = hit?.closest('[data-md-source-start]') as HTMLElement | null
-        if (!block || !e.currentTarget.contains(block)) return
-        formatCtxRef.current = { block, clientX: e.clientX, clientY: e.clientY }
-      }
+      formatCtxRef.current = { clientX: e.clientX, clientY: e.clientY }
       setFormatMenu({ x: e.clientX, y: e.clientY })
     },
     [canWrite, viewMode],
   )
 
-  const handleFormatMenuAction = useCallback(
-    (action: MarkdownFormatAction) => {
-      const ctx = formatCtxRef.current
-      if (!ctx) return
-      if (ctx.textarea) {
-        const ta = ctx.textarea
-        const sessionId = ta.dataset.mdSessionId
-        if (!sessionId) return
-        const result = runMarkdownFormatAction(
-          ta.value,
-          ta.selectionStart,
-          ta.selectionEnd,
-          action,
-        )
-        if (!result) return
-        applyFormatToSession(sessionId, result)
-        requestAnimationFrame(() => {
-          ta.focus()
-          ta.setSelectionRange(result.selectionStart, result.selectionEnd)
-        })
-        return
-      }
-      if (ctx.block) {
-        void applyFormatFromPreview(ctx.block, ctx.clientX, ctx.clientY, action)
-      }
-    },
-    [applyFormatFromPreview, applyFormatToSession],
-  )
+  const handleFormatMenuAction = useCallback((_action: MarkdownFormatAction) => {
+    formatCtxRef.current = null
+  }, [])
 
   const previewMarkdownSource =
-    viewMode === 'split' && blockEdits.length === 0 ? splitPreviewContent : markdownContentSource
+    viewMode === 'split' ? splitPreviewContent : content
 
   const previewPane = (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
@@ -380,20 +345,17 @@ export function MarkdownEditor({
       >
         <article
           ref={previewArticleRef}
-          data-md-block-edit={previewAllowsInline ? '1' : undefined}
           className={`markdown-preview mx-auto max-w-3xl px-4 py-6 text-[15px] leading-relaxed text-zinc-900 dark:text-zinc-100 ${
-            previewAllowsInline ? 'cursor-text md-preview-editable' : canWrite ? 'md-preview-linked' : ''
+            previewLinked ? 'md-preview-linked' : ''
           }`}
           title={
-            previewAllowsInline
-              ? 'Klicken zum Bearbeiten in der Vorschau'
-              : canWrite
-                ? 'Doppelklick: Quelltext an dieser Stelle (geteilte Ansicht)'
-                : undefined
+            previewLinked
+              ? 'Klick: Zeile markieren · Doppelklick: geteilte Ansicht zum Bearbeiten'
+              : undefined
           }
-          onMouseDown={previewAllowsInline ? activateInlinePreviewAt : undefined}
-          onDoubleClick={canWrite ? handlePreviewDoubleClick : undefined}
-          onContextMenu={previewAllowsInline ? handlePreviewContextMenu : undefined}
+          onClick={previewLinked ? handlePreviewClick : undefined}
+          onDoubleClick={previewLinked ? handlePreviewDoubleClick : undefined}
+          onContextMenu={previewLinked ? handlePreviewContextMenu : undefined}
         >
           {(viewMode === 'split' ? splitPreviewContent : content).trim() ? (
             <MarkdownContent
@@ -404,15 +366,20 @@ export function MarkdownEditor({
               {...blockEditProps}
             />
           ) : canWrite ? (
-            <p
-              className={`text-sm text-zinc-400 ${
+            <button
+              type="button"
+              className={`w-full text-left text-sm text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300 ${
                 viewHighlightLine === 1 ? 'md-preview-line-focus rounded-sm bg-blue-700/10' : ''
               }`}
               data-md-source-start="1"
               data-md-source-end="1"
+              onClick={(e) => {
+                e.stopPropagation()
+                openSplitAtEmptyDocument()
+              }}
             >
-              Klicken zum Schreiben…
-            </p>
+              Doppelklick oder hier klicken — geteilte Ansicht zum Schreiben…
+            </button>
           ) : (
             <p className="text-sm text-zinc-400">Kein Inhalt.</p>
           )}
@@ -436,6 +403,7 @@ export function MarkdownEditor({
         onClose={() => setFormatMenu(null)}
         onAction={handleFormatMenuAction}
         disabled={!canWrite}
+        showFormatActions={false}
         onExportPdf={content.trim() ? openPdfExportDialog : undefined}
         pdfExporting={pdfExporting}
       />
@@ -614,28 +582,22 @@ export function MarkdownEditor({
             PDF-Export: {pdfExportError}
           </p>
         )}
-        {inlineEditHint && (
-          <p className="mx-auto max-w-3xl shrink-0 border-b border-amber-200 bg-amber-50 px-4 py-1.5 text-center text-[11px] leading-snug text-amber-950 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-100">
-            {inlineEditHint}
-          </p>
-        )}
-        {!error && previewAllowsInline && (
-          <p className="mx-auto max-w-3xl shrink-0 border-b border-sky-200/80 bg-sky-50/90 px-4 py-1.5 text-center text-[11px] leading-snug text-sky-950 dark:border-sky-900 dark:bg-sky-950/50 dark:text-sky-100">
-            <span className="font-medium">Klick</span> in einen Absatz zum Bearbeiten (Cursor sofort
-            gesetzt). <span className="font-medium">Rechtsklick</span> = Formatieren. Tab{' '}
-            <span className="font-medium">Quelltext</span> für die ganze Datei.
-          </p>
-        )}
         {!error && !canWrite && !loading && viewMode === 'view' && (
           <p className="mx-auto max-w-3xl shrink-0 border-b border-zinc-200 bg-zinc-50 px-4 py-1.5 text-center text-[11px] leading-snug text-zinc-600 dark:border-zinc-800 dark:bg-zinc-900/80 dark:text-zinc-300">
-            Inline-Bearbeitung nur mit <span className="font-medium">Schreibzugriff</span> (Ordner in
+            Bearbeiten nur mit <span className="font-medium">Schreibzugriff</span> (Ordner in
             Chrome/Edge öffnen, nicht Legacy-Import oder reiner JSON-Index).
+          </p>
+        )}
+        {!error && canWrite && viewMode === 'view' && (
+          <p className="mx-auto max-w-3xl shrink-0 border-b border-sky-200/80 bg-sky-50/90 px-4 py-1.5 text-center text-[11px] leading-snug text-sky-950 dark:border-sky-900 dark:bg-sky-950/50 dark:text-sky-100">
+            Vorschau ist schreibgeschützt (wie in VS Code). <span className="font-medium">Doppelklick</span>{' '}
+            oder Tab <span className="font-medium">Geteilt</span> — Markdown links bearbeiten, Vorschau rechts.
           </p>
         )}
         {!error && canWrite && viewMode === 'split' && (
           <p className="mx-auto max-w-none shrink-0 border-b border-zinc-200 bg-zinc-50 px-4 py-1.5 text-center text-[11px] leading-snug text-zinc-600 dark:border-zinc-800 dark:bg-zinc-900/80 dark:text-zinc-300">
-            Links Quelltext, rechts Vorschau — <span className="font-medium">Doppelklick</span> in der Vorschau springt
-            im Quelltext zur gleichen Stelle.
+            Quelltext links, Vorschau rechts. <span className="font-medium">Doppelklick</span> in der Vorschau setzt den
+            Cursor im Quelltext; Toolbar und Rechtsklick in der Quelle zum Formatieren.
           </p>
         )}
         {showSource && viewMode === 'split' && (

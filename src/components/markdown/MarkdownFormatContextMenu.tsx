@@ -28,6 +28,8 @@ interface MarkdownFormatContextMenuProps {
   onClose: () => void
   onAction: (action: MarkdownFormatAction) => void
   disabled?: boolean
+  /** Quelltext-Formatierung (Toolbar); in der reinen Vorschau aus. */
+  showFormatActions?: boolean
   onExportPdf?: () => void
   pdfExporting?: boolean
 }
@@ -53,6 +55,7 @@ export function MarkdownFormatContextMenu({
   onClose,
   onAction,
   disabled = false,
+  showFormatActions = true,
   onExportPdf,
   pdfExporting = false,
 }: MarkdownFormatContextMenuProps) {
@@ -92,23 +95,25 @@ export function MarkdownFormatContextMenu({
       className="fixed z-[200] min-w-[11rem] rounded-lg border border-zinc-200 bg-white py-1 text-sm shadow-lg dark:border-zinc-700 dark:bg-zinc-900"
       style={{ left: menu.x, top: menu.y }}
     >
-      {ITEMS.map(({ action, label, icon: Icon }) => (
-        <button
-          key={action}
-          type="button"
-          role="menuitem"
-          disabled={disabled}
-          className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-zinc-800 hover:bg-zinc-100 disabled:opacity-40 dark:text-zinc-100 dark:hover:bg-zinc-800"
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => {
-            onAction(action)
-            onClose()
-          }}
-        >
-          <Icon className="h-3.5 w-3.5 shrink-0 opacity-80" aria-hidden />
-          {label}
-        </button>
-      ))}
+      {showFormatActions
+        ? ITEMS.map(({ action, label, icon: Icon }) => (
+            <button
+              key={action}
+              type="button"
+              role="menuitem"
+              disabled={disabled}
+              className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-zinc-800 hover:bg-zinc-100 disabled:opacity-40 dark:text-zinc-100 dark:hover:bg-zinc-800"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => {
+                onAction(action)
+                onClose()
+              }}
+            >
+              <Icon className="h-3.5 w-3.5 shrink-0 opacity-80" aria-hidden />
+              {label}
+            </button>
+          ))
+        : null}
       {onExportPdf ? (
         <>
           <div className="my-1 border-t border-zinc-200 dark:border-zinc-700" role="separator" />

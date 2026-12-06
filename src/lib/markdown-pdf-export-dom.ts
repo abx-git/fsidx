@@ -347,7 +347,7 @@ export function preparePdfLists(article: HTMLElement): void {
       if (paras.length > 0) {
         for (let i = 0; i < paras.length; i++) {
           const p = paras[i]!
-          if (i === 0) stripLeadingMarkdownBullet(p)
+          if (i === 0) stripLeadingMarkdownBullet(p as HTMLElement)
           const block = document.createElement('div')
           block.style.margin = i === 0 ? '0' : '0.35em 0 0 0'
           while (p.firstChild) block.appendChild(p.firstChild)

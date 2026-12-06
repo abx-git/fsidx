@@ -1,0 +1,1 @@
+import{n as e}from"./html2pdf-Cli8pLu_.js";export default e();

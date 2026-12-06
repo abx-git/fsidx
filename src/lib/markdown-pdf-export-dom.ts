@@ -133,6 +133,20 @@ export function scaleInlineFontSizes(root: HTMLElement, factor: number): void {
   }
 }
 
+/** Seitenränder kommen aus html2pdf — Vorschau-Padding nicht mit exportieren. */
+export function normalizePdfExportArticleBox(
+  article: HTMLElement,
+  contentWidthPx: number,
+): void {
+  const w = `${Math.round(contentWidthPx)}px`
+  article.style.margin = '0'
+  article.style.padding = '0'
+  article.style.width = '100%'
+  article.style.maxWidth = w
+  article.style.boxSizing = 'border-box'
+  article.style.overflow = 'visible'
+}
+
 export function clampExportLayoutWidths(root: HTMLElement, contentWidthPx: number): void {
   const px = `${Math.round(contentWidthPx)}px`
   root.style.width = '100%'
@@ -140,12 +154,13 @@ export function clampExportLayoutWidths(root: HTMLElement, contentWidthPx: numbe
   root.style.boxSizing = 'border-box'
   root.style.overflow = 'visible'
   root.style.wordBreak = 'break-word'
-  root.style.overflowWrap = 'break-word'
+  root.style.overflowWrap = 'anywhere'
 
   for (const el of root.querySelectorAll('*')) {
     const html = el as HTMLElement
     html.style.maxWidth = '100%'
     html.style.boxSizing = 'border-box'
+    html.style.minWidth = '0'
     if (html.style.width) {
       const w = Number.parseFloat(html.style.width)
       if (Number.isFinite(w) && w > contentWidthPx) {
@@ -154,9 +169,15 @@ export function clampExportLayoutWidths(root: HTMLElement, contentWidthPx: numbe
     }
   }
 
-  for (const img of root.querySelectorAll('img, svg, table, pre')) {
-    const html = img as HTMLElement
+  for (const el of root.querySelectorAll('pre, code, table, img, svg')) {
+    const html = el as HTMLElement
     html.style.maxWidth = '100%'
+    if (el instanceof HTMLElement && el.tagName === 'PRE') {
+      html.style.whiteSpace = 'pre-wrap'
+      html.style.wordBreak = 'break-word'
+      html.style.overflowWrap = 'anywhere'
+      html.style.overflowX = 'visible'
+    }
   }
 }
 
@@ -178,7 +199,18 @@ export function attachPdfExportTypography(host: HTMLElement): void {
 .pdf-export-host li > p { margin: 0.25em 0; }
 .pdf-export-host blockquote { border-left: 3px solid #10b981; padding-left: 1em; margin: 0.75em 0; color: #52525b; }
 .pdf-export-host code { font-family: ui-monospace, monospace; font-size: 0.9em; background: #f4f4f5; padding: 0.12em 0.32em; border-radius: 4px; }
-.pdf-export-host pre { overflow-x: auto; background: #18181b; color: #e4e4e7; padding: 0.85em; border-radius: 8px; font-size: 0.85em; margin: 0.75em 0; }
+.pdf-export-host pre {
+  white-space: pre-wrap;
+  word-break: break-word;
+  overflow-x: visible;
+  overflow-wrap: anywhere;
+  background: #18181b;
+  color: #e4e4e7;
+  padding: 0.85em;
+  border-radius: 8px;
+  font-size: 0.85em;
+  margin: 0.75em 0;
+}
 .pdf-export-host pre code { background: transparent; padding: 0; color: inherit; }
 .pdf-export-host hr { border: none; border-top: 1px solid #e4e4e7; margin: 1.25em 0; }
 .pdf-export-host a { color: #059669; text-decoration: underline; }
@@ -264,6 +296,7 @@ export function pdfBaseName(fileName: string): string {
 }
 
 export function finalizeExportArticle(article: HTMLElement, contentWidthPx: number): void {
+  normalizePdfExportArticleBox(article, contentWidthPx)
   clampExportLayoutWidths(article, contentWidthPx)
 }
 

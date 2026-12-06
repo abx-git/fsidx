@@ -81,14 +81,14 @@ type Html2CanvasOpts = Record<string, unknown>
 
 async function renderPdfFromArticle(
   article: HTMLElement,
-  host: HTMLElement,
+  _host: HTMLElement,
   filename: string,
   settings: MarkdownPdfExportSettings,
   html2pdf: Awaited<ReturnType<typeof loadHtml2Pdf>>,
   canvasOpts: Html2CanvasOpts,
 ): Promise<void> {
-  const captureWidth = Math.ceil(host.getBoundingClientRect().width) || host.offsetWidth
-
+  // Breite nicht erzwingen: html2pdf legt den Container auf pageSize.inner.width (mm).
+  // Feste html2canvas-width hat Text rechts abgeschnitten.
   const worker = html2pdf()
     .set({
       margin: pdfMarginArray(settings),
@@ -96,12 +96,8 @@ async function renderPdfFromArticle(
       image: { type: 'jpeg', quality: 0.92 },
       html2canvas: {
         ...canvasOpts,
-        width: captureWidth,
-        windowWidth: captureWidth,
         scrollX: 0,
         scrollY: 0,
-        x: 0,
-        y: 0,
       },
       jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
       pagebreak: {

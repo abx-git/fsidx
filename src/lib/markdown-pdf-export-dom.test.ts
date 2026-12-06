@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
   inlineCanvasSafeStyles,
+  normalizePdfExportArticleBox,
   pdfBaseName,
   prepareMarkdownRootForPdf,
 } from './markdown-pdf-export-dom'
@@ -23,6 +24,16 @@ describe('markdown-pdf-export-dom', () => {
   it('pdfBaseName strips .md and unsafe chars', () => {
     expect(pdfBaseName('Notes.md')).toBe('Notes')
     expect(pdfBaseName('')).toBe('document')
+  })
+
+  it('normalizePdfExportArticleBox clears preview padding and margins', () => {
+    const article = document.createElement('article')
+    article.style.padding = '24px 16px'
+    article.style.margin = '0 auto'
+    normalizePdfExportArticleBox(article, 700)
+    expect(article.style.padding).toBe('0px')
+    expect(article.style.margin).toBe('0px')
+    expect(article.style.maxWidth).toBe('700px')
   })
 
   it('inlineCanvasSafeStyles removes class attributes', () => {

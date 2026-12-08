@@ -18,7 +18,6 @@ import { isE2JsonPath } from '../lib/e2/e2-board-paths'
 import { isEt2JsonPath } from '../lib/et2/et2-board-paths'
 import { isTskJsonPath } from '../lib/et2/tsk-paths'
 import { isLinkJsonPath } from '../lib/link/link-paths'
-import { isTrelloJsonPath } from '../lib/trello/trello-paths'
 import type { IndexEntry } from '../types'
 import { childEntriesAt, groupEntriesByParent } from '../lib/manifest-children'
 import { formatBytes, formatDate } from '../lib/format'
@@ -69,7 +68,6 @@ interface FileBrowserProps {
   onNewMarkdown: () => void
   onNewTskFile?: () => void
   onNewLinkFile?: () => void
-  onNewTrelloFile?: () => void
   onNewDrawioFile?: () => void
   onNewE2Board?: () => void
   onNewEt2Board?: () => void
@@ -129,7 +127,6 @@ export function FileBrowser({
   onNewMarkdown,
   onNewTskFile,
   onNewLinkFile,
-  onNewTrelloFile,
   onNewDrawioFile,
   onNewE2Board,
   onNewEt2Board,
@@ -409,8 +406,6 @@ export function FileBrowser({
               <ListTodo className="h-4 w-4 shrink-0 text-blue-700" />
             ) : isLinkJsonPath(row.path) ? (
               <Link2 className="h-4 w-4 shrink-0 text-violet-700" />
-            ) : isTrelloJsonPath(row.path) ? (
-              <LayoutGrid className="h-4 w-4 shrink-0 text-[#0079bf]" />
             ) : isDrawioPath(row.path) ? (
               <PenLine className="h-4 w-4 shrink-0 text-orange-700" />
             ) : isE2JsonPath(row.path) ? (
@@ -495,7 +490,6 @@ export function FileBrowser({
             onNewMarkdown={onNewMarkdown}
             onNewTskFile={onNewTskFile}
             onNewLinkFile={onNewLinkFile}
-            onNewTrelloFile={onNewTrelloFile}
             onNewDrawioFile={onNewDrawioFile}
             onNewE2Board={onNewE2Board}
             onNewEt2Board={onNewEt2Board}

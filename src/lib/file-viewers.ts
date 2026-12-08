@@ -2,7 +2,6 @@ import { extensionFromName } from './mime-hint'
 import { isMarkdownPath } from './file-sources'
 import { isOpenDocumentTextExtension, isSpreadsheetExtension } from './open-document-preview'
 import { isLinkJsonPath } from './link/link-paths'
-import { isTrelloJsonPath } from './trello/trello-paths'
 import { isDrawioPath } from './drawio'
 import { isE2JsonPath } from './e2/e2-board-paths'
 import { isEt2JsonPath } from './et2/et2-board-paths'
@@ -19,7 +18,6 @@ export type FileViewerKind =
   | 'text'
   | 'json'
   | 'link'
-  | 'trello-board'
   | 'pdf'
   | 'audio'
   | 'video'
@@ -85,7 +83,6 @@ export const VIEWER_MENU_LABELS: Record<FileViewerKind, string> = {
   text: 'Text / Quellcode',
   json: 'JSON (formatiert)',
   link: 'Web-Link (eingebettet)',
-  'trello-board': 'Trello-Board (API)',
   pdf: 'PDF',
   audio: 'Audio abspielen',
   video: 'Video abspielen',
@@ -118,14 +115,7 @@ export function viewerOptionsForFile(path: string, ext?: string): ViewerMenuOpti
   if (isSpreadsheetExtension(e)) kinds.add('spreadsheet')
   if (isOpenDocumentTextExtension(e)) kinds.add('opendocument')
   if (isLinkJsonPath(path)) kinds.add('link')
-  if (isTrelloJsonPath(path)) kinds.add('trello-board')
-  if (
-    JSON_EXT.has(e) &&
-    !isLinkJsonPath(path) &&
-    !isTrelloJsonPath(path) &&
-    !isE2JsonPath(path) &&
-    !isEt2JsonPath(path)
-  ) {
+  if (JSON_EXT.has(e) && !isLinkJsonPath(path) && !isE2JsonPath(path) && !isEt2JsonPath(path)) {
     kinds.add('json')
     kinds.add('text')
   }
@@ -145,7 +135,6 @@ export function viewerOptionsForFile(path: string, ext?: string): ViewerMenuOpti
     'video',
     'audio',
     'link',
-    'trello-board',
     'json',
     'text',
     'spreadsheet',
@@ -172,7 +161,6 @@ export function defaultViewerForFile(path: string, ext?: string): FileViewerKind
   if (VIDEO.has(e)) return 'video'
   if (AUDIO.has(e)) return 'audio'
   if (isLinkJsonPath(path)) return 'link'
-  if (isTrelloJsonPath(path)) return 'trello-board'
   if (JSON_EXT.has(e)) return 'json'
   if (TEXT.has(e)) return 'text'
   if (isSpreadsheetExtension(e)) return 'spreadsheet'

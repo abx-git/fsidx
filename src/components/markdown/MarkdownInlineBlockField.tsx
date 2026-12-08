@@ -1,9 +1,12 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import type { FileSourceStore } from '../../lib/file-sources'
 import { atxHeadingLevel } from '../../lib/markdown-block-edit'
 import {
   focusInlineMarkdownTextarea,
   scheduleFocusInlineMarkdownTextarea,
 } from '../../lib/markdown-inline-focus'
+import { MarkdownInlineBlockPreview } from './MarkdownInlineBlockPreview'
+import { MarkdownInlinePlainMirror } from './MarkdownInlinePlainMirror'
 
 interface MarkdownInlineBlockFieldProps {
   sessionId: string
@@ -27,6 +30,9 @@ interface MarkdownInlineBlockFieldProps {
   onMergeWithNext?: () => void
   onUndo?: () => void
   onRedo?: () => void
+  docPath?: string
+  fileSources?: FileSourceStore | null
+  compact?: boolean
 }
 
 function MarkdownInlineBlockFieldInner({
@@ -50,6 +56,9 @@ function MarkdownInlineBlockFieldInner({
   onMergeWithNext,
   onUndo,
   onRedo,
+  docPath,
+  fileSources = null,
+  compact = false,
 }: MarkdownInlineBlockFieldProps) {
   const ref = useRef<HTMLTextAreaElement>(null)
   const lastFocusNonceRef = useRef(0)
@@ -120,7 +129,7 @@ function MarkdownInlineBlockFieldInner({
   const headingClass =
     headingLevel != null ? `md-inline-ghost-h${headingLevel}` : undefined
 
-  return (
+  const textarea = (
     <textarea
       ref={ref}
       value={localValue}
@@ -214,6 +223,28 @@ function MarkdownInlineBlockFieldInner({
       aria-label="Block bearbeiten"
       data-md-session-id={sessionId}
     />
+  )
+
+  if (!overlay) {
+    return textarea
+  }
+
+  return (
+    <div className="md-inline-edit-stack">
+      <div className="md-inline-render-layer" aria-hidden>
+        {ghost ? (
+          <MarkdownInlineBlockPreview
+            text={localValue}
+            docPath={docPath}
+            fileSources={fileSources}
+            compact={compact}
+          />
+        ) : (
+          <MarkdownInlinePlainMirror text={localValue} compact={compact} />
+        )}
+      </div>
+      {textarea}
+    </div>
   )
 }
 

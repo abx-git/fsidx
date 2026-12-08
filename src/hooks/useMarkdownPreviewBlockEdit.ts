@@ -52,7 +52,6 @@ export function useMarkdownPreviewBlockEdit({
   const writeReadyRef = useRef(false)
 
   const persistTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const mirrorRenderTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const blockEditsRef = useRef(blockEdits)
   const contentRef = useRef(content)
   contentRef.current = content
@@ -73,13 +72,6 @@ export function useMarkdownPreviewBlockEdit({
     redoStackRef.current = []
   }, [workingSource])
 
-  const flushMirrorRender = useCallback(() => {
-    if (!mirrorRenderTimerRef.current) return
-    clearTimeout(mirrorRenderTimerRef.current)
-    mirrorRenderTimerRef.current = null
-    setBlockEdits(() => [...blockEditsRef.current])
-  }, [])
-
   const flushPendingPersist = useCallback(() => {
     if (!persistTimerRef.current) return
     clearTimeout(persistTimerRef.current)
@@ -91,7 +83,6 @@ export function useMarkdownPreviewBlockEdit({
   useEffect(() => {
     return () => {
       if (persistTimerRef.current) clearTimeout(persistTimerRef.current)
-      if (mirrorRenderTimerRef.current) clearTimeout(mirrorRenderTimerRef.current)
     }
   }, [])
 
@@ -112,9 +103,10 @@ export function useMarkdownPreviewBlockEdit({
       if (persistTimerRef.current) clearTimeout(persistTimerRef.current)
       persistTimerRef.current = setTimeout(() => {
         persistTimerRef.current = null
-        onChange(applyBlockEditsToSource(contentRef.current, sessions))
+        const merged = applyBlockEditsToSource(contentRef.current, sessions)
+        onChange(merged)
         undoBatchPendingRef.current = false
-      }, 400)
+      }, 1400)
     },
     [onChange],
   )
@@ -345,11 +337,6 @@ export function useMarkdownPreviewBlockEdit({
         undoBatchPendingRef.current = true
       }
       blockEditsRef.current = blockEditsRef.current.map((s) => (s.id === id ? { ...s, text } : s))
-      if (mirrorRenderTimerRef.current) clearTimeout(mirrorRenderTimerRef.current)
-      mirrorRenderTimerRef.current = setTimeout(() => {
-        mirrorRenderTimerRef.current = null
-        setBlockEdits(() => [...blockEditsRef.current])
-      }, 48)
       scheduleBlockPersist(blockEditsRef.current)
     },
     [pushUndoSnapshot, scheduleBlockPersist],
@@ -389,7 +376,6 @@ export function useMarkdownPreviewBlockEdit({
 
   const handleBlockDismiss = useCallback(
     (id: string) => {
-      flushMirrorRender()
       setBlockEdits(() => {
         const prev = blockEditsRef.current
         const next = prev.filter((s) => s.id !== id)
@@ -403,7 +389,7 @@ export function useMarkdownPreviewBlockEdit({
       })
       setFocusBlockId((current) => (current === id ? null : current))
     },
-    [flushBlockEditsToDocument, flushMirrorRender, scheduleBlockPersist],
+    [flushBlockEditsToDocument, scheduleBlockPersist],
   )
 
   const handleFocusBlockApplied = useCallback(() => {
@@ -536,10 +522,8 @@ export function useMarkdownPreviewBlockEdit({
     [applyFormatToSession, openBlockFromElement, selectionInBlockFromPointer],
   )
 
-  const markdownContentSource =
-    blockEdits.length > 0
-      ? applyBlockEditsToSource(contentRef.current, blockEditsRef.current)
-      : content
+  /** Während Block-Edit: Basis-MD nicht neu parsen — Live-Text nur in den Overlay-Feldern. */
+  const markdownContentSource = content
 
   const getExportMarkdownSource = useCallback(() => {
     flushPendingPersist()

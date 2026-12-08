@@ -20,8 +20,6 @@ import {
   type BlockEditSession,
 } from '../../lib/markdown-block-edit'
 import { MarkdownInlineBlockField } from './MarkdownInlineBlockField'
-import { MarkdownInlinePlainMirror } from './MarkdownInlinePlainMirror'
-
 function blockAttrs(
   node: HastElement | undefined,
   extras?: { noInlineEdit?: boolean },
@@ -51,21 +49,6 @@ type BlockEditHandlers = {
   docPath?: string
   fileSources: FileSourceStore | null
   compact: boolean
-}
-
-function inlineEditStack(
-  session: BlockEditSession,
-  blockEdit: BlockEditHandlers,
-  variant: 'prose' | 'code',
-) {
-  return (
-    <div className="md-inline-edit-stack">
-      <div className="md-inline-render-layer" aria-hidden>
-        <MarkdownInlinePlainMirror text={session.text} compact={blockEdit.compact} />
-      </div>
-      {inlineFieldForSession(session, blockEdit, variant, true)}
-    </div>
-  )
 }
 
 function inlineFieldForSession(
@@ -99,6 +82,9 @@ function inlineFieldForSession(
       onRedo={blockEdit.onRedo}
       onMergeWithPrev={() => blockEdit.onMergeWithPrev(session.id)}
       onMergeWithNext={() => blockEdit.onMergeWithNext(session.id)}
+      docPath={blockEdit.docPath}
+      fileSources={blockEdit.fileSources}
+      compact={blockEdit.compact}
     />
   )
 }
@@ -131,7 +117,7 @@ function inlineBlockWrap(
         className={[className, 'md-block-editing', editingClass].filter(Boolean).join(' ') || 'md-block-editing'}
         {...attrs}
       >
-        {inlineEditStack(session, blockEdit, variant)}
+        {inlineFieldForSession(session, blockEdit, variant, true)}
       </div>
     )
   }
@@ -282,7 +268,7 @@ function buildMdComponents(
           {...props}
           {...blockAttrs(node)}
         >
-          {inlineEditStack(session, blockEdit, 'prose')}
+          {inlineFieldForSession(session, blockEdit, 'prose', true)}
         </li>
       )
     }

@@ -6,8 +6,8 @@ import { parseTaskMd } from '../lib/et2/parse-task-md'
 import { serializeTaskMd } from '../lib/et2/serialize-task-md'
 import { useEt2Autosave } from './useEt2Autosave'
 
-/** Vorschau, Word-like Bearbeiten in der Vorschau, oder Folien. */
-export type MarkdownViewMode = 'view' | 'rich' | 'presentation'
+/** Vorschau, WYSIWYG-Bearbeiten, Markdown-Quelltext oder Folien. */
+export type MarkdownViewMode = 'view' | 'rich' | 'edit' | 'presentation'
 
 type DraftEntry = {
   text: string

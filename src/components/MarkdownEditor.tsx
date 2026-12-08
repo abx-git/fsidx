@@ -6,6 +6,7 @@ import {
   Eye,
   FileDown,
   Loader2,
+  Pencil,
   Presentation,
   SquarePen,
 } from 'lucide-react'
@@ -15,6 +16,7 @@ import type { MarkdownViewMode } from '../hooks/useMarkdownDocument'
 import { isTaskFilePath } from '../lib/et2/paths'
 import { MarkdownContent } from './markdown/MarkdownContent'
 import { MarkdownRichDocumentEditor } from './markdown/MarkdownRichDocumentEditor'
+import { MarkdownTextareaWithToolbar } from './markdown/MarkdownTextareaWithToolbar'
 import { MarkdownPdfExportDialog } from './markdown/MarkdownPdfExportDialog'
 import { MarkdownPresentation } from './markdown/MarkdownPresentation'
 import type { MarkdownPdfExportSettings } from '../lib/markdown-pdf-export-settings'
@@ -237,7 +239,7 @@ export function MarkdownEditor({
           ) : (
             <p className="text-sm text-zinc-400">
               {canWrite
-                ? 'Leer — Tab Bearbeiten oder Doppelklick zum Schreiben.'
+                ? 'Leer — Tab Bearbeiten, Quelltext oder Doppelklick.'
                 : 'Kein Inhalt.'}
             </p>
           )}
@@ -322,24 +324,6 @@ export function MarkdownEditor({
               <Eye className="h-3.5 w-3.5" />
               Vorschau
             </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={viewMode === 'presentation'}
-              onClick={() => {
-                setViewHighlightLine(null)
-                onViewModeChange('presentation')
-              }}
-              className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium ${
-                viewMode === 'presentation'
-                  ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
-                  : 'text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800'
-              }`}
-              title="Folien (Trenner: Zeile mit nur ---)"
-            >
-              <Presentation className="h-3.5 w-3.5" />
-              Folien
-            </button>
             {canWrite && (
               <button
                 type="button"
@@ -357,7 +341,45 @@ export function MarkdownEditor({
                 Bearbeiten
               </button>
             )}
+            {canWrite && (
+              <button
+                type="button"
+                role="tab"
+                aria-selected={viewMode === 'edit'}
+                onClick={() => {
+                  setViewHighlightLine(null)
+                  onViewModeChange('edit')
+                }}
+                className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium ${
+                  viewMode === 'edit'
+                    ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
+                    : 'text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800'
+                }`}
+                title="Markdown-Quelltext mit Toolbar"
+              >
+                <Pencil className="h-3.5 w-3.5" />
+                Quelltext
+              </button>
+            )}
           </div>
+          <button
+            type="button"
+            onClick={() => {
+              setViewHighlightLine(null)
+              onViewModeChange('presentation')
+            }}
+            disabled={!content.trim()}
+            title="Folien (Trenner: Zeile mit nur ---)"
+            aria-pressed={viewMode === 'presentation'}
+            className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-xs disabled:opacity-50 dark:border-zinc-600 ${
+              viewMode === 'presentation'
+                ? 'border-violet-500 bg-violet-50 text-violet-900 dark:border-violet-500 dark:bg-violet-950/50 dark:text-violet-100'
+                : 'border-zinc-300 text-zinc-700 hover:bg-zinc-50 dark:text-zinc-200 dark:hover:bg-zinc-900'
+            }`}
+          >
+            <Presentation className="h-3.5 w-3.5" />
+            Folien
+          </button>
           <button
             type="button"
             onClick={openPdfExportDialog}
@@ -416,13 +438,21 @@ export function MarkdownEditor({
         )}
         {!error && canWrite && viewMode === 'view' && (
           <p className="mx-auto max-w-3xl shrink-0 border-b border-zinc-200 bg-zinc-50 px-4 py-1.5 text-center text-[11px] leading-snug text-zinc-600 dark:border-zinc-800 dark:bg-zinc-900/80 dark:text-zinc-300">
-            Nur Lesen. <span className="font-medium">Doppelklick</span> oder Tab{' '}
-            <span className="font-medium">Bearbeiten</span>.
+            Nur Lesen. <span className="font-medium">Doppelklick</span>, Tab{' '}
+            <span className="font-medium">Bearbeiten</span> oder{' '}
+            <span className="font-medium">Quelltext</span>.
           </p>
         )}
         {!error && canWrite && viewMode === 'rich' && (
           <p className="mx-auto max-w-3xl shrink-0 border-b border-sky-200/80 bg-sky-50/90 px-4 py-1.5 text-center text-[11px] leading-snug text-sky-950 dark:border-sky-900 dark:bg-sky-950/50 dark:text-sky-100">
-            Direkt tippen und formatieren — Toolbar oben, Speicherung als Markdown.
+            Direkt tippen und formatieren — Toolbar oben. Tab{' '}
+            <span className="font-medium">Quelltext</span> für Roh-Markdown.
+          </p>
+        )}
+        {!error && canWrite && viewMode === 'edit' && (
+          <p className="mx-auto max-w-3xl shrink-0 border-b border-zinc-200 bg-zinc-50 px-4 py-1.5 text-center text-[11px] leading-snug text-zinc-600 dark:border-zinc-800 dark:bg-zinc-900/80 dark:text-zinc-300">
+            Markdown-Quelltext — Toolbar formatiert die Auswahl. Tab{' '}
+            <span className="font-medium">Vorschau</span> zum Lesen.
           </p>
         )}
         {!error && !canWrite && !loading && viewMode === 'view' && (
@@ -431,6 +461,18 @@ export function MarkdownEditor({
           </p>
         )}
         {viewMode === 'view' && previewPane}
+        {viewMode === 'edit' && canWrite && (
+          <div className="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col px-3 py-2">
+            <MarkdownTextareaWithToolbar
+              value={content}
+              onChange={onChange}
+              disabled={!canWrite}
+              placeholder="Markdown…"
+              stickyToolbar
+              onPickImage={canPickWorkspaceImages ? pickMarkdownImageRef : undefined}
+            />
+          </div>
+        )}
         {viewMode === 'rich' && canWrite && (
           <MarkdownRichDocumentEditor
             content={content}

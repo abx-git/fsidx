@@ -215,12 +215,7 @@ export function useMarkdownPreviewBlockEdit({
   }, [filePath, resetForPath])
 
   useEffect(() => {
-    if (
-      viewMode === 'edit' ||
-      viewMode === 'split' ||
-      viewMode === 'presentation' ||
-      viewMode === 'view'
-    ) {
+    if (viewMode === 'presentation' || viewMode === 'view') {
       flushPendingPersist()
       blockEditsRef.current = []
       setBlockEdits([])

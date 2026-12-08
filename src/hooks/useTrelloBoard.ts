@@ -21,7 +21,6 @@ export function useTrelloBoard(
   const [cards, setCards] = useState<TrelloCard[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [errorStatus, setErrorStatus] = useState<number | null>(null)
   const boardId = doc?.boardId ?? null
 
   const cardsByListId = useMemo(() => {
@@ -46,19 +45,16 @@ export function useTrelloBoard(
       setLists([])
       setCards([])
       setError(null)
-      setErrorStatus(null)
       return
     }
     if (!trelloCredentialsReady()) {
       setLists([])
       setCards([])
       setError(null)
-      setErrorStatus(null)
       return
     }
     if (!opts?.silent) setLoading(true)
     setError(null)
-    setErrorStatus(null)
     try {
       const [fetchedLists, fetchedCards] = await Promise.all([
         getListsOnBoard(boardId),
@@ -74,7 +70,6 @@ export function useTrelloBoard(
             ? err.message
             : 'Trello-Board konnte nicht geladen werden'
       setError(msg)
-      setErrorStatus(err instanceof TrelloApiError ? err.status : null)
     } finally {
       if (!opts?.silent) setLoading(false)
     }
@@ -131,7 +126,6 @@ export function useTrelloBoard(
     cardsByListId,
     loading,
     error,
-    errorStatus,
     refresh,
     addCard,
     saveCard,

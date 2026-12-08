@@ -10,6 +10,7 @@ import {
   FileText,
   FolderOpen,
   FolderPlus,
+  LayoutGrid,
   ListTodo,
   Pencil,
   Star,
@@ -64,6 +65,7 @@ interface FileContextMenuProps {
   hasDirectoryReadme: boolean
   onDirectoryReadme: () => void
   onEt2NewTask?: () => void
+  onNewTrelloFile?: () => void
   onNewSubfolder?: () => void
   onNewMarkdown?: () => void
   onPasteFromClipboard?: () => void
@@ -91,6 +93,7 @@ export function FileContextMenu({
   hasDirectoryReadme,
   onDirectoryReadme,
   onEt2NewTask,
+  onNewTrelloFile,
   onNewSubfolder,
   onNewMarkdown,
   onPasteFromClipboard,
@@ -279,6 +282,20 @@ export function FileContextMenu({
           >
             <ListTodo className="h-4 w-4 shrink-0 text-blue-700" />
             <span>Neue .tsk.json</span>
+          </button>
+        )}
+        {onNewTrelloFile && (
+          <button
+            type="button"
+            role="menuitem"
+            className="flex w-full items-center gap-2 px-3 py-2 text-left hover:bg-zinc-100 dark:hover:bg-zinc-800"
+            onClick={() => {
+              onNewTrelloFile()
+              onClose()
+            }}
+          >
+            <LayoutGrid className="h-4 w-4 shrink-0 text-[#0079bf]" />
+            <span>Neue Trello-Verknüpfung</span>
           </button>
         )}
         {onDelete && (

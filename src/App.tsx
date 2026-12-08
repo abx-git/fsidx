@@ -97,6 +97,7 @@ import {
   writeTrelloFileToStore,
 } from './lib/trello/trello-file'
 import { consumeTrelloTokenFromLocation, trelloCredentialsReady } from './lib/trello/auth'
+import { getListsOnBoard, TrelloApiError } from './lib/trello/client'
 import { useTrelloFile } from './hooks/useTrelloFile'
 import { useTrelloBoard } from './hooks/useTrelloBoard'
 import { useTrelloCardEditor } from './hooks/useTrelloCardEditor'
@@ -688,6 +689,12 @@ function App() {
   useEffect(() => {
     if (consumeTrelloTokenFromLocation()) setTrelloAuthTick((n) => n + 1)
   }, [])
+
+  useEffect(() => {
+    if (activeTrelloPath && trelloBoard.errorStatus === 401) {
+      setTrelloConnectOpen(true)
+    }
+  }, [activeTrelloPath, trelloBoard.errorStatus])
 
   useEffect(() => {
     if (!activeTrelloPath) {
@@ -1826,7 +1833,21 @@ function App() {
     async (board: { id: string; name: string; url: string; shortLink?: string }) => {
       if (!fileSources || !activeTrelloPath || !canWrite || !trelloFile.doc) return
       try {
-        const next = applyBoardLinkToTrelloFile(trelloFile.doc, board)
+        let next = applyBoardLinkToTrelloFile(trelloFile.doc, board)
+        if (trelloCredentialsReady()) {
+          try {
+            const lists = await getListsOnBoard(board.id)
+            const defaultListId = lists[0]?.id
+            if (defaultListId) {
+              next = {
+                ...next,
+                ui: { ...next.ui, defaultListId },
+              }
+            }
+          } catch {
+            /* optional */
+          }
+        }
         const { row } = await writeTrelloFileToStore(fileSources, activeTrelloPath, next)
         trelloFile.setDoc(next)
         registerSidecarFile(row)
@@ -1853,6 +1874,7 @@ function App() {
       try {
         return await trelloBoard.addCard(listId, title.trim())
       } catch (err) {
+        if (err instanceof TrelloApiError && err.status === 401) setTrelloConnectOpen(true)
         window.alert(err instanceof Error ? err.message : 'Karte konnte nicht angelegt werden')
         return undefined
       }
@@ -3143,6 +3165,7 @@ function App() {
                   cardsByListId={trelloBoard.cardsByListId}
                   boardLoading={trelloBoard.loading}
                   boardError={trelloBoard.error}
+                  boardAuthExpired={trelloBoard.errorStatus === 401}
                   selectedCardId={selectedTrelloCardId}
                   canWrite={canWrite}
                   onSelectCard={(cardId) =>
@@ -3318,6 +3341,10 @@ function App() {
         onEt2NewTask={() => {
           if (!contextMenu || contextMenu.kind !== 'directory') return
           openNewEt2TaskWithDialog(contextMenu.path)
+        }}
+        onNewTrelloFile={() => {
+          if (!contextMenu || contextMenu.kind !== 'directory') return
+          void handleNewTrelloFile(contextMenu.path)
         }}
         onNewSubfolder={() => {
           if (!contextMenu || contextMenu.kind !== 'directory') return

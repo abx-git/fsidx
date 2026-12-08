@@ -19,6 +19,7 @@ interface TrelloDetailPanelProps {
   cardsByListId: Map<string, TrelloCard[]>
   boardLoading: boolean
   boardError: string | null
+  boardAuthExpired?: boolean
   selectedCardId: string | null
   canWrite: boolean
   onSelectCard: (cardId: string | null) => void
@@ -53,6 +54,7 @@ export function TrelloDetailPanel({
   cardsByListId,
   boardLoading,
   boardError,
+  boardAuthExpired,
   selectedCardId,
   canWrite,
   onSelectCard,
@@ -104,7 +106,20 @@ export function TrelloDetailPanel({
 
         {doc?.boardId && connected && (
           <>
-            {boardError && <p className="px-3 py-2 text-xs text-red-600 dark:text-red-400">{boardError}</p>}
+            {boardError && (
+              <div className="px-3 py-2 text-xs text-red-600 dark:text-red-400">
+                <p>{boardError}</p>
+                {boardAuthExpired && (
+                  <button
+                    type="button"
+                    onClick={onConnect}
+                    className="mt-1 font-medium text-[#0079bf] hover:underline"
+                  >
+                    Token erneuern…
+                  </button>
+                )}
+              </div>
+            )}
             <div className="flex min-h-[220px] flex-col">
               <TrelloBoardView
                 lists={lists}

@@ -8,14 +8,18 @@ import {
 } from 'react'
 import {
   Bold,
+  Code,
   Heading1,
   Heading2,
   Heading3,
+  Image,
   Italic,
   Link,
   List,
   ListOrdered,
+  Minus,
   Quote,
+  SquareCode,
 } from 'lucide-react'
 import {
   editableHtmlToMarkdown,
@@ -32,6 +36,18 @@ type Props = {
 
 function exec(cmd: string, value?: string) {
   document.execCommand(cmd, false, value)
+}
+
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+}
+
+function selectedPlainText(): string {
+  return window.getSelection()?.toString() ?? ''
 }
 
 function ToolbarButton({
@@ -119,22 +135,74 @@ export function MarkdownRichDocumentEditor({
     [],
   )
 
+  const focusEditor = () => {
+    editorRef.current?.focus()
+  }
+
   const insertLink = () => {
+    focusEditor()
     const url = window.prompt('Link-URL', 'https://')
     if (url === null || !url.trim()) return
     exec('createLink', url.trim())
     scheduleEmit()
   }
 
+  const insertInlineCode = () => {
+    focusEditor()
+    const text = selectedPlainText() || 'code'
+    exec('insertHTML', `<code>${escapeHtml(text)}</code>`)
+    scheduleEmit()
+  }
+
+  const insertCodeBlock = () => {
+    focusEditor()
+    const text = selectedPlainText() || 'code'
+    exec(
+      'insertHTML',
+      `<pre><code>${escapeHtml(text)}</code></pre><p><br></p>`,
+    )
+    scheduleEmit()
+  }
+
+  const insertImage = () => {
+    focusEditor()
+    const path = window.prompt(
+      'Bilddatei (relativ, standardmäßig im gleichen Ordner wie die Datei)',
+      'bild.png',
+    )
+    if (path === null || !path.trim()) return
+    const src = escapeHtml(path.trim())
+    exec('insertHTML', `<p><img src="${src}" alt="" /></p>`)
+    scheduleEmit()
+  }
+
+  const insertHorizontalRule = () => {
+    focusEditor()
+    exec('insertHorizontalRule')
+    scheduleEmit()
+  }
+
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-      <div className="sticky top-0 z-10 flex shrink-0 flex-wrap items-center gap-0.5 border-b border-zinc-200 bg-white/95 px-2 py-1.5 backdrop-blur-sm dark:border-zinc-800 dark:bg-zinc-950/95">
+      <div
+        className="sticky top-0 z-10 flex shrink-0 flex-wrap items-center gap-0.5 border-b border-zinc-200 bg-white/95 px-2 py-1.5 backdrop-blur-sm dark:border-zinc-800 dark:bg-zinc-950/95"
+        role="toolbar"
+        aria-label="Markdown formatieren"
+      >
         <ToolbarButton title="Fett" disabled={disabled} onClick={() => { exec('bold'); scheduleEmit() }}>
           <Bold className="h-4 w-4" />
         </ToolbarButton>
         <ToolbarButton title="Kursiv" disabled={disabled} onClick={() => { exec('italic'); scheduleEmit() }}>
           <Italic className="h-4 w-4" />
         </ToolbarButton>
+        <ToolbarButton
+          title="Inline-Code"
+          disabled={disabled}
+          onClick={insertInlineCode}
+        >
+          <Code className="h-4 w-4" />
+        </ToolbarButton>
+        <span className="mx-0.5 w-px self-stretch bg-zinc-200 dark:bg-zinc-700" aria-hidden />
         <ToolbarButton title="Überschrift 1" disabled={disabled} onClick={() => { exec('formatBlock', 'h1'); scheduleEmit() }}>
           <Heading1 className="h-4 w-4" />
         </ToolbarButton>
@@ -147,6 +215,10 @@ export function MarkdownRichDocumentEditor({
         <ToolbarButton title="Link" disabled={disabled} onClick={insertLink}>
           <Link className="h-4 w-4" />
         </ToolbarButton>
+        <ToolbarButton title="Bild" disabled={disabled} onClick={insertImage}>
+          <Image className="h-4 w-4" />
+        </ToolbarButton>
+        <span className="mx-0.5 w-px self-stretch bg-zinc-200 dark:bg-zinc-700" aria-hidden />
         <ToolbarButton title="Aufzählung" disabled={disabled} onClick={() => { exec('insertUnorderedList'); scheduleEmit() }}>
           <List className="h-4 w-4" />
         </ToolbarButton>
@@ -155,6 +227,12 @@ export function MarkdownRichDocumentEditor({
         </ToolbarButton>
         <ToolbarButton title="Zitat" disabled={disabled} onClick={() => { exec('formatBlock', 'blockquote'); scheduleEmit() }}>
           <Quote className="h-4 w-4" />
+        </ToolbarButton>
+        <ToolbarButton title="Codeblock" disabled={disabled} onClick={insertCodeBlock}>
+          <SquareCode className="h-4 w-4" />
+        </ToolbarButton>
+        <ToolbarButton title="Trennlinie" disabled={disabled} onClick={insertHorizontalRule}>
+          <Minus className="h-4 w-4" />
         </ToolbarButton>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">

@@ -21,6 +21,7 @@ interface MarkdownTextareaWithToolbarProps {
   onScrollToLineApplied?: () => void
   /** Aktuelle Zeile unter dem Cursor (z. B. Vorschau-Markierung in Split-Ansicht). */
   onLineAtCaret?: (line: number) => void
+  onPickImage?: () => Promise<string | null>
 }
 
 export function MarkdownTextareaWithToolbar({
@@ -37,6 +38,7 @@ export function MarkdownTextareaWithToolbar({
   scrollToLine = null,
   onScrollToLineApplied,
   onLineAtCaret,
+  onPickImage,
 }: MarkdownTextareaWithToolbarProps) {
   const ref = useRef<HTMLTextAreaElement>(null)
   const scrollWrapRef = useRef<HTMLDivElement>(null)
@@ -127,6 +129,7 @@ export function MarkdownTextareaWithToolbar({
         textarea={textareaEl}
         onApply={applyEdit}
         disabled={disabled}
+        onPickImage={onPickImage}
         className={stickyToolbar ? 'sticky top-0 z-20 shrink-0' : undefined}
       />
     ) : null

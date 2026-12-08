@@ -18,6 +18,7 @@ import {
   runMarkdownFormatAction,
   type MarkdownFormatAction,
 } from '../../lib/markdown-format-actions'
+import { insertImage } from '../../lib/markdown-textarea-edit'
 
 export type MarkdownToolbarAction = MarkdownFormatAction
 
@@ -26,6 +27,7 @@ interface MarkdownBlockToolbarProps {
   onApply: (result: TextareaEditResult) => void
   disabled?: boolean
   className?: string
+  onPickImage?: () => Promise<string | null>
 }
 
 function readSelection(textarea: HTMLTextAreaElement | null): {
@@ -82,10 +84,28 @@ export function MarkdownBlockToolbar({
   onApply,
   disabled,
   className = '',
+  onPickImage,
 }: MarkdownBlockToolbarProps) {
   const fire = (action: MarkdownToolbarAction) => {
     const result = runAction(textarea, action)
     if (result) onApply(result)
+  }
+
+  const fireImage = async () => {
+    const ctx = readSelection(textarea)
+    if (!ctx) return
+    let path: string | null = null
+    if (onPickImage) {
+      path = await onPickImage()
+    } else {
+      const picked = window.prompt(
+        'Bilddatei (relativ, standardmäßig im gleichen Ordner wie die Datei)',
+        'bild.png',
+      )
+      if (picked !== null && picked.trim()) path = picked.trim()
+    }
+    if (!path) return
+    onApply(insertImage(ctx.value, ctx.start, ctx.end, path))
   }
 
   return (
@@ -117,7 +137,7 @@ export function MarkdownBlockToolbar({
       <ToolbarButton title="Link" disabled={disabled} onClick={() => fire('link')}>
         <Link className="h-3.5 w-3.5" />
       </ToolbarButton>
-      <ToolbarButton title="Bild" disabled={disabled} onClick={() => fire('image')}>
+      <ToolbarButton title="Bild" disabled={disabled} onClick={() => void fireImage()}>
         <Image className="h-3.5 w-3.5" />
       </ToolbarButton>
       <span className="mx-0.5 w-px self-stretch bg-zinc-200 dark:bg-zinc-700" aria-hidden />

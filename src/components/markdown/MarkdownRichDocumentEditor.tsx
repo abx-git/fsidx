@@ -32,6 +32,7 @@ type Props = {
   filePath: string
   disabled?: boolean
   editorRef?: RefObject<HTMLDivElement | null>
+  onPickImage?: () => Promise<string | null>
 }
 
 function exec(cmd: string, value?: string) {
@@ -84,6 +85,7 @@ export function MarkdownRichDocumentEditor({
   filePath,
   disabled = false,
   editorRef: editorRefProp,
+  onPickImage,
 }: Props) {
   const localEditorRef = useRef<HTMLDivElement>(null)
   const editorRef = editorRefProp ?? localEditorRef
@@ -164,16 +166,27 @@ export function MarkdownRichDocumentEditor({
     scheduleEmit()
   }
 
-  const insertImage = () => {
-    focusEditor()
-    const path = window.prompt(
-      'Bilddatei (relativ, standardmäßig im gleichen Ordner wie die Datei)',
-      'bild.png',
-    )
-    if (path === null || !path.trim()) return
-    const src = escapeHtml(path.trim())
-    exec('insertHTML', `<p><img src="${src}" alt="" /></p>`)
+  const insertImageMarkup = (path: string) => {
+    const src = escapeHtml(path)
+    const alt = escapeHtml(selectedPlainText() || 'Bild')
+    exec('insertHTML', `<p><img src="${src}" alt="${alt}" /></p>`)
     scheduleEmit()
+  }
+
+  const insertImage = async () => {
+    focusEditor()
+    let path: string | null = null
+    if (onPickImage) {
+      path = await onPickImage()
+    } else {
+      const picked = window.prompt(
+        'Bilddatei (relativ, standardmäßig im gleichen Ordner wie die Datei)',
+        'bild.png',
+      )
+      if (picked !== null && picked.trim()) path = picked.trim()
+    }
+    if (!path) return
+    insertImageMarkup(path)
   }
 
   const insertHorizontalRule = () => {
@@ -215,7 +228,7 @@ export function MarkdownRichDocumentEditor({
         <ToolbarButton title="Link" disabled={disabled} onClick={insertLink}>
           <Link className="h-4 w-4" />
         </ToolbarButton>
-        <ToolbarButton title="Bild" disabled={disabled} onClick={insertImage}>
+        <ToolbarButton title="Bild" disabled={disabled} onClick={() => void insertImage()}>
           <Image className="h-4 w-4" />
         </ToolbarButton>
         <span className="mx-0.5 w-px self-stretch bg-zinc-200 dark:bg-zinc-700" aria-hidden />

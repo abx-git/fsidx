@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { MarkdownImagePickerDialog } from './markdown/MarkdownImagePickerDialog'
 import {
   ArrowLeft,
   Download,
@@ -37,6 +38,7 @@ interface MarkdownEditorProps {
   saving?: boolean
   saveError?: string | null
   fileSources: FileSourceStore | null
+  indexedPaths?: string[]
   selectionRevision?: number
 }
 
@@ -59,6 +61,7 @@ export function MarkdownEditor({
   saving = false,
   saveError,
   fileSources,
+  indexedPaths = [],
   selectionRevision = 0,
 }: MarkdownEditorProps) {
   const viewScrollRef = useRef<HTMLDivElement>(null)
@@ -68,6 +71,27 @@ export function MarkdownEditor({
   const [pdfExporting, setPdfExporting] = useState(false)
   const [pdfExportError, setPdfExportError] = useState<string | null>(null)
   const [pdfDialogOpen, setPdfDialogOpen] = useState(false)
+  const [imagePickerOpen, setImagePickerOpen] = useState(false)
+  const imagePickResolveRef = useRef<((ref: string | null) => void) | null>(null)
+
+  const canPickWorkspaceImages =
+    indexedPaths.length > 0 ||
+    (fileSources?.kind === 'handles' && typeof window.showOpenFilePicker === 'function')
+
+  const pickMarkdownImageRef = useCallback((): Promise<string | null> => {
+    if (!canPickWorkspaceImages) return Promise.resolve(null)
+    return new Promise((resolve) => {
+      imagePickResolveRef.current = resolve
+      setImagePickerOpen(true)
+    })
+  }, [canPickWorkspaceImages])
+
+  const closeImagePicker = useCallback((ref: string | null) => {
+    setImagePickerOpen(false)
+    const resolve = imagePickResolveRef.current
+    imagePickResolveRef.current = null
+    resolve?.(ref)
+  }, [])
 
   useEffect(() => {
     if (!canWrite && viewMode !== 'view' && viewMode !== 'presentation') onViewModeChange('view')
@@ -231,6 +255,14 @@ export function MarkdownEditor({
           if (!pdfExporting) setPdfDialogOpen(false)
         }}
         onExport={(settings) => void runPdfExport(settings)}
+      />
+      <MarkdownImagePickerDialog
+        open={imagePickerOpen}
+        docPath={filePath}
+        indexedPaths={indexedPaths}
+        fileSources={fileSources}
+        onClose={() => closeImagePicker(null)}
+        onSelect={(markdownRef) => closeImagePicker(markdownRef)}
       />
       <header
         className={`z-30 flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-zinc-200 bg-white/95 shadow-sm backdrop-blur-sm dark:border-zinc-800 dark:bg-zinc-950/95 ${
@@ -405,6 +437,7 @@ export function MarkdownEditor({
             onChange={onChange}
             filePath={filePath}
             editorRef={richEditorRef}
+            onPickImage={canPickWorkspaceImages ? pickMarkdownImageRef : undefined}
           />
         )}
         {viewMode === 'presentation' && !error && (

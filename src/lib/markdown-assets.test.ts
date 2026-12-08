@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { joinRelativePath, preprocessObsidianEmbeds, resolveAssetPath } from './markdown-assets'
+import {
+  joinRelativePath,
+  preprocessObsidianEmbeds,
+  relativeImageRefFromDoc,
+  resolveAssetPath,
+} from './markdown-assets'
 
 describe('preprocessObsidianEmbeds', () => {
   it('wandelt ![[img.png]] in Markdown-Bild', () => {
@@ -24,5 +29,17 @@ describe('resolveAssetPath', () => {
 describe('joinRelativePath', () => {
   it('normalisiert ..', () => {
     expect(joinRelativePath('a/b', '../c.png')).toBe('a/c.png')
+  })
+})
+
+describe('relativeImageRefFromDoc', () => {
+  it('nutzt nur Dateinamen im gleichen Ordner', () => {
+    expect(relativeImageRefFromDoc('proj/notes/lese.md', 'proj/notes/bild.png')).toBe('bild.png')
+  })
+
+  it('berechnet ../ für Nachbarordner', () => {
+    expect(relativeImageRefFromDoc('proj/notes/lese.md', 'proj/assets/bild.png')).toBe(
+      '../assets/bild.png',
+    )
   })
 })

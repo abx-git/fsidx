@@ -76,6 +76,29 @@ export function resolveAssetPath(docPath: string, src: string): string {
   return resolveAssetPathCandidates(docPath, src)[0] ?? src
 }
 
+/** Workspace-Pfad `assetPath` als Markdown-Link relativ zu `docPath` (z. B. für `![](…)`). */
+export function relativeImageRefFromDoc(docPath: string, assetWorkspacePath: string): string {
+  const docDir = docDirectory(docPath)
+  const assetParts = assetWorkspacePath.replace(/\\/g, '/').split('/').filter(Boolean)
+  const docParts = docDir ? docDir.split('/').filter(Boolean) : []
+
+  let i = 0
+  while (i < docParts.length && i < assetParts.length && docParts[i] === assetParts[i]) {
+    i += 1
+  }
+  const up = docParts.length - i
+  const down = assetParts.slice(i)
+
+  if (up === 0 && down.length === 1) return down[0]
+
+  const segments = [...Array.from({ length: up }, () => '..'), ...down]
+  return segments.join('/')
+}
+
+export function filterIndexedImagePaths(indexedPaths: string[]): string[] {
+  return indexedPaths.filter((p) => isProbablyImagePath(p))
+}
+
 /** Obsidian `![[path|alt]]` → Markdown mit internem Bildschema. */
 export function preprocessObsidianEmbeds(content: string): string {
   let out = content.replace(/!\[\[([^\]|#]+)(?:\|([^\]]*))?\]\]/g, (_, path, alt) => {

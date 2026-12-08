@@ -202,6 +202,7 @@ export function FileViewerRouter({
         saving={markdown.saving}
         saveError={markdown.saveError}
         fileSources={fileSources}
+        indexedPaths={indexedPaths}
         selectionRevision={markdown.selectionRevision}
       />
     )

@@ -10,6 +10,7 @@ describe('MarkdownRichDocumentEditor', () => {
         content={'# Hello\n\n**world**'}
         onChange={onChange}
         filePath="notes/test.md"
+        fileSources={null}
       />,
     )
 

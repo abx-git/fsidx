@@ -25,11 +25,19 @@ import {
   editableHtmlToMarkdown,
   markdownToEditableHtml,
 } from '../../lib/markdown-rich-html'
+import type { FileSourceStore } from '../../lib/file-sources'
+import {
+  FSIDX_EDITABLE_IMG_SRC,
+  hydrateEditableImages,
+  loadImageBlobForMarkdownRef,
+  revokeEditableImageUrls,
+} from '../../lib/markdown-rich-images'
 
 type Props = {
   content: string
   onChange: (markdown: string) => void
   filePath: string
+  fileSources: FileSourceStore | null
   disabled?: boolean
   editorRef?: RefObject<HTMLDivElement | null>
   onPickImage?: () => Promise<string | null>
@@ -45,6 +53,10 @@ function escapeHtml(text: string): string {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
+}
+
+function escapeAttr(text: string): string {
+  return escapeHtml(text)
 }
 
 function selectedPlainText(): string {
@@ -83,6 +95,7 @@ export function MarkdownRichDocumentEditor({
   content,
   onChange,
   filePath,
+  fileSources,
   disabled = false,
   editorRef: editorRefProp,
   onPickImage,
@@ -93,13 +106,19 @@ export function MarkdownRichDocumentEditor({
   const lastMountedPathRef = useRef(filePath)
   const focusedRef = useRef(false)
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const imageObjectUrlsRef = useRef<Set<string>>(new Set())
 
-  const syncHtmlFromMarkdown = useCallback((markdown: string) => {
-    const el = editorRef.current
-    if (!el) return
-    el.innerHTML = markdownToEditableHtml(markdown)
-    lastEmittedRef.current = markdown
-  }, [])
+  const syncHtmlFromMarkdown = useCallback(
+    (markdown: string) => {
+      const el = editorRef.current
+      if (!el) return
+      revokeEditableImageUrls(imageObjectUrlsRef.current)
+      el.innerHTML = markdownToEditableHtml(markdown)
+      lastEmittedRef.current = markdown
+      void hydrateEditableImages(el, filePath, fileSources, imageObjectUrlsRef.current)
+    },
+    [editorRef, filePath, fileSources],
+  )
 
   useLayoutEffect(() => {
     if (lastMountedPathRef.current !== filePath) {
@@ -133,6 +152,7 @@ export function MarkdownRichDocumentEditor({
   useEffect(
     () => () => {
       if (debounceRef.current) clearTimeout(debounceRef.current)
+      revokeEditableImageUrls(imageObjectUrlsRef.current)
     },
     [],
   )
@@ -166,10 +186,23 @@ export function MarkdownRichDocumentEditor({
     scheduleEmit()
   }
 
-  const insertImageMarkup = (path: string) => {
-    const src = escapeHtml(path)
-    const alt = escapeHtml(selectedPlainText() || 'Bild')
-    exec('insertHTML', `<p><img src="${src}" alt="${alt}" /></p>`)
+  const insertImageMarkup = async (path: string) => {
+    const alt = selectedPlainText() || 'Bild'
+    let displaySrc = path
+    let dataAttr = ''
+    if (fileSources) {
+      const blob = await loadImageBlobForMarkdownRef(filePath, fileSources, path)
+      if (blob) {
+        const objectUrl = URL.createObjectURL(blob)
+        imageObjectUrlsRef.current.add(objectUrl)
+        displaySrc = objectUrl
+        dataAttr = ` ${FSIDX_EDITABLE_IMG_SRC}="${escapeAttr(path)}"`
+      }
+    }
+    exec(
+      'insertHTML',
+      `<p><img src="${escapeAttr(displaySrc)}"${dataAttr} alt="${escapeAttr(alt)}" /></p>`,
+    )
     scheduleEmit()
   }
 
@@ -186,7 +219,7 @@ export function MarkdownRichDocumentEditor({
       if (picked !== null && picked.trim()) path = picked.trim()
     }
     if (!path) return
-    insertImageMarkup(path)
+    await insertImageMarkup(path)
   }
 
   const insertHorizontalRule = () => {

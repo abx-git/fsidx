@@ -436,6 +436,7 @@ export function MarkdownEditor({
             content={content}
             onChange={onChange}
             filePath={filePath}
+            fileSources={fileSources}
             editorRef={richEditorRef}
             onPickImage={canPickWorkspaceImages ? pickMarkdownImageRef : undefined}
           />

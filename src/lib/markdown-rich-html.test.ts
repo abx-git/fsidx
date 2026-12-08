@@ -23,4 +23,10 @@ describe('markdown rich html roundtrip', () => {
     expect(back).toMatch(/- {1,3}one/)
     expect(back).toMatch(/- {1,3}two/)
   })
+
+  it('roundtrips image with stored markdown ref', () => {
+    const html =
+      '<p><img src="blob:http://localhost/abc" data-fsidx-src="bild.png" alt="Shot" /></p>'
+    expect(editableHtmlToMarkdown(html)).toBe('![Shot](bild.png)')
+  })
 })

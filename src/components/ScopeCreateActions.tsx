@@ -17,6 +17,7 @@ interface ScopeCreateActionsProps {
   onNewMarkdown: () => void
   onNewTskFile?: () => void
   onNewLinkFile?: () => void
+  onNewTrelloFile?: () => void
   onNewDrawioFile?: () => void
   onNewE2Board?: () => void
   onNewEt2Board?: () => void
@@ -34,6 +35,7 @@ export function ScopeCreateActions({
   onNewMarkdown,
   onNewTskFile,
   onNewLinkFile,
+  onNewTrelloFile,
   onNewDrawioFile,
   onNewE2Board,
   onNewEt2Board,
@@ -71,6 +73,18 @@ export function ScopeCreateActions({
           aria-label="Web-Link"
         >
           <Link2 className="h-4 w-4" />
+        </button>
+      )}
+      {onNewTrelloFile && (
+        <button
+          type="button"
+          disabled={!canWrite}
+          onClick={onNewTrelloFile}
+          className={iconBtn}
+          title="Trello-Board verknüpfen (*.trello.json)"
+          aria-label="Trello-Board"
+        >
+          <LayoutGrid className="h-4 w-4 text-[#0079bf]" />
         </button>
       )}
       {onNewDrawioFile && (

@@ -49,6 +49,13 @@ projekt/phase/
 - Anlegen: **Anlegen → Web-Link**; Bearbeitung in der Seitenleiste; Doppelklick oder **Vorschau** zeigt die Zielseite in einem eingebetteten Browser (iframe). Viele Sites blockieren Einbettung → **Im Tab öffnen**.
 - Im Datei-Modus sind `.et2/`-Pfade standardmäßig ausgeblendet („**.et2 anzeigen**“ im Header).
 
+### Trello (`*.trello.json`)
+
+- Format `fsidx-trello-v1`: Verknüpfung zu einem **Trello-Board** (Board-ID, URL, Anzeigetitel) — Schema [`fsidx-trello.v1.schema.json`](public/schemas/fsidx-trello.v1.schema.json). **Karten werden nicht in der Datei gespeichert**; sie liegen in Trello (API als Quelle der Wahrheit). Kein Sync mit lokalen `*.tsk.json`.
+- Anlegen: **Anlegen → Trello** (blaues Raster-Symbol) → `.trello.json` im Scope, dann **Board verknüpfen** (URL, Short-Link oder Board-ID). Rechts: native fsidx-UI (Listen/Karten per REST API), Bearbeitung parallel zur Trello-Webapp.
+- **Setup (einmal pro Deployment):** Beim Build `VITE_TRELLO_API_KEY` setzen (öffentlicher [Trello Developer API Key](https://developer.atlassian.com/cloud/trello/)); im Power-Up/Key-Portal die **Allowed Origins** für deine fsidx-URL (z. B. `https://abx-git.github.io`, `http://localhost:5173`) eintragen. **User-Token** nur im Browser (`localStorage`), über „Mit Trello verbinden“ — nicht ins Repo oder in `.trello.json`.
+- Offline: Sidecar-Datei bleibt lesbar; Board-Inhalt nur mit Netzwerk und gültigem Token.
+
 ### draw.io (`*.drawio`)
 
 - Anlegen: **Anlegen → draw.io**; der eingebettete **Editor** (diagrams.net) öffnet rechts in der Detailansicht. Änderungen werden automatisch in die Datei geschrieben (Netzwerk nötig).
@@ -94,7 +101,7 @@ Der **aktuelle Ordner** ist der Scope: Baum links zeigt nur diesen Teilbaum (z.�
 
 **Ordnerbeschreibung (`README.md`):** Am Ordner im Kontextmenü anlegen/bearbeiten; auf die Datei `README.md` rechtsklicken → **Ordnerbeschreibung bearbeiten** (wie in der Detailspalte).
 
-Mit **Schreibzugriff** legst du **Ordner**, **Markdown**, **draw.io**, **E2-Board**, **Web-Link** und **`.tsk.json`** an (Toolbar „Anlegen“). Eine `.tsk.json` in der Mitte auswählen → rechts **Baumliste** (ein-/ausklappen, Unterkarte, Löschen) und **Karten-Details** wie in ET2: Titel, Beschreibung, Status, Tags, Fälligkeit, Link, Befehl, Aufwand. **Unteraufgaben** per `parentId` in derselben Datei.
+Mit **Schreibzugriff** legst du **Ordner**, **Markdown**, **draw.io**, **E2-Board**, **Web-Link**, **Trello-Verknüpfung** und **`.tsk.json`** an (Toolbar „Anlegen“). Eine `.tsk.json` in der Mitte auswählen → rechts **Baumliste** (ein-/ausklappen, Unterkarte, Löschen) und **Karten-Details** wie in ET2: Titel, Beschreibung, Status, Tags, Fälligkeit, Link, Befehl, Aufwand. **Unteraufgaben** per `parentId` in derselben Datei.
 
 ### Verschlüsselter Tresor (Vault)
 

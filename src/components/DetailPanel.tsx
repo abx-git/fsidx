@@ -12,6 +12,7 @@ interface DetailPanelProps {
   jsonPreview: string
   tskDetailSlot?: ReactNode
   linkDetailSlot?: ReactNode
+  trelloDetailSlot?: ReactNode
   aggregateTaskSlot?: ReactNode
   legacyNoticeSlot?: ReactNode
   viewerPinned: boolean
@@ -43,6 +44,7 @@ export function DetailPanel({
   jsonPreview,
   tskDetailSlot,
   linkDetailSlot,
+  trelloDetailSlot,
   aggregateTaskSlot,
   legacyNoticeSlot,
   viewerPinned,
@@ -71,19 +73,28 @@ export function DetailPanel({
     viewerPinned && viewerSlot && !detailFullscreen && !suppressPinnedViewer
   const showAggregateTasks = Boolean(aggregateTaskSlot) && !detailFullscreen
   const showTskDetail = Boolean(tskDetailSlot) && !showAggregateTasks
-  const showLinkDetail = Boolean(linkDetailSlot) && !showAggregateTasks && !showTskDetail
+  const showTrelloDetail =
+    Boolean(trelloDetailSlot) && !showAggregateTasks && !showTskDetail
+  const showLinkDetail =
+    Boolean(linkDetailSlot) && !showAggregateTasks && !showTskDetail && !showTrelloDetail
   const showRBaseDetail =
-    Boolean(rBaseDetailSlot) && !showAggregateTasks && !showTskDetail && !showLinkDetail
+    Boolean(rBaseDetailSlot) &&
+    !showAggregateTasks &&
+    !showTskDetail &&
+    !showTrelloDetail &&
+    !showLinkDetail
   const showE2Detail =
     Boolean(e2DetailSlot) &&
     !showAggregateTasks &&
     !showTskDetail &&
+    !showTrelloDetail &&
     !showLinkDetail &&
     !showRBaseDetail
   const showEt2Detail =
     Boolean(et2DetailSlot) &&
     !showAggregateTasks &&
     !showTskDetail &&
+    !showTrelloDetail &&
     !showLinkDetail &&
     !showRBaseDetail &&
     !showE2Detail
@@ -91,6 +102,7 @@ export function DetailPanel({
     Boolean(drawioDetailSlot) &&
     !showAggregateTasks &&
     !showTskDetail &&
+    !showTrelloDetail &&
     !showLinkDetail &&
     !showE2Detail &&
     !showEt2Detail &&
@@ -105,6 +117,7 @@ export function DetailPanel({
     metadataVisible &&
     !showViewer &&
     !showTskDetail &&
+    !showTrelloDetail &&
     !showLinkDetail &&
     !showDrawioDetail &&
     !showE2Detail &&
@@ -165,6 +178,9 @@ export function DetailPanel({
         {showLegacyNotice && <div className="shrink-0">{legacyNoticeSlot}</div>}
         {showTskDetail && (
           <div className="flex min-h-0 flex-1 flex-col overflow-hidden">{tskDetailSlot}</div>
+        )}
+        {showTrelloDetail && (
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden">{trelloDetailSlot}</div>
         )}
         {showLinkDetail && (
           <div className="flex min-h-0 flex-1 flex-col overflow-hidden">{linkDetailSlot}</div>

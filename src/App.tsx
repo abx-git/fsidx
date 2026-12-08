@@ -90,6 +90,18 @@ import {
   scopeRBaseRoot,
 } from './lib/r-base/rbase-roots'
 import { isLinkJsonPath } from './lib/link/link-paths'
+import { isTrelloJsonPath, makeTrelloCardRef, parseTrelloCardRef } from './lib/trello/trello-paths'
+import {
+  applyBoardLinkToTrelloFile,
+  createNewTrelloFile,
+  writeTrelloFileToStore,
+} from './lib/trello/trello-file'
+import { consumeTrelloTokenFromLocation, trelloCredentialsReady } from './lib/trello/auth'
+import { useTrelloFile } from './hooks/useTrelloFile'
+import { useTrelloBoard } from './hooks/useTrelloBoard'
+import { useTrelloCardEditor } from './hooks/useTrelloCardEditor'
+import { TrelloDetailPanel } from './components/trello/TrelloDetailPanel'
+import { TrelloConnectDialog } from './components/trello/TrelloConnectDialog'
 import { isDrawioPath } from './lib/drawio'
 import { createDrawioInScope } from './lib/drawio/create-drawio'
 import { useDrawioFile } from './hooks/useDrawioFile'
@@ -171,6 +183,9 @@ function App() {
   const [showEt2DotFiles, setShowEt2DotFiles] = useState(false)
   const [et2MigrateOpen, setEt2MigrateOpen] = useState(false)
   const [selectedTskTaskRef, setSelectedTskTaskRef] = useState<string | null>(null)
+  const [selectedTrelloCardRef, setSelectedTrelloCardRef] = useState<string | null>(null)
+  const [trelloConnectOpen, setTrelloConnectOpen] = useState(false)
+  const [, setTrelloAuthTick] = useState(0)
   const [newEt2TaskRequest, setNewEt2TaskRequest] = useState<{ dirPath: string } | null>(null)
   const [reparentTaskId, setReparentTaskId] = useState<string | null>(null)
   const [titleFocusTick, setTitleFocusTick] = useState(0)
@@ -555,6 +570,11 @@ function App() {
     return selectedNode.path
   }, [selectedNode])
 
+  const activeTrelloPath = useMemo(() => {
+    if (selectedNode?.kind !== 'file' || !isTrelloJsonPath(selectedNode.path)) return null
+    return selectedNode.path
+  }, [selectedNode])
+
   const activeDrawioPath = useMemo(() => {
     if (selectedNode?.kind !== 'file' || !isDrawioPath(selectedNode.path)) return null
     return selectedNode.path
@@ -581,6 +601,8 @@ function App() {
   )
 
   const tskFile = useTskFile(activeTskPath, fileSources)
+  const trelloFile = useTrelloFile(activeTrelloPath, fileSources)
+  const trelloBoard = useTrelloBoard(trelloFile.doc, fileSources)
   const linkFile = useLinkFile(activeLinkPath, fileSources)
   const drawioFile = useDrawioFile(activeDrawioPath, fileSources)
   const e2File = useE2File(activeE2Path, fileSources)
@@ -662,6 +684,36 @@ function App() {
       setSelectedTskTaskRef(first?.relativePath ?? null)
     }
   }, [activeTskPath, tskFile.tasks, selectedTskTaskRef])
+
+  useEffect(() => {
+    if (consumeTrelloTokenFromLocation()) setTrelloAuthTick((n) => n + 1)
+  }, [])
+
+  useEffect(() => {
+    if (!activeTrelloPath) {
+      setSelectedTrelloCardRef(null)
+      return
+    }
+    if (!selectedTrelloCardRef || !selectedTrelloCardRef.startsWith(`${activeTrelloPath}#card:`)) {
+      setSelectedTrelloCardRef(null)
+    }
+  }, [activeTrelloPath, selectedTrelloCardRef])
+
+  const selectedTrelloCardId = useMemo(() => {
+    if (!selectedTrelloCardRef) return null
+    return parseTrelloCardRef(selectedTrelloCardRef)?.cardId ?? null
+  }, [selectedTrelloCardRef])
+
+  const selectedTrelloCard = useMemo(
+    () => trelloBoard.cards.find((c) => c.id === selectedTrelloCardId) ?? null,
+    [trelloBoard.cards, selectedTrelloCardId],
+  )
+
+  const trelloCardEditor = useTrelloCardEditor(
+    selectedTrelloCard,
+    canWrite && trelloCredentialsReady(),
+    trelloBoard.saveCard,
+  )
 
   const fileViewTarget = useMemo(() => {
     if (!fileView) return null
@@ -1743,6 +1795,84 @@ function App() {
     ],
   )
 
+  const handleNewTrelloFile = useCallback(
+    async (parentPath: string) => {
+      if (!fileSources || !canWrite) {
+        window.alert('Trello anlegen: Chrome/Edge mit Schreibzugriff.')
+        return
+      }
+      try {
+        const { row } = await createNewTrelloFile(fileSources, parentPath, {
+          indexedPaths: indexedPathList,
+        })
+        const newId = registerSidecarFile(row)
+        navigateToPath(parentPath, null)
+        if (newId) handleSelectEntry(newId)
+      } catch (err) {
+        window.alert(err instanceof Error ? err.message : 'Trello-Datei konnte nicht angelegt werden')
+      }
+    },
+    [
+      fileSources,
+      canWrite,
+      indexedPathList,
+      registerSidecarFile,
+      navigateToPath,
+      handleSelectEntry,
+    ],
+  )
+
+  const handleTrelloBoardLinked = useCallback(
+    async (board: { id: string; name: string; url: string; shortLink?: string }) => {
+      if (!fileSources || !activeTrelloPath || !canWrite || !trelloFile.doc) return
+      try {
+        const next = applyBoardLinkToTrelloFile(trelloFile.doc, board)
+        const { row } = await writeTrelloFileToStore(fileSources, activeTrelloPath, next)
+        trelloFile.setDoc(next)
+        registerSidecarFile(row)
+        await trelloBoard.refresh()
+      } catch (err) {
+        window.alert(err instanceof Error ? err.message : 'Verknüpfung konnte nicht gespeichert werden')
+      }
+    },
+    [
+      fileSources,
+      activeTrelloPath,
+      canWrite,
+      trelloFile,
+      registerSidecarFile,
+      trelloBoard,
+    ],
+  )
+
+  const handleTrelloAddCard = useCallback(
+    async (listId: string) => {
+      if (!canWrite || !trelloCredentialsReady()) return undefined
+      const title = window.prompt('Kartentitel:', 'Neue Karte')
+      if (title === null || !title.trim()) return undefined
+      try {
+        return await trelloBoard.addCard(listId, title.trim())
+      } catch (err) {
+        window.alert(err instanceof Error ? err.message : 'Karte konnte nicht angelegt werden')
+        return undefined
+      }
+    },
+    [canWrite, trelloBoard],
+  )
+
+  const handleTrelloArchiveCard = useCallback(() => {
+    if (!selectedTrelloCardId || !canWrite) return
+    if (!window.confirm('Karte in Trello archivieren?')) return
+    void (async () => {
+      try {
+        await trelloBoard.removeCard(selectedTrelloCardId)
+        setSelectedTrelloCardRef(null)
+      } catch (err) {
+        window.alert(err instanceof Error ? err.message : 'Archivieren fehlgeschlagen')
+      }
+    })()
+  }, [selectedTrelloCardId, canWrite, trelloBoard])
+
   const handleNewLinkFile = useCallback(
     async (parentPath: string) => {
       if (!fileSources || !canWrite) {
@@ -2632,6 +2762,7 @@ function App() {
       onNewVaultFolder={() => void handleNewVaultFolder(currentPath)}
       onNewTskFile={() => openNewEt2TaskWithDialog(currentPath)}
       onNewLinkFile={() => void handleNewLinkFile(currentPath)}
+      onNewTrelloFile={() => void handleNewTrelloFile(currentPath)}
       onNewDrawioFile={() => void handleNewDrawioFile(currentPath)}
       onNewE2Board={() => void handleNewE2Board(currentPath)}
       onNewEt2Board={() => void handleNewEt2Board(currentPath)}
@@ -2904,6 +3035,7 @@ function App() {
               activeDrawioPath &&
               selectedNode &&
               !activeTskPath &&
+              !activeTrelloPath &&
               !activeLinkPath &&
               !activeE2Path &&
               !activeEt2Path &&
@@ -2930,6 +3062,7 @@ function App() {
               activeRBasePath &&
               selectedNode &&
               !activeTskPath &&
+              !activeTrelloPath &&
               !activeLinkPath &&
               !activeDrawioPath &&
               !activeE2Path &&
@@ -2954,6 +3087,7 @@ function App() {
               activeE2Path &&
               selectedNode &&
               !activeTskPath &&
+              !activeTrelloPath &&
               !activeLinkPath &&
               !activeDrawioPath &&
               !activeEt2Path &&
@@ -2977,6 +3111,7 @@ function App() {
               activeEt2Path &&
               selectedNode &&
               !activeTskPath &&
+              !activeTrelloPath &&
               !activeLinkPath &&
               !activeDrawioPath &&
               !activeE2Path &&
@@ -2995,8 +3130,49 @@ function App() {
               ) : undefined
             }
             et2Fullscreen={et2DetailFullscreen}
+            trelloDetailSlot={
+              activeTrelloPath && selectedNode ? (
+                <TrelloDetailPanel
+                  trelloPath={activeTrelloPath}
+                  fileName={selectedNode.name}
+                  doc={trelloFile.doc}
+                  fileLoading={trelloFile.loading}
+                  fileError={trelloFile.error}
+                  lists={trelloBoard.lists}
+                  cards={trelloBoard.cards}
+                  cardsByListId={trelloBoard.cardsByListId}
+                  boardLoading={trelloBoard.loading}
+                  boardError={trelloBoard.error}
+                  selectedCardId={selectedTrelloCardId}
+                  canWrite={canWrite}
+                  onSelectCard={(cardId) =>
+                    setSelectedTrelloCardRef(
+                      cardId ? makeTrelloCardRef(activeTrelloPath, cardId) : null,
+                    )
+                  }
+                  onRefresh={() => void trelloBoard.refresh()}
+                  onConnect={() => setTrelloConnectOpen(true)}
+                  onBoardLinked={(board) => void handleTrelloBoardLinked(board)}
+                  onAddCard={handleTrelloAddCard}
+                  cardEditor={{
+                    name: trelloCardEditor.name,
+                    desc: trelloCardEditor.desc,
+                    dueLocal: trelloCardEditor.dueLocal,
+                    idList: trelloCardEditor.idList,
+                    saving: trelloCardEditor.saving,
+                    dirty: trelloCardEditor.dirty,
+                    error: trelloCardEditor.error,
+                    setName: trelloCardEditor.setName,
+                    setDesc: trelloCardEditor.setDesc,
+                    setDueLocal: trelloCardEditor.setDueLocal,
+                    setIdList: trelloCardEditor.setIdList,
+                  }}
+                  onArchiveCard={handleTrelloArchiveCard}
+                />
+              ) : undefined
+            }
             linkDetailSlot={
-              activeLinkPath && selectedNode && !activeTskPath ? (
+              activeLinkPath && selectedNode && !activeTskPath && !activeTrelloPath ? (
                 <LinkDetailPanel
                   linkPath={activeLinkPath}
                   fileName={selectedNode.name}
@@ -3061,6 +3237,12 @@ function App() {
           )}
         </div>
       )}
+
+      <TrelloConnectDialog
+        open={trelloConnectOpen}
+        onClose={() => setTrelloConnectOpen(false)}
+        onConnected={() => setTrelloAuthTick((n) => n + 1)}
+      />
 
       <HeavyPreviewConfirmDialog
         request={heavyPreviewConfirm}

@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://abx-git.github.io/fsidx/schemas/fsidx-trello.v1.schema.json",
+  "title": "fsidx Trello board link (fsidx-trello-v1)",
+  "type": "object",
+  "required": ["format", "version", "title"],
+  "properties": {
+    "format": { "const": "fsidx-trello-v1" },
+    "version": { "const": 1 },
+    "title": { "type": "string", "minLength": 1 },
+    "boardId": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Trello board id after linking"
+    },
+    "boardUrl": {
+      "type": "string",
+      "format": "uri",
+      "description": "https://trello.com/b/..."
+    },
+    "shortLink": {
+      "type": "string",
+      "description": "Short id from board URL (segment after /b/)"
+    },
+    "ui": {
+      "type": "object",
+      "properties": {
+        "defaultListId": { "type": "string" },
+        "compactLists": { "type": "boolean" }
+      },
+      "additionalProperties": true
+    }
+  },
+  "additionalProperties": true
+}

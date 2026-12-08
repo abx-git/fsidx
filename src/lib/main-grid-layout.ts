@@ -19,3 +19,13 @@ export function clampSidebarWidthForGrid(options: {
   const cap = Math.min(options.maxAllowed, capByViewport)
   return Math.min(cap, Math.max(options.sidebarMinWidth, Math.round(options.sidebarWidthPx)))
 }
+
+/** Maximal zulässige Detail-Sidebar-Breite für das aktuelle Fenster-Layout. */
+export function maxSidebarWidthForGrid(
+  options: Omit<Parameters<typeof clampSidebarWidthForGrid>[0], 'sidebarWidthPx'>,
+): number {
+  return clampSidebarWidthForGrid({
+    ...options,
+    sidebarWidthPx: options.maxAllowed,
+  })
+}

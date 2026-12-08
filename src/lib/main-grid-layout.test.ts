@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clampSidebarWidthForGrid } from './main-grid-layout'
+import { clampSidebarWidthForGrid, maxSidebarWidthForGrid } from './main-grid-layout'
 
 describe('clampSidebarWidthForGrid', () => {
   it('behält schmale Leiste bei', () => {
@@ -19,6 +19,18 @@ describe('clampSidebarWidthForGrid', () => {
     expect(
       clampSidebarWidthForGrid({
         sidebarWidthPx: 1800,
+        sidebarMinWidth: 280,
+        maxAllowed: 2400,
+        viewportWidth: 1200,
+        treeWidthPx: 240,
+        treeCollapsed: false,
+      }),
+    ).toBe(640)
+  })
+
+  it('maxSidebarWidthForGrid entspricht Clamp-Obergrenze', () => {
+    expect(
+      maxSidebarWidthForGrid({
         sidebarMinWidth: 280,
         maxAllowed: 2400,
         viewportWidth: 1200,

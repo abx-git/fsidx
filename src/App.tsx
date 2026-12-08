@@ -127,10 +127,13 @@ import {
 import { useFileIndex } from './hooks/useFileIndex'
 import { useViewerPanelPinned } from './hooks/useViewerPanelPinned'
 import { useDetailMetadataVisible } from './hooks/useDetailMetadataVisible'
-import { readUsualSidebarWidth, useViewerSidebarLayout } from './hooks/useViewerSidebarLayout'
+import { useViewerSidebarLayout } from './hooks/useViewerSidebarLayout'
 import { useWorkspaceBookmarks } from './hooks/useWorkspaceBookmarks'
 import type { WorkspaceBookmark } from './lib/bookmarks'
-import { clampSidebarWidthForGrid } from './lib/main-grid-layout'
+import {
+  clampSidebarWidthForGrid,
+  maxSidebarWidthForGrid,
+} from './lib/main-grid-layout'
 import { useTreePanelLayout } from './hooks/useTreePanelLayout'
 import { TreeResizeHandle } from './components/TreeResizeHandle'
 import { SidePanelToggle } from './components/SidePanelToggle'
@@ -311,7 +314,6 @@ function App() {
     toggleSidebarCollapsed,
     minWidth: sidebarMinWidth,
     maxWidth: sidebarMaxWidth,
-    maxWidthDrawio,
     maxWidthForDrawio,
   } = useViewerSidebarLayout()
   const {
@@ -322,6 +324,9 @@ function App() {
     minTreeWidth,
     maxTreeWidth,
   } = useTreePanelLayout()
+  const [viewportWidth, setViewportWidth] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth : 1280,
+  )
   const [drawioDetailFullscreen, setDrawioDetailFullscreen] = useState(false)
   const [drawioSaving, setDrawioSaving] = useState(false)
   const [drawioSaveError, setDrawioSaveError] = useState<string | null>(null)
@@ -1224,18 +1229,20 @@ function App() {
 
   const sidebarMaxWidthEffective = useMemo(() => {
     if (typeof window === 'undefined') return sidebarMaxWidth
-    const vwCap = Math.floor(window.innerWidth * 0.92)
-    const hiCap =
-      activeDrawioPath || activeE2Path || activeEt2Path ? maxWidthForDrawio() : vwCap
-    return Math.min(maxWidthDrawio, Math.max(sidebarMinWidth, hiCap))
+    return maxSidebarWidthForGrid({
+      sidebarMinWidth,
+      maxAllowed: maxWidthForDrawio(),
+      viewportWidth,
+      treeWidthPx,
+      treeCollapsed,
+    })
   }, [
-    activeDrawioPath,
-    activeE2Path,
-    activeEt2Path,
-    maxWidthDrawio,
     maxWidthForDrawio,
     sidebarMaxWidth,
     sidebarMinWidth,
+    treeCollapsed,
+    treeWidthPx,
+    viewportWidth,
   ])
 
   const handleSidebarResizeLive = useCallback(
@@ -1254,32 +1261,19 @@ function App() {
 
   const syncMainGridSidebarLayout = useCallback(() => {
     if (typeof window === 'undefined' || sidebarCollapsed) return
-    const viewportWidth = window.innerWidth
-    let target = clampSidebarWidthForGrid({
+    const target = clampSidebarWidthForGrid({
       sidebarWidthPx,
       sidebarMinWidth,
-      maxAllowed: sidebarMaxWidthEffective,
-      viewportWidth,
+      maxAllowed: maxWidthForDrawio(),
+      viewportWidth: window.innerWidth,
       treeWidthPx,
       treeCollapsed,
     })
-    const usual = readUsualSidebarWidth()
-    if (
-      document.visibilityState === 'visible' &&
-      sidebarWidthPx > usual &&
-      !drawioDetailFullscreen &&
-      !e2DetailFullscreen &&
-      !et2DetailFullscreen
-    ) {
-      target = Math.min(target, usual)
-    }
     if (target !== sidebarWidthPx) {
       setSidebarWidthPx(target, sidebarMaxWidthEffective)
     }
   }, [
-    e2DetailFullscreen,
-    et2DetailFullscreen,
-    drawioDetailFullscreen,
+    maxWidthForDrawio,
     setSidebarWidthPx,
     sidebarCollapsed,
     sidebarMaxWidthEffective,
@@ -1291,7 +1285,10 @@ function App() {
 
   useEffect(() => {
     if (typeof window === 'undefined') return
-    const onLayout = () => syncMainGridSidebarLayout()
+    const onLayout = () => {
+      setViewportWidth(window.innerWidth)
+      syncMainGridSidebarLayout()
+    }
     window.addEventListener('resize', onLayout)
     document.addEventListener('visibilitychange', onLayout)
     onLayout()

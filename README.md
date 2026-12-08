@@ -10,7 +10,7 @@ A **browser-only** single-page app that indexes every file in a folder you choos
    - **`entries`**: flat list with `searchText` for client-side search.
    - **`stats`**: file count, folder count, total bytes, max depth.
 3. You browse via tree + breadcrumbs, search across paths and names, inspect per-node metadata, and **export/import** the full manifest as JSON.
-4. **Double-click `.md` files**: **Vorschau** (nur Lesen) or **Bearbeiten** (Word-like direkt in der gerenderten Vorschau, Rechtsklick = Formatieren). Autosave when the folder is writable.
+4. **Double-click `.md` files**: **Vorschau** (nur Lesen) or **Bearbeiten** (formatiertes Schreiben im ganzen Dokument, Toolbar für Fett/Kursiv/Überschriften/Listen; Doppelklick in der Vorschau wechselt in Bearbeiten). Autosave when the folder is writable.
 5. **Rechtsklick auf eine Datei** → **„Öffnen mit“**: je nach Typ u. a. Markdown, Bild, PDF, Audio/Video, JSON/Text, **Tabellen (ODS/XLS/XLSX)**, **OpenDocument (ODT/ODP)**, Datei-Info. Doppelklick öffnet den Standard-Viewer. ODS/Excel: Tabellen-Vorschau (SheetJS); ODT/ODP: vereinfachte Text-/Folienvorschau (kein LibreOffice-Layout). `.odb` nur Hinweis. Ab **ca. 5 MiB** fragt fsidx vor Tabellen/PDF/Bild/Video & Co., ob die Vorschau geladen werden soll (Index-Größe). **Markdown** wie oben; Bilder: `![](bild.png)` und `![[bild.png]]` im **gleichen Ordner** wie die `.md` bzw. `.tsk.json`.
 6. **Metadaten-JSON** weiterhin im Kontextmenü: Sidecar `datei.json` mit Schema-Editor (`file-metadata.v1`).
 7. **Aufgaben als Dateien** (`*.tsk.json`, Format `et2-tasks-v1`): beliebig viele Dateien pro Ordner, **ohne** `.et2/`. Links Baum, Mitte Dateiliste, rechts ET2-ähnliche Aufgabenliste + Detailfelder. Legacy `.et2/` bleibt lesbar.

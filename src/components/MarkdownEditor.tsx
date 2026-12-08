@@ -11,19 +11,14 @@ import {
 import { scrollContainerToSourceLine, sourceRangeFromPreviewClick } from '../lib/markdown-view-click'
 import type { FileSourceStore } from '../lib/file-sources'
 import type { MarkdownViewMode } from '../hooks/useMarkdownDocument'
-import { useMarkdownPreviewBlockEdit } from '../hooks/useMarkdownPreviewBlockEdit'
 import { isTaskFilePath } from '../lib/et2/paths'
-import type { MarkdownFormatAction } from '../lib/markdown-format-actions'
-import { runMarkdownFormatAction } from '../lib/markdown-format-actions'
 import { MarkdownContent } from './markdown/MarkdownContent'
-import {
-  MarkdownFormatContextMenu,
-  type MarkdownFormatMenuState,
-} from './markdown/MarkdownFormatContextMenu'
+import { MarkdownRichDocumentEditor } from './markdown/MarkdownRichDocumentEditor'
 import { MarkdownPdfExportDialog } from './markdown/MarkdownPdfExportDialog'
 import { MarkdownPresentation } from './markdown/MarkdownPresentation'
 import type { MarkdownPdfExportSettings } from '../lib/markdown-pdf-export-settings'
 import { loadMarkdownPdfExportModule } from '../lib/load-markdown-pdf-export'
+
 const SCROLL_ANCHOR_PX = 96
 
 interface MarkdownEditorProps {
@@ -42,12 +37,11 @@ interface MarkdownEditorProps {
   saving?: boolean
   saveError?: string | null
   fileSources: FileSourceStore | null
-  /** Erhöhen, wenn dieselbe Datei erneut gewählt wurde (Inline-Edit beenden). */
   selectionRevision?: number
 }
 
 const NON_EDIT_ACTIVATE_SEL =
-  'a, button, input, textarea, [data-md-no-inline-edit]'
+  'a, button, input, textarea, [contenteditable="true"]'
 
 export function MarkdownEditor({
   fileName,
@@ -69,38 +63,11 @@ export function MarkdownEditor({
 }: MarkdownEditorProps) {
   const viewScrollRef = useRef<HTMLDivElement>(null)
   const previewArticleRef = useRef<HTMLElement>(null)
+  const richEditorRef = useRef<HTMLDivElement>(null)
   const [viewHighlightLine, setViewHighlightLine] = useState<number | null>(null)
-  const [inlineEditHint, setInlineEditHint] = useState<string | null>(null)
-  const [formatMenu, setFormatMenu] = useState<MarkdownFormatMenuState>(null)
   const [pdfExporting, setPdfExporting] = useState(false)
   const [pdfExportError, setPdfExportError] = useState<string | null>(null)
   const [pdfDialogOpen, setPdfDialogOpen] = useState(false)
-  const formatCtxRef = useRef<{
-    block?: HTMLElement
-    textarea?: HTMLTextAreaElement
-    clientX: number
-    clientY: number
-  } | null>(null)
-
-  const {
-    blockEditProps,
-    markdownContentSource,
-    openBlockFromElement,
-    openEmptyDocument,
-    clearBlockEdits,
-    getExportMarkdownSource,
-    applyFormatToSession,
-    applyFormatFromPreview,
-  } = useMarkdownPreviewBlockEdit({
-    content,
-    onChange,
-    filePath,
-    canWrite,
-    viewMode,
-    previewArticleRef,
-    fileSources,
-    onInlineEditBlocked: setInlineEditHint,
-  })
 
   useEffect(() => {
     if (!canWrite && viewMode !== 'view' && viewMode !== 'presentation') onViewModeChange('view')
@@ -111,55 +78,12 @@ export function MarkdownEditor({
     if (selectionRevision === selectionRevisionRef.current) return
     selectionRevisionRef.current = selectionRevision
     if (selectionRevision <= 0) return
-    clearBlockEdits()
     onViewModeChange('view')
-  }, [selectionRevision, clearBlockEdits, onViewModeChange])
+  }, [selectionRevision, onViewModeChange])
 
   useEffect(() => {
     setViewHighlightLine(null)
   }, [filePath])
-
-  const activateInlinePreviewAt = useCallback(
-    (e: React.MouseEvent<HTMLElement>) => {
-      if (!canWrite || viewMode !== 'rich') return
-      const target = e.target as HTMLElement
-      if (target.closest(NON_EDIT_ACTIVATE_SEL)) return
-      if (target.closest('textarea[data-md-session-id]')) return
-      if (e.type === 'mousedown' || (e.type === 'click' && e.detail === 1)) {
-        const sel = document.getSelection()
-        if (sel && !sel.isCollapsed) return
-      }
-
-      const hit = document.elementFromPoint(e.clientX, e.clientY)
-      const block = hit?.closest('[data-md-source-start]') as HTMLElement | null
-      if (block && e.currentTarget.contains(block)) {
-        e.preventDefault()
-        setViewHighlightLine(null)
-        void openBlockFromElement(block, e.clientX, e.clientY)
-        return
-      }
-      if (!content.trim()) {
-        openEmptyDocument()
-      }
-    },
-    [canWrite, viewMode, content, openBlockFromElement, openEmptyDocument],
-  )
-
-  const openRichBlockAtPointer = useCallback(
-    (e: React.MouseEvent<HTMLElement>) => {
-      const hit = document.elementFromPoint(e.clientX, e.clientY)
-      const block = hit?.closest('[data-md-source-start]') as HTMLElement | null
-      setViewHighlightLine(null)
-      if (block && e.currentTarget.contains(block)) {
-        void openBlockFromElement(block, e.clientX, e.clientY)
-        return
-      }
-      if (!content.trim()) {
-        openEmptyDocument()
-      }
-    },
-    [content, openBlockFromElement, openEmptyDocument],
-  )
 
   const handlePreviewClick = useCallback(
     (e: React.MouseEvent<HTMLElement>) => {
@@ -176,30 +100,17 @@ export function MarkdownEditor({
 
   const handlePreviewDoubleClick = useCallback(
     (e: React.MouseEvent<HTMLElement>) => {
-      if (!canWrite) return
+      if (!canWrite || viewMode !== 'view') return
       const target = e.target as HTMLElement
       if (target.closest(NON_EDIT_ACTIVATE_SEL)) return
       e.preventDefault()
-      if (viewMode === 'view') {
-        onViewModeChange('rich')
-        requestAnimationFrame(() => openRichBlockAtPointer(e))
-        return
-      }
-      if (viewMode === 'rich') {
-        activateInlinePreviewAt(e)
-      }
+      onViewModeChange('rich')
     },
-    [canWrite, viewMode, onViewModeChange, openRichBlockAtPointer, activateInlinePreviewAt],
+    [canWrite, viewMode, onViewModeChange],
   )
 
-  const openRichAtEmptyDocument = useCallback(() => {
-    if (!canWrite) return
-    onViewModeChange('rich')
-    openEmptyDocument()
-  }, [canWrite, onViewModeChange, openEmptyDocument])
-
   useLayoutEffect(() => {
-    if ((viewMode !== 'view' && viewMode !== 'rich') || viewHighlightLine == null) return
+    if (viewMode !== 'view' || viewHighlightLine == null) return
     const scrollEl = viewScrollRef.current
     const article = previewArticleRef.current
     if (!scrollEl || !article) return
@@ -243,13 +154,15 @@ export function MarkdownEditor({
       setPdfExportError(null)
       setPdfExporting(true)
       try {
-        if (canWrite) clearBlockEdits()
-        const source = canWrite ? getExportMarkdownSource() : content
         const liveArticle =
-          viewMode === 'view' || viewMode === 'rich' ? previewArticleRef.current : null
+          viewMode === 'view'
+            ? previewArticleRef.current
+            : viewMode === 'rich'
+              ? richEditorRef.current
+              : null
         const { exportMarkdownPreviewToPdf } = await loadMarkdownPdfExportModule()
         await exportMarkdownPreviewToPdf({
-          content: source,
+          content,
           fileName,
           docPath: filePath,
           fileSources,
@@ -266,17 +179,7 @@ export function MarkdownEditor({
         setPdfExporting(false)
       }
     },
-    [
-      content,
-      pdfExporting,
-      canWrite,
-      clearBlockEdits,
-      getExportMarkdownSource,
-      fileName,
-      filePath,
-      fileSources,
-      viewMode,
-    ],
+    [content, pdfExporting, fileName, filePath, fileSources, viewMode],
   )
 
   const openPdfExportDialog = useCallback(() => {
@@ -284,59 +187,6 @@ export function MarkdownEditor({
     setPdfExportError(null)
     setPdfDialogOpen(true)
   }, [content])
-
-  const previewAllowsInline = canWrite && viewMode === 'rich'
-
-  const handlePreviewContextMenu = useCallback(
-    (e: React.MouseEvent<HTMLElement>) => {
-      if (!canWrite || viewMode !== 'rich') return
-      const target = e.target as HTMLElement
-      if (target.closest('a, button, [data-md-no-inline-edit]')) return
-      e.preventDefault()
-      const ta = target.closest('textarea[data-md-session-id]') as HTMLTextAreaElement | null
-      if (ta) {
-        formatCtxRef.current = { textarea: ta, clientX: e.clientX, clientY: e.clientY }
-      } else {
-        const hit = document.elementFromPoint(e.clientX, e.clientY)
-        const block = hit?.closest('[data-md-source-start]') as HTMLElement | null
-        if (!block || !e.currentTarget.contains(block)) return
-        formatCtxRef.current = { block, clientX: e.clientX, clientY: e.clientY }
-      }
-      setFormatMenu({ x: e.clientX, y: e.clientY })
-    },
-    [canWrite, viewMode],
-  )
-
-  const handleFormatMenuAction = useCallback(
-    (action: MarkdownFormatAction) => {
-      const ctx = formatCtxRef.current
-      if (!ctx) return
-      if (ctx.textarea) {
-        const ta = ctx.textarea
-        const sessionId = ta.dataset.mdSessionId
-        if (!sessionId) return
-        const result = runMarkdownFormatAction(
-          ta.value,
-          ta.selectionStart,
-          ta.selectionEnd,
-          action,
-        )
-        if (!result) return
-        applyFormatToSession(sessionId, result)
-        requestAnimationFrame(() => {
-          ta.focus()
-          ta.setSelectionRange(result.selectionStart, result.selectionEnd)
-        })
-        return
-      }
-      if (ctx.block) {
-        void applyFormatFromPreview(ctx.block, ctx.clientX, ctx.clientY, action)
-      }
-    },
-    [applyFormatFromPreview, applyFormatToSession],
-  )
-
-  const previewMarkdownSource = markdownContentSource
 
   const previewPane = (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
@@ -346,53 +196,26 @@ export function MarkdownEditor({
       >
         <article
           ref={previewArticleRef}
-          data-md-block-edit={previewAllowsInline ? '1' : undefined}
           className={`markdown-preview mx-auto max-w-3xl px-4 py-6 text-[15px] leading-relaxed text-zinc-900 dark:text-zinc-100 ${
-            previewAllowsInline ? 'cursor-text md-preview-editable' : canWrite ? 'md-preview-linked' : ''
+            canWrite ? 'md-preview-linked' : ''
           }`}
-          title={
-            previewAllowsInline
-              ? 'Klicken zum Bearbeiten in der Vorschau'
-              : canWrite
-                ? 'Doppelklick: Bearbeiten an dieser Stelle'
-                : undefined
-          }
-          onClick={canWrite && viewMode === 'view' ? handlePreviewClick : undefined}
-          onMouseDown={previewAllowsInline ? activateInlinePreviewAt : undefined}
+          title={canWrite ? 'Doppelklick: Bearbeiten' : undefined}
+          onClick={canWrite ? handlePreviewClick : undefined}
           onDoubleClick={canWrite ? handlePreviewDoubleClick : undefined}
-          onContextMenu={previewAllowsInline ? handlePreviewContextMenu : undefined}
         >
-          {previewMarkdownSource.trim() ? (
+          {content.trim() ? (
             <MarkdownContent
-              content={previewMarkdownSource}
+              content={content}
               docPath={filePath}
               fileSources={fileSources}
               highlightSourceLine={viewHighlightLine}
-              {...blockEditProps}
             />
-          ) : canWrite ? (
-            <button
-              type="button"
-              className={`w-full text-left text-sm text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300 ${
-                viewHighlightLine === 1 ? 'md-preview-line-focus rounded-sm bg-blue-700/10' : ''
-              }`}
-              data-md-source-start="1"
-              data-md-source-end="1"
-              onClick={(e) => {
-                e.stopPropagation()
-                if (viewMode === 'rich') {
-                  openEmptyDocument()
-                } else {
-                  openRichAtEmptyDocument()
-                }
-              }}
-            >
-              {viewMode === 'rich'
-                ? 'Klicken zum Schreiben…'
-                : 'Doppelklick oder Tab Bearbeiten — in der Vorschau schreiben…'}
-            </button>
           ) : (
-            <p className="text-sm text-zinc-400">Kein Inhalt.</p>
+            <p className="text-sm text-zinc-400">
+              {canWrite
+                ? 'Leer — Tab Bearbeiten oder Doppelklick zum Schreiben.'
+                : 'Kein Inhalt.'}
+            </p>
           )}
         </article>
       </div>
@@ -408,15 +231,6 @@ export function MarkdownEditor({
           if (!pdfExporting) setPdfDialogOpen(false)
         }}
         onExport={(settings) => void runPdfExport(settings)}
-      />
-      <MarkdownFormatContextMenu
-        menu={formatMenu}
-        onClose={() => setFormatMenu(null)}
-        onAction={handleFormatMenuAction}
-        disabled={!canWrite}
-        showFormatActions={viewMode === 'rich'}
-        onExportPdf={content.trim() ? openPdfExportDialog : undefined}
-        pdfExporting={pdfExporting}
       />
       <header
         className={`z-30 flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-zinc-200 bg-white/95 shadow-sm backdrop-blur-sm dark:border-zinc-800 dark:bg-zinc-950/95 ${
@@ -465,7 +279,6 @@ export function MarkdownEditor({
               aria-selected={viewMode === 'view'}
               onClick={() => {
                 setViewHighlightLine(null)
-                clearBlockEdits()
                 onViewModeChange('view')
               }}
               className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium ${
@@ -483,7 +296,6 @@ export function MarkdownEditor({
               aria-selected={viewMode === 'presentation'}
               onClick={() => {
                 setViewHighlightLine(null)
-                clearBlockEdits()
                 onViewModeChange('presentation')
               }}
               className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium ${
@@ -497,26 +309,21 @@ export function MarkdownEditor({
               Folien
             </button>
             {canWrite && (
-              <>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={viewMode === 'rich'}
-                  onClick={() => {
-                    clearBlockEdits()
-                    onViewModeChange('rich')
-                  }}
-                  className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium ${
-                    viewMode === 'rich'
-                      ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
-                      : 'text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800'
-                  }`}
-                  title="In der Vorschau bearbeiten (WYSIWYG-lite)"
-                >
-                  <SquarePen className="h-3.5 w-3.5" />
-                  Bearbeiten
-                </button>
-              </>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={viewMode === 'rich'}
+                onClick={() => onViewModeChange('rich')}
+                className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium ${
+                  viewMode === 'rich'
+                    ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
+                    : 'text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800'
+                }`}
+                title="Direkt formatieren wie in einem Textprozessor"
+              >
+                <SquarePen className="h-3.5 w-3.5" />
+                Bearbeiten
+              </button>
             )}
           </div>
           <button
@@ -575,30 +382,31 @@ export function MarkdownEditor({
             PDF-Export: {pdfExportError}
           </p>
         )}
-        {inlineEditHint && (
-          <p className="mx-auto max-w-3xl shrink-0 border-b border-amber-200 bg-amber-50 px-4 py-1.5 text-center text-[11px] leading-snug text-amber-950 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-100">
-            {inlineEditHint}
-          </p>
-        )}
-        {!error && previewAllowsInline && (
-          <p className="mx-auto max-w-3xl shrink-0 border-b border-sky-200/80 bg-sky-50/90 px-4 py-1.5 text-center text-[11px] leading-snug text-sky-950 dark:border-sky-900 dark:bg-sky-950/50 dark:text-sky-100">
-            <span className="font-medium">Klick</span> in einen Absatz zum Bearbeiten.{' '}
-            <span className="font-medium">Rechtsklick</span> = Formatieren (Fett, Listen, …).
-          </p>
-        )}
         {!error && canWrite && viewMode === 'view' && (
           <p className="mx-auto max-w-3xl shrink-0 border-b border-zinc-200 bg-zinc-50 px-4 py-1.5 text-center text-[11px] leading-snug text-zinc-600 dark:border-zinc-800 dark:bg-zinc-900/80 dark:text-zinc-300">
             Nur Lesen. <span className="font-medium">Doppelklick</span> oder Tab{' '}
-            <span className="font-medium">Bearbeiten</span> — Word-like in der Vorschau.
+            <span className="font-medium">Bearbeiten</span>.
+          </p>
+        )}
+        {!error && canWrite && viewMode === 'rich' && (
+          <p className="mx-auto max-w-3xl shrink-0 border-b border-sky-200/80 bg-sky-50/90 px-4 py-1.5 text-center text-[11px] leading-snug text-sky-950 dark:border-sky-900 dark:bg-sky-950/50 dark:text-sky-100">
+            Direkt tippen und formatieren — Toolbar oben, Speicherung als Markdown.
           </p>
         )}
         {!error && !canWrite && !loading && viewMode === 'view' && (
           <p className="mx-auto max-w-3xl shrink-0 border-b border-zinc-200 bg-zinc-50 px-4 py-1.5 text-center text-[11px] leading-snug text-zinc-600 dark:border-zinc-800 dark:bg-zinc-900/80 dark:text-zinc-300">
-            Bearbeiten nur mit <span className="font-medium">Schreibzugriff</span> (Ordner in
-            Chrome/Edge öffnen, nicht Legacy-Import oder reiner JSON-Index).
+            Bearbeiten nur mit <span className="font-medium">Schreibzugriff</span>.
           </p>
         )}
-        {(viewMode === 'view' || viewMode === 'rich') && previewPane}
+        {viewMode === 'view' && previewPane}
+        {viewMode === 'rich' && canWrite && (
+          <MarkdownRichDocumentEditor
+            content={content}
+            onChange={onChange}
+            filePath={filePath}
+            editorRef={richEditorRef}
+          />
+        )}
         {viewMode === 'presentation' && !error && (
           <MarkdownPresentation
             content={content}

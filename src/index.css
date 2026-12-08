@@ -188,6 +188,26 @@ body {
   color: var(--color-zinc-900, #18181b);
 }
 
+.markdown-preview h1 {
+  font-size: 2em;
+  line-height: 1.25;
+}
+
+.markdown-preview h2 {
+  font-size: 1.5em;
+  line-height: 1.3;
+}
+
+.markdown-preview h3 {
+  font-size: 1.25em;
+  line-height: 1.35;
+}
+
+.markdown-preview h4 {
+  font-size: 1em;
+  line-height: 1.4;
+}
+
 @media (prefers-color-scheme: dark) {
   .markdown-preview h1,
   .markdown-preview h2,
@@ -271,6 +291,15 @@ body {
 
 .markdown-preview li.task-list-item {
   list-style: none;
+}
+
+.markdown-preview.markdown-rich-editor:empty::before {
+  content: 'Hier tippen…';
+  color: rgb(161 161 170);
+}
+
+.markdown-preview.markdown-rich-editor:focus {
+  outline: none;
 }
 
 .markdown-preview .md-block-editing {

@@ -7,7 +7,7 @@ import { serializeTaskMd } from '../lib/et2/serialize-task-md'
 import { useEt2Autosave } from './useEt2Autosave'
 
 /** Vorschau, Quelltext oder geteilte Ansicht (VS Code / Obsidian Quellmodus). */
-export type MarkdownViewMode = 'view' | 'edit' | 'split' | 'presentation'
+export type MarkdownViewMode = 'view' | 'rich' | 'edit' | 'split' | 'presentation'
 
 type DraftEntry = {
   text: string
@@ -262,7 +262,9 @@ export function useMarkdownDocument(
   })
 
   const toggleViewMode = useCallback(() => {
-    setViewMode((m) => (m === 'view' ? 'split' : m === 'split' ? 'edit' : 'view'))
+    setViewMode((m) =>
+      m === 'view' ? 'rich' : m === 'rich' ? 'split' : m === 'split' ? 'edit' : 'view',
+    )
   }, [])
 
   return {

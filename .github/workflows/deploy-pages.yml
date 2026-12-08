@@ -32,7 +32,6 @@ jobs:
           touch dist/.nojekyll
         env:
           VITE_BASE_PATH: /fsidx/
-          VITE_TRELLO_API_KEY: ${{ secrets.VITE_TRELLO_API_KEY }}
 
       - name: Publish to gh-pages branch
         uses: peaceiris/actions-gh-pages@v4

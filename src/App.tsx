@@ -820,6 +820,9 @@ function App() {
         bumpFileDetailsReselect(entry)
       } else if (!isSamePrimary) {
         setPreferFileDetails(false)
+        if (entry.kind === 'file') {
+          setSelectionRevision((r) => r + 1)
+        }
       }
       setSelectedId(id)
     },

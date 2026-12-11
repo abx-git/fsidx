@@ -64,22 +64,14 @@ export function useMarkdownDocument(
   }, [])
 
   const selectionRevision = options?.selectionRevision ?? 0
-  const lastSelectionRevisionRef = useRef(selectionRevision)
-  const forceReloadRef = useRef(false)
-
-  useEffect(() => {
-    if (lastSelectionRevisionRef.current === selectionRevision) return
-    lastSelectionRevisionRef.current = selectionRevision
-    if (path && selectionRevision > 0) {
-      forceReloadRef.current = true
-      loadedPathRef.current = null
-    }
-  }, [selectionRevision, path])
+  const lastLoadRevisionRef = useRef(selectionRevision)
+  const loadSeqRef = useRef(0)
 
   useEffect(() => {
     if (!path) {
       loadedPathRef.current = null
       hadFileSourcesRef.current = false
+      setContent('')
       setError(null)
       setDirty(false)
       setViewMode('view')
@@ -88,97 +80,94 @@ export function useMarkdownDocument(
       return
     }
 
+    const targetPath = path
+    const loadSeq = ++loadSeqRef.current
+
     const fsJustConnected = Boolean(fileSources) && !hadFileSourcesRef.current
     hadFileSourcesRef.current = Boolean(fileSources)
 
-    if (loadedPathRef.current === path && !forceReloadRef.current && !fsJustConnected) {
+    const selectionChanged = lastLoadRevisionRef.current !== selectionRevision
+    lastLoadRevisionRef.current = selectionRevision
+
+    const mustReload =
+      selectionChanged ||
+      fsJustConnected ||
+      loadedPathRef.current !== targetPath
+
+    if (!mustReload) {
       setLoading(false)
       setError(null)
       return
     }
-    const reselect = forceReloadRef.current
-    forceReloadRef.current = false
 
-    const cached = draftCache.get(path)
-    if (cached?.dirty && (!loadedPathRef.current || reselect)) {
-      loadedPathRef.current = path
-      setContent((prev) => (prev === cached.text ? prev : cached.text))
+    loadedPathRef.current = null
+
+    const cached = draftCache.get(targetPath)
+    if (cached?.dirty) {
+      loadedPathRef.current = targetPath
+      setContent(cached.text)
       setDirty(true)
       setError(null)
       setLoading(false)
       return
     }
 
+    setContent(cached?.text ?? '')
+    setDirty(false)
+    setError(null)
+
     const fs = fileSourcesRef.current
     if (!fs) {
-      if (loadedPathRef.current === path) {
-        setError(IMPORTED_INDEX_MESSAGE)
-        setLoading(false)
-        return
-      }
-      const cached = draftCache.get(path)
-      if (cached) {
-        loadedPathRef.current = path
-        setContent((prev) => (prev === cached.text ? prev : cached.text))
-        setDirty(cached.dirty)
-      } else {
-        setContent((prev) => (prev === '' ? prev : ''))
-        setDirty(false)
-      }
       setError(IMPORTED_INDEX_MESSAGE)
       setLoading(false)
       return
     }
 
-    let cancelled = false
     setLoading(true)
-    setError(null)
     setSaveError(null)
 
-    readTextFromStore(fs, path)
+    void readTextFromStore(fs, targetPath)
       .then((text) => {
-        if (cancelled || pathRef.current !== path) return
-        const draft = draftCache.get(path)
+        if (loadSeqRef.current !== loadSeq || pathRef.current !== targetPath) return
+        const draft = draftCache.get(targetPath)
         if (draft?.dirty) {
-          setContent((prev) => (prev === draft.text ? prev : draft.text))
+          setContent(draft.text)
           setDirty(true)
-        } else if (isTaskFilePath(path)) {
-          const id = taskIdFromPath(path) ?? path
+        } else if (isTaskFilePath(targetPath)) {
+          const id = taskIdFromPath(targetPath) ?? targetPath
           const doc = parseTaskMd(text, id)
-          setContent((prev) => (prev === doc.body ? prev : doc.body))
+          setContent(doc.body)
           setDirty(false)
-          cacheDraft(path, doc.body, false)
+          cacheDraft(targetPath, doc.body, false)
         } else {
-          setContent((prev) => (prev === text ? prev : text))
+          setContent(text)
           setDirty(false)
-          cacheDraft(path, text, false)
+          cacheDraft(targetPath, text, false)
         }
-        loadedPathRef.current = path
+        loadedPathRef.current = targetPath
       })
       .catch((err) => {
-        if (cancelled || pathRef.current !== path) return
-        const draft = draftCache.get(path)
+        if (loadSeqRef.current !== loadSeq || pathRef.current !== targetPath) return
+        const draft = draftCache.get(targetPath)
         if (draft) {
-          setContent((prev) => (prev === draft.text ? prev : draft.text))
+          setContent(draft.text)
           setDirty(draft.dirty)
           setError(
             err instanceof Error
               ? `${err.message} — Entwurf aus Zwischenspeicher.`
               : 'Lesen fehlgeschlagen — Entwurf aus Zwischenspeicher.',
           )
-          loadedPathRef.current = path
+          loadedPathRef.current = targetPath
           return
         }
         setError(err instanceof Error ? err.message : 'Could not read file')
       })
       .finally(() => {
-        if (!cancelled && pathRef.current === path) setLoading(false)
+        if (loadSeqRef.current === loadSeq && pathRef.current === targetPath) {
+          setLoading(false)
+        }
       })
-
-    return () => {
-      cancelled = true
-    }
-  }, [path, fileSources, restoreDraft])
+  }, [path, fileSources, selectionRevision])
 
   useEffect(() => {
     if (!path || fileSources) {

@@ -9,18 +9,11 @@ import {
 } from './markdown-pdf-export-dom'
 
 describe('markdown-pdf-export-dom', () => {
-  it('prepareMarkdownRootForPdf removes textarea and keeps render layer', () => {
+  it('prepareMarkdownRootForPdf is a no-op on preview markup', () => {
     const root = document.createElement('article')
-    root.innerHTML = `
-      <div class="md-inline-edit-stack" data-md-block-edit="1">
-        <div class="md-inline-render-layer"><p><strong>Hi</strong></p></div>
-        <textarea data-md-session-id="1-1">**Hi**</textarea>
-      </div>
-    `
+    root.innerHTML = '<p><strong>Hi</strong></p>'
     prepareMarkdownRootForPdf(root)
-    expect(root.querySelector('textarea')).toBeNull()
     expect(root.textContent).toContain('Hi')
-    expect(root.querySelector('[data-md-block-edit]')).toBeNull()
   })
 
   it('pdfBaseName strips .md and unsafe chars', () => {

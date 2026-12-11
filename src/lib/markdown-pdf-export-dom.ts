@@ -1,14 +1,6 @@
-/** DOM-Vorbereitung für PDF: keine Eingabefelder, nur gerenderte Schichten. */
-export function prepareMarkdownRootForPdf(root: HTMLElement): void {
-  root.querySelectorAll('textarea[data-md-session-id]').forEach((el) => el.remove())
-  root.querySelectorAll('.md-inline-edit-stack').forEach((stack) => {
-    const layer = stack.querySelector('.md-inline-render-layer')
-    if (layer) stack.replaceWith(layer.cloneNode(true))
-  })
-  root.querySelectorAll('[data-md-block-edit]').forEach((el) => {
-    el.removeAttribute('data-md-block-edit')
-  })
-  root.querySelectorAll('.md-inline-ghost-field').forEach((el) => el.remove())
+/** DOM-Vorbereitung für PDF (Platzhalter für künftige Export-Bereinigung). */
+export function prepareMarkdownRootForPdf(_root: HTMLElement): void {
+  /* Vorschau enthält keine Inline-Ghost-Felder mehr. */
 }
 
 const MODERN_COLOR_FN = /oklch|oklab|lab\(|lch\(|color-mix/i

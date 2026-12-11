@@ -104,7 +104,7 @@ const noteMdxPlugins = [
   diffSourcePlugin({ viewMode: 'rich-text' }),
   toolbarPlugin({
     toolbarContents: () => (
-      <DiffSourceToggleWrapper>
+      <DiffSourceToggleWrapper options={['rich-text', 'source']}>
         <ConditionalContents
           options={[
             {

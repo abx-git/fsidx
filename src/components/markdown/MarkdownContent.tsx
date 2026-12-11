@@ -1,4 +1,4 @@
-import { useMemo, useRef, type ReactNode } from 'react'
+import { useMemo, type ReactNode } from 'react'
 import type { Element as HastElement } from 'hast'
 import type { Components } from 'react-markdown'
 import ReactMarkdown from 'react-markdown'
@@ -17,9 +17,8 @@ import { MarkdownAssetImage } from './MarkdownAssetImage'
 import {
   getBlockSourceSlice,
   isDiagramFenceBlockText,
-  type BlockEditSession,
-} from '../../lib/markdown-block-edit'
-import { MarkdownInlineBlockField } from './MarkdownInlineBlockField'
+} from '../../lib/markdown-diagram-fence'
+
 function blockAttrs(
   node: HastElement | undefined,
   extras?: { noInlineEdit?: boolean },
@@ -29,314 +28,193 @@ function blockAttrs(
   return mdBlockDataAttrs({ startLine: start, endLine: end, ...extras })
 }
 
-type BlockEditHandlers = {
-  sessions: readonly BlockEditSession[]
-  onBlockChange: (id: string, text: string) => void
-  onBlockSplit: (id: string, cursor: number) => void
-  onBlockDismiss: (id: string) => void
-  canWrite: boolean
-  focusSessionId: string | null
-  focusSessionAtStart: boolean
-  onFocusSessionApplied: () => void
-  onNavigatePrev: (sessionId: string) => void
-  onNavigateNext: (sessionId: string) => void
-  onUndo: () => void
-  onRedo: () => void
-  focusSessionCaret: number | null
-  focusSessionNonce: number
-  onMergeWithPrev: (sessionId: string) => void
-  onMergeWithNext: (sessionId: string) => void
-  docPath?: string
-  fileSources: FileSourceStore | null
-  compact: boolean
-}
-
-function inlineFieldForSession(
-  session: BlockEditSession,
-  blockEdit: BlockEditHandlers,
-  variant: 'prose' | 'code' = 'prose',
-  overlay = false,
-) {
-  return (
-    <MarkdownInlineBlockField
-      key={session.id}
-      sessionId={session.id}
-      variant={variant}
-      overlay={overlay}
-      value={session.text}
-      onChange={(text) => blockEdit.onBlockChange(session.id, text)}
-      onEnterSplit={(cursor) => blockEdit.onBlockSplit(session.id, cursor)}
-      onDismiss={() => blockEdit.onBlockDismiss(session.id)}
-      autoFocus={session.id === blockEdit.focusSessionId}
-      focusAtStart={blockEdit.focusSessionAtStart && session.id === blockEdit.focusSessionId}
-      focusCaret={
-        session.id === blockEdit.focusSessionId ? blockEdit.focusSessionCaret : null
-      }
-      focusNonce={
-        session.id === blockEdit.focusSessionId ? blockEdit.focusSessionNonce : 0
-      }
-      onAutoFocusApplied={blockEdit.onFocusSessionApplied}
-      onNavigatePrev={() => blockEdit.onNavigatePrev(session.id)}
-      onNavigateNext={() => blockEdit.onNavigateNext(session.id)}
-      onUndo={blockEdit.onUndo}
-      onRedo={blockEdit.onRedo}
-      onMergeWithPrev={() => blockEdit.onMergeWithPrev(session.id)}
-      onMergeWithNext={() => blockEdit.onMergeWithNext(session.id)}
-      docPath={blockEdit.docPath}
-      fileSources={blockEdit.fileSources}
-      compact={blockEdit.compact}
-    />
-  )
-}
-
-function sessionForNode(
-  node: HastElement | undefined,
-  sessions: readonly BlockEditSession[],
-): BlockEditSession | undefined {
-  const start = node?.position?.start?.line
-  const end = node?.position?.end?.line ?? start
-  if (!start || !end) return undefined
-  return sessions.find((s) => s.startLine === start && s.endLine === end)
-}
-
-function inlineBlockWrap(
-  node: HastElement | undefined,
-  blockEdit: BlockEditHandlers | undefined,
-  className: string | undefined,
-  defaultChild: ReactNode,
-  variant: 'prose' | 'code' = 'prose',
-  editingMargin: 'prose' | 'heading' = 'prose',
-) {
-  const session = blockEdit ? sessionForNode(node, blockEdit.sessions) : undefined
-  const attrs = blockAttrs(node)
-  if (session && blockEdit?.canWrite) {
-    const editingClass =
-      editingMargin === 'heading' ? 'md-block-editing-heading' : 'md-block-editing-prose'
-    return (
-      <div
-        className={[className, 'md-block-editing', editingClass].filter(Boolean).join(' ') || 'md-block-editing'}
-        {...attrs}
-      >
-        {inlineFieldForSession(session, blockEdit, variant, true)}
-      </div>
-    )
-  }
-  return (
-    <div className={className || undefined} {...attrs}>
-      {defaultChild}
-    </div>
-  )
-}
-
 function buildMdComponents(
   docPath: string | undefined,
   fileSources: FileSourceStore | null,
   compact: boolean,
   highlightSourceLine: number | null | undefined,
   source: string,
-  blockEdit?: BlockEditHandlers,
 ): Components {
   const pClass = compact ? 'cm-md-flow my-0' : undefined
   const focus = (node: HastElement | undefined) => blockClassForLine(node, highlightSourceLine)
 
+  const wrapBlock = (
+    node: HastElement | undefined,
+    className: string | undefined,
+    child: ReactNode,
+  ) => (
+    <div className={className || undefined} {...blockAttrs(node)}>
+      {child}
+    </div>
+  )
+
   return {
-  p({ node, children, ...props }) {
-    const className = [pClass, focus(node)].filter(Boolean).join(' ') || undefined
-    return inlineBlockWrap(
-      node,
-      blockEdit,
-      className,
-      <p className={className} {...props}>
-        {children}
-      </p>,
-    )
-  },
-  h1: ({ node, children, ...props }) => {
-    const className = focus(node)
-    return inlineBlockWrap(
-      node,
-      blockEdit,
-      className,
-      <h1 className={className} {...props}>
-        {children}
-      </h1>,
-      'prose',
-      'heading',
-    )
-  },
-  h2: ({ node, children, ...props }) => {
-    const className = focus(node)
-    return inlineBlockWrap(
-      node,
-      blockEdit,
-      className,
-      <h2 className={className} {...props}>
-        {children}
-      </h2>,
-      'prose',
-      'heading',
-    )
-  },
-  h3: ({ node, children, ...props }) => {
-    const className = focus(node)
-    return inlineBlockWrap(
-      node,
-      blockEdit,
-      className,
-      <h3 className={className} {...props}>
-        {children}
-      </h3>,
-      'prose',
-      'heading',
-    )
-  },
-  h4: ({ node, children, ...props }) => {
-    const className = focus(node)
-    return inlineBlockWrap(
-      node,
-      blockEdit,
-      className,
-      <h4 className={className} {...props}>
-        {children}
-      </h4>,
-      'prose',
-      'heading',
-    )
-  },
-  h5: ({ node, children, ...props }) => {
-    const className = focus(node)
-    return inlineBlockWrap(
-      node,
-      blockEdit,
-      className,
-      <h5 className={className} {...props}>
-        {children}
-      </h5>,
-      'prose',
-      'heading',
-    )
-  },
-  h6: ({ node, children, ...props }) => {
-    const className = focus(node)
-    return inlineBlockWrap(
-      node,
-      blockEdit,
-      className,
-      <h6 className={className} {...props}>
-        {children}
-      </h6>,
-      'prose',
-      'heading',
-    )
-  },
-  ul({ node, children, className, ...props }) {
-    const taskList = className?.includes('contains-task-list')
-    const listClass = taskList ? 'list-none pl-1' : 'list-disc pl-6'
-    return (
-      <ul
-        className={[listClass, focus(node), className].filter(Boolean).join(' ')}
-        {...props}
-        {...blockAttrs(node)}
-      >
-        {children}
-      </ul>
-    )
-  },
-  ol({ node, children, className, ...props }) {
-    const taskList = className?.includes('contains-task-list')
-    const listClass = taskList ? 'list-none pl-1' : 'list-decimal pl-6'
-    return (
-      <ol
-        className={[listClass, focus(node), className].filter(Boolean).join(' ')}
-        {...props}
-        {...blockAttrs(node)}
-      >
-        {children}
-      </ol>
-    )
-  },
-  li: ({ node, children, className, ...props }) => {
-    const session = blockEdit ? sessionForNode(node, blockEdit.sessions) : undefined
-    const liClass =
-      [focus(node), className, className?.includes('task-list-item') ? 'list-none' : undefined]
-        .filter(Boolean)
-        .join(' ') || undefined
-    if (session && blockEdit?.canWrite) {
+    p({ node, children, ...props }) {
+      const className = [pClass, focus(node)].filter(Boolean).join(' ') || undefined
+      return wrapBlock(
+        node,
+        className,
+        <p className={className} {...props}>
+          {children}
+        </p>,
+      )
+    },
+    h1: ({ node, children, ...props }) => {
+      const className = focus(node)
+      return wrapBlock(
+        node,
+        className,
+        <h1 className={className} {...props}>
+          {children}
+        </h1>,
+      )
+    },
+    h2: ({ node, children, ...props }) => {
+      const className = focus(node)
+      return wrapBlock(
+        node,
+        className,
+        <h2 className={className} {...props}>
+          {children}
+        </h2>,
+      )
+    },
+    h3: ({ node, children, ...props }) => {
+      const className = focus(node)
+      return wrapBlock(
+        node,
+        className,
+        <h3 className={className} {...props}>
+          {children}
+        </h3>,
+      )
+    },
+    h4: ({ node, children, ...props }) => {
+      const className = focus(node)
+      return wrapBlock(
+        node,
+        className,
+        <h4 className={className} {...props}>
+          {children}
+        </h4>,
+      )
+    },
+    h5: ({ node, children, ...props }) => {
+      const className = focus(node)
+      return wrapBlock(
+        node,
+        className,
+        <h5 className={className} {...props}>
+          {children}
+        </h5>,
+      )
+    },
+    h6: ({ node, children, ...props }) => {
+      const className = focus(node)
+      return wrapBlock(
+        node,
+        className,
+        <h6 className={className} {...props}>
+          {children}
+        </h6>,
+      )
+    },
+    ul({ node, children, className, ...props }) {
+      const taskList = className?.includes('contains-task-list')
+      const listClass = taskList ? 'list-none pl-1' : 'list-disc pl-6'
       return (
-        <li
-          className={[liClass, 'md-block-editing'].filter(Boolean).join(' ') || 'md-block-editing'}
+        <ul
+          className={[listClass, focus(node), className].filter(Boolean).join(' ')}
           {...props}
           {...blockAttrs(node)}
         >
-          {inlineFieldForSession(session, blockEdit, 'prose', true)}
+          {children}
+        </ul>
+      )
+    },
+    ol({ node, children, className, ...props }) {
+      const taskList = className?.includes('contains-task-list')
+      const listClass = taskList ? 'list-none pl-1' : 'list-decimal pl-6'
+      return (
+        <ol
+          className={[listClass, focus(node), className].filter(Boolean).join(' ')}
+          {...props}
+          {...blockAttrs(node)}
+        >
+          {children}
+        </ol>
+      )
+    },
+    li: ({ node, children, className, ...props }) => {
+      const liClass =
+        [focus(node), className, className?.includes('task-list-item') ? 'list-none' : undefined]
+          .filter(Boolean)
+          .join(' ') || undefined
+      return (
+        <li className={liClass} {...props} {...blockAttrs(node)}>
+          {children}
         </li>
       )
-    }
-    return (
-      <li className={liClass} {...props} {...blockAttrs(node)}>
-        {children}
-      </li>
-    )
-  },
-  blockquote: ({ node, children, ...props }) =>
-    inlineBlockWrap(node, blockEdit, focus(node), <blockquote {...props}>{children}</blockquote>),
-  pre: ({ node, children, ...props }) => {
-    const start = node?.position?.start?.line
-    const end = node?.position?.end?.line ?? start
-    const slice =
-      start && end ? getBlockSourceSlice(source, start, end) : ''
-    const diagram = slice ? isDiagramFenceBlockText(slice) : false
-    const wrapClass = ['markdown-pre-host', focus(node)].filter(Boolean).join(' ')
-    if (diagram) {
-      return (
-        <div className={wrapClass} {...blockAttrs(node, { noInlineEdit: true })}>
-          <pre className="markdown-pre" {...props}>
-            {children}
-          </pre>
-        </div>
+    },
+    blockquote: ({ node, children, ...props }) =>
+      wrapBlock(node, focus(node), <blockquote {...props}>{children}</blockquote>),
+    pre: ({ node, children, ...props }) => {
+      const start = node?.position?.start?.line
+      const end = node?.position?.end?.line ?? start
+      const slice =
+        start && end ? getBlockSourceSlice(source, start, end) : ''
+      const diagram = slice ? isDiagramFenceBlockText(slice) : false
+      const wrapClass = ['markdown-pre-host', focus(node)].filter(Boolean).join(' ')
+      if (diagram) {
+        return (
+          <div className={wrapClass} {...blockAttrs(node, { noInlineEdit: true })}>
+            <pre className="markdown-pre" {...props}>
+              {children}
+            </pre>
+          </div>
+        )
+      }
+      return wrapBlock(
+        node,
+        wrapClass,
+        <pre className="markdown-pre" {...props}>
+          {children}
+        </pre>,
       )
-    }
-    return inlineBlockWrap(
-      node,
-      blockEdit,
-      wrapClass,
-      <pre className="markdown-pre" {...props}>{children}</pre>,
-      'code',
-    )
-  },
-  code({ className, children, ...props }) {
-    const match = /language-([\w-]+)/.exec(className ?? '')
-    const lang = match?.[1]?.toLowerCase()
-    const text = reactNodeToPlainText(children)
-    const isFence = Boolean(lang) || text.includes('\n')
+    },
+    code({ className, children, ...props }) {
+      const match = /language-([\w-]+)/.exec(className ?? '')
+      const lang = match?.[1]?.toLowerCase()
+      const text = reactNodeToPlainText(children)
+      const isFence = Boolean(lang) || text.includes('\n')
 
-    if (isFence) {
-      if (lang === 'mermaid' || (!lang && isMermaidSource(text))) {
-        return <MermaidDiagram source={text} />
-      }
-      if (lang === 'plantuml' || lang === 'puml' || (!lang && isPlantUmlSource(text))) {
-        return <PlantUmlDiagram source={text} />
-      }
-      if (lang === 'drawio' || (!lang && isDrawioSource(text))) {
-        return <DrawioDiagram source={text} />
+      if (isFence) {
+        if (lang === 'mermaid' || (!lang && isMermaidSource(text))) {
+          return <MermaidDiagram source={text} />
+        }
+        if (lang === 'plantuml' || lang === 'puml' || (!lang && isPlantUmlSource(text))) {
+          return <PlantUmlDiagram source={text} />
+        }
+        if (lang === 'drawio' || (!lang && isDrawioSource(text))) {
+          return <DrawioDiagram source={text} />
+        }
+
+        const { html, hlLanguage } = highlightMarkdownCode(text, lang)
+        return (
+          <code
+            className={[hljsCodeClass(hlLanguage), className].filter(Boolean).join(' ')}
+            {...props}
+            dangerouslySetInnerHTML={{ __html: html }}
+          />
+        )
       }
 
-      const { html, hlLanguage } = highlightMarkdownCode(text, lang)
       return (
-        <code
-          className={[hljsCodeClass(hlLanguage), className].filter(Boolean).join(' ')}
-          {...props}
-          dangerouslySetInnerHTML={{ __html: html }}
-        />
+        <code className={className} {...props}>
+          {children}
+        </code>
       )
-    }
-
-    return (
-      <code className={className} {...props}>
-        {children}
-      </code>
-    )
-  },
+    },
     img({ src, alt, title }) {
       if (docPath && fileSources && src && !/^(https?:|data:|blob:)/i.test(src)) {
         return (
@@ -386,21 +264,6 @@ export interface MarkdownContentProps {
   fileSources?: FileSourceStore | null
   /** Zeile im Quelltext, die in der Vorschau hervorgehoben wird. */
   highlightSourceLine?: number | null
-  blockEdits?: readonly BlockEditSession[]
-  onBlockChange?: (id: string, text: string) => void
-  onBlockSplit?: (id: string, cursor: number) => void
-  onBlockDismiss?: (id: string) => void
-  canWrite?: boolean
-  focusBlockId?: string | null
-  focusBlockAtStart?: boolean
-  onFocusBlockApplied?: () => void
-  onNavigateBlock?: (sessionId: string, direction: 'prev' | 'next') => void
-  onBlockUndo?: () => void
-  onBlockRedo?: () => void
-  focusBlockCaret?: number | null
-  focusBlockNonce?: number
-  onMergeBlockWithPrev?: (sessionId: string) => void
-  onMergeBlockWithNext?: (sessionId: string) => void
 }
 
 export function MarkdownContent({
@@ -409,75 +272,9 @@ export function MarkdownContent({
   docPath,
   fileSources = null,
   highlightSourceLine = null,
-  blockEdits = [],
-  onBlockChange,
-  onBlockSplit,
-  onBlockDismiss,
-  canWrite = false,
-  focusBlockId = null,
-  focusBlockAtStart = false,
-  onFocusBlockApplied,
-  onNavigateBlock,
-  onBlockUndo,
-  onBlockRedo,
-  focusBlockCaret = null,
-  focusBlockNonce = 0,
-  onMergeBlockWithPrev,
-  onMergeBlockWithNext,
 }: MarkdownContentProps) {
   const compact = className?.includes('cm-md-compact') ?? false
   const display = useMemo(() => preprocessObsidianEmbeds(content), [content])
-  const blockEditsRef = useRef(blockEdits)
-  blockEditsRef.current = blockEdits
-  const sessionLayoutKey = blockEdits.map((s) => `${s.id}@${s.startLine}:${s.endLine}`).join('|')
-  const blockEditHandlers = useMemo((): BlockEditHandlers | undefined => {
-    if (!canWrite || !onBlockChange || !onBlockSplit || !onBlockDismiss || blockEdits.length === 0) {
-      return undefined
-    }
-    return {
-      get sessions() {
-        return blockEditsRef.current
-      },
-      onBlockChange,
-      onBlockSplit,
-      onBlockDismiss,
-      canWrite,
-      focusSessionId: focusBlockId,
-      focusSessionAtStart: focusBlockAtStart,
-      onFocusSessionApplied: onFocusBlockApplied ?? (() => {}),
-      onNavigatePrev: (sessionId) => onNavigateBlock?.(sessionId, 'prev'),
-      onNavigateNext: (sessionId) => onNavigateBlock?.(sessionId, 'next'),
-      onUndo: onBlockUndo ?? (() => {}),
-      onRedo: onBlockRedo ?? (() => {}),
-      focusSessionCaret: focusBlockCaret,
-      focusSessionNonce: focusBlockNonce,
-      onMergeWithPrev: (sessionId) => onMergeBlockWithPrev?.(sessionId),
-      onMergeWithNext: (sessionId) => onMergeBlockWithNext?.(sessionId),
-      docPath,
-      fileSources: fileSources ?? null,
-      compact,
-    }
-  }, [
-    sessionLayoutKey,
-    canWrite,
-    onBlockChange,
-    onBlockDismiss,
-    onBlockSplit,
-    focusBlockId,
-    focusBlockAtStart,
-    onFocusBlockApplied,
-    onNavigateBlock,
-    onBlockUndo,
-    onBlockRedo,
-    focusBlockCaret,
-    focusBlockNonce,
-    onMergeBlockWithPrev,
-    onMergeBlockWithNext,
-    blockEdits.length,
-    docPath,
-    fileSources,
-    compact,
-  ])
   const components = useMemo(
     () =>
       buildMdComponents(
@@ -486,9 +283,8 @@ export function MarkdownContent({
         compact,
         highlightSourceLine,
         content,
-        blockEditHandlers,
       ),
-    [docPath, fileSources, compact, highlightSourceLine, content, blockEditHandlers],
+    [docPath, fileSources, compact, highlightSourceLine, content],
   )
 
   return (

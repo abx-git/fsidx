@@ -6,7 +6,6 @@ import {
   CodeToggle,
   ConditionalContents,
   CreateLink,
-  DiffSourceToggleWrapper,
   InsertCodeBlock,
   ListsToggle,
   MDXEditor,
@@ -14,7 +13,6 @@ import {
   appendCodeBlockEditorDescriptor$,
   codeBlockPlugin,
   codeMirrorPlugin,
-  diffSourcePlugin,
   headingsPlugin,
   linkDialogPlugin,
   linkPlugin,
@@ -101,32 +99,29 @@ const noteMdxPlugins = [
   codeMirrorPlugin({ codeBlockLanguages: NOTE_CODE_BLOCK_LANGUAGES }),
   ensureCodeBlockFallbackPlugin(),
   markdownShortcutPlugin(),
-  diffSourcePlugin({ viewMode: 'rich-text' }),
   toolbarPlugin({
     toolbarContents: () => (
-      <DiffSourceToggleWrapper>
-        <ConditionalContents
-          options={[
-            {
-              when: (editor) => editor?.editorType === 'codeblock',
-              contents: () => <ChangeCodeMirrorLanguage />,
-            },
-            {
-              fallback: () => (
-                <>
-                  <UndoRedo />
-                  <BlockTypeSelect />
-                  <BoldItalicUnderlineToggles />
-                  <CodeToggle />
-                  <ListsToggle />
-                  <CreateLink />
-                  <InsertCodeBlock />
-                </>
-              ),
-            },
-          ]}
-        />
-      </DiffSourceToggleWrapper>
+      <ConditionalContents
+        options={[
+          {
+            when: (editor) => editor?.editorType === 'codeblock',
+            contents: () => <ChangeCodeMirrorLanguage />,
+          },
+          {
+            fallback: () => (
+              <>
+                <UndoRedo />
+                <BlockTypeSelect />
+                <BoldItalicUnderlineToggles />
+                <CodeToggle />
+                <ListsToggle />
+                <CreateLink />
+                <InsertCodeBlock />
+              </>
+            ),
+          },
+        ]}
+      />
     ),
   }),
 ]

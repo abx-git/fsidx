@@ -2,11 +2,9 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import {
   ArrowLeft,
   Download,
-  Eye,
   FileDown,
   Loader2,
   Presentation,
-  SquarePen,
 } from 'lucide-react'
 import { scrollContainerToSourceLine, sourceRangeFromPreviewClick } from '../lib/markdown-view-click'
 import type { FileSourceStore } from '../lib/file-sources'
@@ -70,7 +68,12 @@ export function MarkdownEditor({
   const [pdfExporting, setPdfExporting] = useState(false)
   const [pdfExportError, setPdfExportError] = useState<string | null>(null)
   const [pdfDialogOpen, setPdfDialogOpen] = useState(false)
+
+  const editingMode = canWrite
+  const exitPresentationMode = (): MarkdownViewMode => (editingMode ? 'rich' : 'view')
+
   useEffect(() => {
+    if (canWrite && viewMode === 'view') onViewModeChange('rich')
     if (!canWrite && viewMode !== 'view' && viewMode !== 'presentation') onViewModeChange('view')
   }, [canWrite, viewMode, onViewModeChange])
 
@@ -79,8 +82,9 @@ export function MarkdownEditor({
     if (selectionRevision === selectionRevisionRef.current) return
     selectionRevisionRef.current = selectionRevision
     if (selectionRevision <= 0) return
-    onViewModeChange('view')
-  }, [selectionRevision, onViewModeChange])
+    if (viewMode === 'presentation') return
+    if (canWrite) onViewModeChange('rich')
+  }, [selectionRevision, onViewModeChange, canWrite, viewMode])
 
   useEffect(() => {
     setViewHighlightLine(null)
@@ -88,7 +92,7 @@ export function MarkdownEditor({
 
   const handlePreviewClick = useCallback(
     (e: React.MouseEvent<HTMLElement>) => {
-      if (!canWrite || e.detail !== 1 || viewMode !== 'view') return
+      if (canWrite || e.detail !== 1 || viewMode !== 'view') return
       const target = e.target as HTMLElement
       if (target.closest(NON_EDIT_ACTIVATE_SEL)) return
       const article = previewArticleRef.current
@@ -97,17 +101,6 @@ export function MarkdownEditor({
       setViewHighlightLine(range.line)
     },
     [canWrite, viewMode, content],
-  )
-
-  const handlePreviewDoubleClick = useCallback(
-    (e: React.MouseEvent<HTMLElement>) => {
-      if (!canWrite || viewMode !== 'view') return
-      const target = e.target as HTMLElement
-      if (target.closest(NON_EDIT_ACTIVATE_SEL)) return
-      e.preventDefault()
-      onViewModeChange('rich')
-    },
-    [canWrite, viewMode, onViewModeChange],
   )
 
   useLayoutEffect(() => {
@@ -158,9 +151,7 @@ export function MarkdownEditor({
         const liveArticle =
           viewMode === 'view'
             ? previewArticleRef.current
-            : viewMode === 'rich'
-              ? (mdxPaneRef.current?.querySelector('.note-mdx-content') as HTMLElement | null)
-              : null
+            : (mdxPaneRef.current?.querySelector('.note-mdx-content') as HTMLElement | null)
         const { exportMarkdownPreviewToPdf } = await loadMarkdownPdfExportModule()
         await exportMarkdownPreviewToPdf({
           content,
@@ -189,6 +180,8 @@ export function MarkdownEditor({
     setPdfDialogOpen(true)
   }, [content])
 
+  const showReadOnlyPreview = !canWrite && viewMode === 'view'
+
   const previewPane = (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
       <div
@@ -197,12 +190,8 @@ export function MarkdownEditor({
       >
         <article
           ref={previewArticleRef}
-          className={`markdown-preview mx-auto max-w-3xl px-4 py-6 text-[15px] leading-relaxed text-zinc-900 dark:text-zinc-100 ${
-            canWrite ? 'md-preview-linked' : ''
-          }`}
-          title={canWrite ? 'Doppelklick: Bearbeiten' : undefined}
-          onClick={canWrite ? handlePreviewClick : undefined}
-          onDoubleClick={canWrite ? handlePreviewDoubleClick : undefined}
+          className="markdown-preview w-full px-4 py-6 text-[15px] leading-relaxed text-zinc-900 dark:text-zinc-100"
+          onClick={handlePreviewClick}
         >
           {content.trim() ? (
             <MarkdownContent
@@ -212,11 +201,7 @@ export function MarkdownEditor({
               highlightSourceLine={viewHighlightLine}
             />
           ) : (
-            <p className="text-sm text-zinc-400">
-              {canWrite
-                ? 'Leer — Tab Bearbeiten, Quelltext oder Doppelklick.'
-                : 'Kein Inhalt.'}
-            </p>
+            <p className="text-sm text-zinc-400">Kein Inhalt.</p>
           )}
         </article>
       </div>
@@ -269,46 +254,6 @@ export function MarkdownEditor({
               Speichern…
             </span>
           )}
-          <div
-            className="inline-flex rounded-lg border border-zinc-300 p-0.5 dark:border-zinc-600"
-            role="tablist"
-            aria-label="Markdown-Ansicht"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={viewMode === 'view'}
-              onClick={() => {
-                setViewHighlightLine(null)
-                onViewModeChange('view')
-              }}
-              className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium ${
-                viewMode === 'view'
-                  ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
-                  : 'text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800'
-              }`}
-            >
-              <Eye className="h-3.5 w-3.5" />
-              Vorschau
-            </button>
-            {canWrite && (
-              <button
-                type="button"
-                role="tab"
-                aria-selected={viewMode === 'rich'}
-                onClick={() => onViewModeChange('rich')}
-                className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium ${
-                  viewMode === 'rich'
-                    ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
-                    : 'text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800'
-                }`}
-                title="WYSIWYG wie in ET2 Aufgaben-Details (Toolbar, Quelltext-Umschalter)"
-              >
-                <SquarePen className="h-3.5 w-3.5" />
-                Bearbeiten
-              </button>
-            )}
-          </div>
           <button
             type="button"
             onClick={() => {
@@ -383,35 +328,19 @@ export function MarkdownEditor({
             PDF-Export: {pdfExportError}
           </p>
         )}
-        {!error && canWrite && viewMode === 'view' && (
-          <p className="mx-auto max-w-3xl shrink-0 border-b border-zinc-200 bg-zinc-50 px-4 py-1.5 text-center text-[11px] leading-snug text-zinc-600 dark:border-zinc-800 dark:bg-zinc-900/80 dark:text-zinc-300">
-            Nur Lesen. <span className="font-medium">Doppelklick</span> oder Tab{' '}
-            <span className="font-medium">Bearbeiten</span>.
-          </p>
-        )}
-        {!error && canWrite && viewMode === 'rich' && (
-          <p className="mx-auto max-w-3xl shrink-0 border-b border-sky-200/80 bg-sky-50/90 px-4 py-1.5 text-center text-[11px] leading-snug text-sky-950 dark:border-sky-900 dark:bg-sky-950/50 dark:text-sky-100">
-            WYSIWYG wie ET2 — Toolbar oben, Quelltext über Umschalter in der Toolbar.
-          </p>
-        )}
-        {!error && !canWrite && !loading && viewMode === 'view' && (
-          <p className="mx-auto max-w-3xl shrink-0 border-b border-zinc-200 bg-zinc-50 px-4 py-1.5 text-center text-[11px] leading-snug text-zinc-600 dark:border-zinc-800 dark:bg-zinc-900/80 dark:text-zinc-300">
-            Bearbeiten nur mit <span className="font-medium">Schreibzugriff</span>.
-          </p>
-        )}
-        {viewMode === 'view' && previewPane}
-        {viewMode === 'rich' && canWrite && (
+        {showReadOnlyPreview && previewPane}
+        {canWrite && viewMode === 'rich' && (
           <div
             ref={mdxPaneRef}
-            className="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col overflow-hidden px-3 py-2"
+            className="flex min-h-0 w-full flex-1 flex-col overflow-hidden px-2 py-2"
             style={{ colorScheme: 'light' }}
           >
             <NoteMarkdownEditor
               key={filePath}
               markdown={content}
               onChange={onChange}
-              className="note-mdx-editor et2-detail-mdx-editor min-h-0 flex-1"
-              contentEditableClassName="note-mdx-content min-h-[16rem] px-2 py-2 text-[15px] leading-relaxed outline-none"
+              className="note-mdx-editor et2-detail-mdx-editor min-h-0 w-full flex-1"
+              contentEditableClassName="note-mdx-content min-h-[16rem] w-full px-3 py-2 text-[15px] leading-relaxed outline-none"
             />
           </div>
         )}
@@ -420,7 +349,7 @@ export function MarkdownEditor({
             content={content}
             docPath={filePath}
             fileSources={fileSources}
-            onExit={() => onViewModeChange('view')}
+            onExit={() => onViewModeChange(exitPresentationMode())}
           />
         )}
       </div>

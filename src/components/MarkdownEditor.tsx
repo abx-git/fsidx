@@ -336,7 +336,7 @@ export function MarkdownEditor({
             style={{ colorScheme: 'light' }}
           >
             <NoteMarkdownEditor
-              key={filePath}
+              key={`${filePath}-${selectionRevision}`}
               markdown={content}
               onChange={onChange}
               className="note-mdx-editor et2-detail-mdx-editor min-h-0 w-full flex-1"

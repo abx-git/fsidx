@@ -750,6 +750,13 @@ body {
   color: #0f172a;
 }
 
+.note-mdx-editor .mdxeditor-diff-source-wrapper {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
 .note-mdx-editor .mdxeditor-rich-text-editor,
 .note-mdx-editor .mdxeditor-root-contenteditable,
 .note-mdx-editor .mdxeditor-contenteditable-wrapper {
@@ -761,6 +768,13 @@ body {
 
 .note-mdx-editor .mdxeditor-root-contenteditable {
   overflow-y: auto !important;
+}
+
+.note-mdx-editor .mdxeditor-source-editor,
+.note-mdx-editor .mdxeditor-diff-editor {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
 }
 
 .note-mdx-editor .note-mdx-content {

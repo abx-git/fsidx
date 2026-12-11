@@ -6,7 +6,7 @@ import { parseTaskMd } from '../lib/et2/parse-task-md'
 import { serializeTaskMd } from '../lib/et2/serialize-task-md'
 import { useEt2Autosave } from './useEt2Autosave'
 
-/** Vorschau (nur Lesen), WYSIWYG (MDXEditor) oder Folien. */
+/** Vorschau (nur Lesen), WYSIWYG/Quelltext (MDXEditor-Toolbar) oder Folien. */
 export type MarkdownViewMode = 'view' | 'rich' | 'presentation'
 
 type DraftEntry = {
@@ -42,6 +42,7 @@ export function useMarkdownDocument(
   const loadedPathRef = useRef<string | null>(null)
   const pathRef = useRef<string | null>(path)
   pathRef.current = path
+  const hadFileSourcesRef = useRef(false)
 
   const [content, setContent] = useState('')
   const [viewMode, setViewMode] = useState<MarkdownViewMode>('view')
@@ -78,6 +79,7 @@ export function useMarkdownDocument(
   useEffect(() => {
     if (!path) {
       loadedPathRef.current = null
+      hadFileSourcesRef.current = false
       setError(null)
       setDirty(false)
       setViewMode('view')
@@ -86,7 +88,10 @@ export function useMarkdownDocument(
       return
     }
 
-    if (loadedPathRef.current === path && !forceReloadRef.current) {
+    const fsJustConnected = Boolean(fileSources) && !hadFileSourcesRef.current
+    hadFileSourcesRef.current = Boolean(fileSources)
+
+    if (loadedPathRef.current === path && !forceReloadRef.current && !fsJustConnected) {
       setLoading(false)
       setError(null)
       return
@@ -173,7 +178,7 @@ export function useMarkdownDocument(
     return () => {
       cancelled = true
     }
-  }, [path, restoreDraft])
+  }, [path, fileSources, restoreDraft])
 
   useEffect(() => {
     if (!path || fileSources) {

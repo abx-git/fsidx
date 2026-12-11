@@ -583,6 +583,55 @@ body {
   background: #ffffff;
 }
 
+/* Tailwind-Preflight setzt h1–h6 auf font-size/weight: inherit — wie .markdown-preview typografieren. */
+.note-mdx-editor .note-mdx-content h1,
+.note-mdx-editor .note-mdx-content h2,
+.note-mdx-editor .note-mdx-content h3,
+.note-mdx-editor .note-mdx-content h4,
+.note-mdx-editor .note-mdx-content h5,
+.note-mdx-editor .note-mdx-content h6 {
+  font-weight: 600;
+  color: #0f172a;
+  background: transparent;
+}
+
+.note-mdx-editor .note-mdx-content h1 {
+  font-size: 2em;
+  line-height: 1.25;
+  margin: 1em 0 0.5em;
+}
+
+.note-mdx-editor .note-mdx-content h2 {
+  font-size: 1.5em;
+  line-height: 1.3;
+  margin: 1em 0 0.5em;
+}
+
+.note-mdx-editor .note-mdx-content h3 {
+  font-size: 1.25em;
+  line-height: 1.35;
+  margin: 0.85em 0 0.45em;
+}
+
+.note-mdx-editor .note-mdx-content h4 {
+  font-size: 1em;
+  line-height: 1.4;
+  margin: 0.75em 0 0.4em;
+}
+
+.note-mdx-editor .note-mdx-content h5 {
+  font-size: 0.875em;
+  line-height: 1.45;
+  margin: 0.65em 0 0.35em;
+}
+
+.note-mdx-editor .note-mdx-content h6 {
+  font-size: 0.85em;
+  line-height: 1.45;
+  margin: 0.6em 0 0.3em;
+  color: #334155;
+}
+
 .note-mdx-editor-host {
   display: flex;
   flex: 1 1 auto;

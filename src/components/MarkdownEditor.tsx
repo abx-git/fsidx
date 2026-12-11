@@ -1,12 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { MarkdownImagePickerDialog } from './markdown/MarkdownImagePickerDialog'
 import {
   ArrowLeft,
   Download,
   Eye,
   FileDown,
   Loader2,
-  Pencil,
   Presentation,
   SquarePen,
 } from 'lucide-react'
@@ -15,9 +13,8 @@ import type { FileSourceStore } from '../lib/file-sources'
 import type { MarkdownViewMode } from '../hooks/useMarkdownDocument'
 import { isTaskFilePath } from '../lib/et2/paths'
 import { MarkdownContent } from './markdown/MarkdownContent'
-import { MarkdownRichDocumentEditor } from './markdown/MarkdownRichDocumentEditor'
-import { MarkdownTextareaWithToolbar } from './markdown/MarkdownTextareaWithToolbar'
 import { MarkdownPdfExportDialog } from './markdown/MarkdownPdfExportDialog'
+import { NoteMarkdownEditor } from './NoteMarkdownEditor'
 import { MarkdownPresentation } from './markdown/MarkdownPresentation'
 import type { MarkdownPdfExportSettings } from '../lib/markdown-pdf-export-settings'
 import { loadMarkdownPdfExportModule } from '../lib/load-markdown-pdf-export'
@@ -63,38 +60,16 @@ export function MarkdownEditor({
   saving = false,
   saveError,
   fileSources,
-  indexedPaths = [],
+  indexedPaths: _indexedPaths = [],
   selectionRevision = 0,
 }: MarkdownEditorProps) {
   const viewScrollRef = useRef<HTMLDivElement>(null)
   const previewArticleRef = useRef<HTMLElement>(null)
-  const richEditorRef = useRef<HTMLDivElement>(null)
+  const mdxPaneRef = useRef<HTMLDivElement>(null)
   const [viewHighlightLine, setViewHighlightLine] = useState<number | null>(null)
   const [pdfExporting, setPdfExporting] = useState(false)
   const [pdfExportError, setPdfExportError] = useState<string | null>(null)
   const [pdfDialogOpen, setPdfDialogOpen] = useState(false)
-  const [imagePickerOpen, setImagePickerOpen] = useState(false)
-  const imagePickResolveRef = useRef<((ref: string | null) => void) | null>(null)
-
-  const canPickWorkspaceImages =
-    indexedPaths.length > 0 ||
-    (fileSources?.kind === 'handles' && typeof window.showOpenFilePicker === 'function')
-
-  const pickMarkdownImageRef = useCallback((): Promise<string | null> => {
-    if (!canPickWorkspaceImages) return Promise.resolve(null)
-    return new Promise((resolve) => {
-      imagePickResolveRef.current = resolve
-      setImagePickerOpen(true)
-    })
-  }, [canPickWorkspaceImages])
-
-  const closeImagePicker = useCallback((ref: string | null) => {
-    setImagePickerOpen(false)
-    const resolve = imagePickResolveRef.current
-    imagePickResolveRef.current = null
-    resolve?.(ref)
-  }, [])
-
   useEffect(() => {
     if (!canWrite && viewMode !== 'view' && viewMode !== 'presentation') onViewModeChange('view')
   }, [canWrite, viewMode, onViewModeChange])
@@ -184,7 +159,7 @@ export function MarkdownEditor({
           viewMode === 'view'
             ? previewArticleRef.current
             : viewMode === 'rich'
-              ? richEditorRef.current
+              ? (mdxPaneRef.current?.querySelector('.note-mdx-content') as HTMLElement | null)
               : null
         const { exportMarkdownPreviewToPdf } = await loadMarkdownPdfExportModule()
         await exportMarkdownPreviewToPdf({
@@ -258,14 +233,6 @@ export function MarkdownEditor({
         }}
         onExport={(settings) => void runPdfExport(settings)}
       />
-      <MarkdownImagePickerDialog
-        open={imagePickerOpen}
-        docPath={filePath}
-        indexedPaths={indexedPaths}
-        fileSources={fileSources}
-        onClose={() => closeImagePicker(null)}
-        onSelect={(markdownRef) => closeImagePicker(markdownRef)}
-      />
       <header
         className={`z-30 flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-zinc-200 bg-white/95 shadow-sm backdrop-blur-sm dark:border-zinc-800 dark:bg-zinc-950/95 ${
           fillHeight ? 'px-2 py-1.5' : 'sticky top-0 px-3 py-2'
@@ -335,30 +302,10 @@ export function MarkdownEditor({
                     ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
                     : 'text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800'
                 }`}
-                title="Direkt formatieren wie in einem Textprozessor"
+                title="WYSIWYG wie in ET2 Aufgaben-Details (Toolbar, Quelltext-Umschalter)"
               >
                 <SquarePen className="h-3.5 w-3.5" />
                 Bearbeiten
-              </button>
-            )}
-            {canWrite && (
-              <button
-                type="button"
-                role="tab"
-                aria-selected={viewMode === 'edit'}
-                onClick={() => {
-                  setViewHighlightLine(null)
-                  onViewModeChange('edit')
-                }}
-                className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium ${
-                  viewMode === 'edit'
-                    ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
-                    : 'text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800'
-                }`}
-                title="Markdown-Quelltext mit Toolbar"
-              >
-                <Pencil className="h-3.5 w-3.5" />
-                Quelltext
               </button>
             )}
           </div>
@@ -438,21 +385,13 @@ export function MarkdownEditor({
         )}
         {!error && canWrite && viewMode === 'view' && (
           <p className="mx-auto max-w-3xl shrink-0 border-b border-zinc-200 bg-zinc-50 px-4 py-1.5 text-center text-[11px] leading-snug text-zinc-600 dark:border-zinc-800 dark:bg-zinc-900/80 dark:text-zinc-300">
-            Nur Lesen. <span className="font-medium">Doppelklick</span>, Tab{' '}
-            <span className="font-medium">Bearbeiten</span> oder{' '}
-            <span className="font-medium">Quelltext</span>.
+            Nur Lesen. <span className="font-medium">Doppelklick</span> oder Tab{' '}
+            <span className="font-medium">Bearbeiten</span>.
           </p>
         )}
         {!error && canWrite && viewMode === 'rich' && (
           <p className="mx-auto max-w-3xl shrink-0 border-b border-sky-200/80 bg-sky-50/90 px-4 py-1.5 text-center text-[11px] leading-snug text-sky-950 dark:border-sky-900 dark:bg-sky-950/50 dark:text-sky-100">
-            Direkt tippen und formatieren — Toolbar oben. Tab{' '}
-            <span className="font-medium">Quelltext</span> für Roh-Markdown.
-          </p>
-        )}
-        {!error && canWrite && viewMode === 'edit' && (
-          <p className="mx-auto max-w-3xl shrink-0 border-b border-zinc-200 bg-zinc-50 px-4 py-1.5 text-center text-[11px] leading-snug text-zinc-600 dark:border-zinc-800 dark:bg-zinc-900/80 dark:text-zinc-300">
-            Markdown-Quelltext — Toolbar formatiert die Auswahl. Tab{' '}
-            <span className="font-medium">Vorschau</span> zum Lesen.
+            WYSIWYG wie ET2 — Toolbar oben, Quelltext über Umschalter in der Toolbar.
           </p>
         )}
         {!error && !canWrite && !loading && viewMode === 'view' && (
@@ -461,27 +400,20 @@ export function MarkdownEditor({
           </p>
         )}
         {viewMode === 'view' && previewPane}
-        {viewMode === 'edit' && canWrite && (
-          <div className="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col px-3 py-2">
-            <MarkdownTextareaWithToolbar
-              value={content}
+        {viewMode === 'rich' && canWrite && (
+          <div
+            ref={mdxPaneRef}
+            className="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col overflow-hidden px-3 py-2"
+            style={{ colorScheme: 'light' }}
+          >
+            <NoteMarkdownEditor
+              key={filePath}
+              markdown={content}
               onChange={onChange}
-              disabled={!canWrite}
-              placeholder="Markdown…"
-              stickyToolbar
-              onPickImage={canPickWorkspaceImages ? pickMarkdownImageRef : undefined}
+              className="note-mdx-editor et2-detail-mdx-editor min-h-0 flex-1"
+              contentEditableClassName="note-mdx-content min-h-[16rem] px-2 py-2 text-[15px] leading-relaxed outline-none"
             />
           </div>
-        )}
-        {viewMode === 'rich' && canWrite && (
-          <MarkdownRichDocumentEditor
-            content={content}
-            onChange={onChange}
-            filePath={filePath}
-            fileSources={fileSources}
-            editorRef={richEditorRef}
-            onPickImage={canPickWorkspaceImages ? pickMarkdownImageRef : undefined}
-          />
         )}
         {viewMode === 'presentation' && !error && (
           <MarkdownPresentation

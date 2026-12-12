@@ -22,6 +22,7 @@ export interface ScheduledSubtreeSlot {
   end: Date
   allDay: boolean
   treePath: string
+  extraDescription?: string
 }
 
 export type SubtreeScheduleWarningReason = 'no_anchor_in_subtree'
@@ -35,6 +36,21 @@ export interface SubtreeScheduleWarning {
 interface PreorderEntry {
   task: TaskCalendarSubtreeNode
   path: string[]
+}
+
+interface MutableSlot {
+  start: Date
+  end: Date
+  allDay: boolean
+  extraDescription?: string
+}
+
+interface LayoutContext {
+  byId: Map<string, TaskCalendarSubtreeNode>
+  byParent: Map<string | null, TaskCalendarSubtreeNode[]>
+  slotById: Map<string, MutableSlot>
+  skipCancelled: boolean
+  skipped: SkippedCalendarTask[]
 }
 
 function fixedAnchorStart(task: TaskCalendarSubtreeNode): Date | null {
@@ -75,7 +91,6 @@ function collectDescendantIds(rootId: string, byParent: Map<string | null, TaskC
   return out
 }
 
-/** Root + all descendants in preorder (parent before children, siblings by `order`). */
 function flattenPreorder(
   rootId: string,
   byParent: Map<string | null, TaskCalendarSubtreeNode[]>,
@@ -94,7 +109,7 @@ function flattenPreorder(
   return out
 }
 
-/** Cursor after an event ends (next node in preorder without fixed start). */
+/** Cursor after an event ends. */
 export function cursorAfterEvent(start: Date, end: Date, allDay: boolean): Date {
   if (allDay) {
     const next = new Date(start.getTime())
@@ -105,22 +120,172 @@ export function cursorAfterEvent(start: Date, end: Date, allDay: boolean): Date 
   return new Date(end.getTime())
 }
 
-function eventEnd(start: Date, task: TaskCalendarSubtreeNode, allDay: boolean): Date {
-  if (allDay) {
-    const end = new Date(start.getTime())
-    end.setDate(end.getDate() + 1)
-    return end
-  }
-  return new Date(start.getTime() + effortToDurationMs(task.effort, task.effortUnit))
+/** Effort duration; missing/zero effort is 0 (not the 1h map default). */
+export function explicitDurationMs(task: Pick<TaskCalendarSubtreeNode, 'effort' | 'effortUnit'>): number {
+  const e = task.effort ?? 0
+  if (e <= 0) return 0
+  return effortToDurationMs(e, task.effortUnit)
 }
 
 function resolveAllDay(start: Date, hasFixed: boolean): boolean {
   return hasFixed && isDateOnlyDue(start)
 }
 
+function leafEnd(start: Date, task: TaskCalendarSubtreeNode, allDay: boolean): Date {
+  if (allDay) {
+    const end = new Date(start.getTime())
+    end.setDate(end.getDate() + 1)
+    return end
+  }
+  const dur = explicitDurationMs(task)
+  return dur > 0 ? new Date(start.getTime() + dur) : new Date(start.getTime())
+}
+
+function noteForContained(task: TaskCalendarSubtreeNode): string {
+  const title = task.title?.trim() || task.id
+  const body = task.body?.trim()
+  return body ? `${title}\n${body}` : title
+}
+
+function attachContained(
+  pending: TaskCalendarSubtreeNode[],
+  host: TaskCalendarSubtreeNode,
+  ctx: LayoutContext,
+) {
+  const hostSlot = ctx.slotById.get(host.id)
+  if (!hostSlot || pending.length === 0) return
+  const extra = pending.map(noteForContained).join('\n\n')
+  hostSlot.extraDescription = [hostSlot.extraDescription, extra].filter(Boolean).join('\n\n')
+  for (const p of pending) {
+    ctx.slotById.set(p.id, {
+      start: new Date(hostSlot.start.getTime()),
+      end: new Date(hostSlot.end.getTime()),
+      allDay: hostSlot.allDay,
+    })
+  }
+}
+
+function placeAnchorLeaf(task: TaskCalendarSubtreeNode, ctx: LayoutContext) {
+  const fixed = fixedAnchorStart(task)
+  if (!fixed) return
+  const allDay = resolveAllDay(fixed, true)
+  ctx.slotById.set(task.id, {
+    start: fixed,
+    end: leafEnd(fixed, task, allDay),
+    allDay,
+  })
+}
+
+function packSiblings(children: TaskCalendarSubtreeNode[], ctx: LayoutContext) {
+  const items = children.filter((c) => !(ctx.skipCancelled && c.status === 'cancelled'))
+  if (items.length === 0) return
+
+  let lastPlaced = -1
+  for (let i = 0; i < items.length; i++) {
+    if (ctx.slotById.has(items[i]!.id)) lastPlaced = i
+  }
+  if (lastPlaced < 0) return
+
+  let cursorStart = ctx.slotById.get(items[lastPlaced]!.id)!.start
+  let pending: TaskCalendarSubtreeNode[] = []
+
+  for (let i = lastPlaced - 1; i >= 0; i--) {
+    const c = items[i]!
+    const existing = ctx.slotById.get(c.id)
+    if (existing) {
+      if (pending.length) {
+        const host = items[i + 1]
+        if (host) attachContained(pending, host, ctx)
+        pending = []
+      }
+      cursorStart = existing.start
+      continue
+    }
+
+    const dur = explicitDurationMs(c)
+    if (dur > 0) {
+      const end = new Date(cursorStart.getTime())
+      const start = new Date(end.getTime() - dur)
+      ctx.slotById.set(c.id, { start, end, allDay: false })
+      attachContained(pending, c, ctx)
+      pending = []
+      cursorStart = start
+    } else {
+      pending.unshift(c)
+    }
+  }
+
+  if (pending.length) {
+    attachContained(pending, items[lastPlaced]!, ctx)
+  }
+
+  const lastSlot = ctx.slotById.get(items[lastPlaced]!.id)
+  if (!lastSlot) return
+  let forwardCursor = cursorAfterEvent(lastSlot.start, lastSlot.end, lastSlot.allDay)
+  for (let i = lastPlaced + 1; i < items.length; i++) {
+    const c = items[i]!
+    const existing = ctx.slotById.get(c.id)
+    if (existing) {
+      forwardCursor = cursorAfterEvent(existing.start, existing.end, existing.allDay)
+      continue
+    }
+    const dur = explicitDurationMs(c)
+    const start = new Date(forwardCursor.getTime())
+    const end = dur > 0 ? new Date(start.getTime() + dur) : new Date(start.getTime())
+    ctx.slotById.set(c.id, { start, end, allDay: false })
+    forwardCursor = cursorAfterEvent(start, end, false)
+  }
+}
+
+function envelopeParent(task: TaskCalendarSubtreeNode, children: TaskCalendarSubtreeNode[], ctx: LayoutContext) {
+  const childSlots = children
+    .map((c) => ctx.slotById.get(c.id))
+    .filter((s): s is MutableSlot => Boolean(s))
+  if (childSlots.length === 0) {
+    placeAnchorLeaf(task, ctx)
+    return
+  }
+  const start = new Date(Math.min(...childSlots.map((s) => s.start.getTime())))
+  const end = new Date(Math.max(...childSlots.map((s) => s.end.getTime())))
+  const allDay = childSlots.every((s) => s.allDay) && isDateOnlyDue(start)
+  const fixed = fixedAnchorStart(task)
+  if (fixed) {
+    const ownAllDay = resolveAllDay(fixed, true)
+    const ownEnd = leafEnd(fixed, task, ownAllDay)
+    ctx.slotById.set(task.id, {
+      start: fixed,
+      end: ownEnd.getTime() > end.getTime() ? ownEnd : end,
+      allDay: ownAllDay,
+    })
+    return
+  }
+  ctx.slotById.set(task.id, { start, end, allDay })
+}
+
+function layoutNode(taskId: string, ctx: LayoutContext) {
+  const task = ctx.byId.get(taskId)
+  if (!task) return
+  if (ctx.skipCancelled && task.status === 'cancelled') {
+    ctx.skipped.push({ skipped: true, taskId: task.id, reason: 'cancelled' })
+    return
+  }
+
+  const children = ctx.byParent.get(taskId) ?? []
+  for (const child of children) layoutNode(child.id, ctx)
+
+  if (children.length > 0) {
+    packSiblings(children, ctx)
+    envelopeParent(task, children, ctx)
+    return
+  }
+
+  placeAnchorLeaf(task, ctx)
+}
+
 /**
- * Schedule root + entire descendant subtree in preorder: anchors keep due/reminder times;
- * other nodes chain gaplessly after the previous slot (duration from effort, default 1 h).
+ * Bottom-up subtree schedule: anchors keep due/reminder times; earlier siblings
+ * pack backward by effort; zero-effort nodes sit inside the next effort slot.
+ * Parents span min child start … max child end.
  */
 export function scheduleSubtreeSlots(
   rootId: string,
@@ -133,30 +298,29 @@ export function scheduleSubtreeSlots(
   const preorder = flattenPreorder(rootId, byParent, byId, inSubtree)
   const skipped: SkippedCalendarTask[] = []
   const warnings: SubtreeScheduleWarning[] = []
-  const skipCancelled = options.skipCancelled !== false
-  const fallbackNow = options.now ?? new Date()
-  let cursor: Date | null = null
+
+  const ctx: LayoutContext = {
+    byId,
+    byParent,
+    slotById: new Map(),
+    skipCancelled: options.skipCancelled !== false,
+    skipped,
+  }
+
+  if (byId.get(rootId)) layoutNode(rootId, ctx)
+
   const slots: ScheduledSubtreeSlot[] = []
-
   for (const { task, path } of preorder) {
-    if (skipCancelled && task.status === 'cancelled') {
-      skipped.push({ skipped: true, taskId: task.id, reason: 'cancelled' })
-      continue
-    }
-
-    const fixed = fixedAnchorStart(task)
-    const allDay = fixed ? resolveAllDay(fixed, true) : false
-    const start = fixed ? fixed : new Date((cursor ?? fallbackNow).getTime())
-    const end = eventEnd(start, task, allDay)
-
+    const slot = ctx.slotById.get(task.id)
+    if (!slot) continue
     slots.push({
       task,
-      start,
-      end,
-      allDay,
+      start: slot.start,
+      end: slot.end,
+      allDay: slot.allDay,
       treePath: path.join(' › '),
+      extraDescription: slot.extraDescription,
     })
-    cursor = cursorAfterEvent(start, end, allDay)
   }
 
   return { slots, skipped, warnings }
@@ -180,15 +344,20 @@ export function mapSubtreeToCalendarEvents(
   skipped: SkippedCalendarTask[]
   warnings: SubtreeScheduleWarning[]
 } {
-  const { slots, skipped, warnings } = scheduleSubtreeSlots(rootId, tasks, options)
+  const mapOpts: TaskCalendarMapOptions = {
+    ...options,
+    allowWithoutDueDate: true,
+  }
+  const { slots, skipped, warnings } = scheduleSubtreeSlots(rootId, tasks, mapOpts)
   const events: MappedCalendarEvent[] = []
   for (const slot of slots) {
     const r = mapTaskToCalendarEvent(slot.task, {
-      ...options,
+      ...mapOpts,
       scheduledStart: slot.start,
       scheduledEnd: slot.end,
       scheduledAllDay: slot.allDay,
       treePath: slot.treePath,
+      extraDescription: slot.extraDescription,
     })
     if ('skipped' in r && r.skipped) skipped.push(r)
     else events.push(r as MappedCalendarEvent)

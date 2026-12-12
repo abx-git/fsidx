@@ -1,11 +1,19 @@
 import { Loader2, ListTodo, Pencil } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import type { Et2TaskSummary } from '../../types/et2-task'
 import type { FileSourceStore } from '../../lib/file-sources'
 import type { Et2EffortUnit, Et2TaskStatus } from '../../types/et2-tasks-bundle'
 import { Et2TaskList } from './Et2TaskList'
 import { Et2TaskListHelp } from './Et2TaskListHelp'
 import { Et2TaskDetailForm } from './Et2TaskDetailForm'
+import { Et2TaskCalendarExportControl } from './Et2TaskCalendarExportControl'
+import {
+  exportSingleTaskCalendar,
+  isGoogleCalendarSignedIn,
+  safeIcsFileName,
+  taskHasSchedulableDate,
+  taskSummaryToCalendarSource,
+} from '../../lib/et2/task-calendar-export'
 
 interface TskDetailPanelProps {
   tskPath: string
@@ -108,6 +116,31 @@ export function TskDetailPanel({
 }: TskDetailPanelProps) {
   const [detailExpanded, setDetailExpanded] = useState(false)
 
+  const handleExportTaskToCalendar = useCallback(
+    async (task: Et2TaskSummary) => {
+      const source = taskSummaryToCalendarSource(task, tskPath)
+      const allowWithoutDueDate = !taskHasSchedulableDate(source)
+      if (
+        allowWithoutDueDate &&
+        !window.confirm('Termin ohne Fälligkeitsdatum anlegen? Es wird die aktuelle Zeit als Start verwendet.')
+      ) {
+        return
+      }
+      const target = isGoogleCalendarSignedIn() ? 'google' : 'ics'
+      try {
+        const r = await exportSingleTaskCalendar(source, target, {
+          allowWithoutDueDate: allowWithoutDueDate || undefined,
+          fileName: `fsidx-${task.taskId}.ics`,
+        })
+        if (!r.ok) window.alert(r.message ?? 'Export fehlgeschlagen.')
+        else if (r.htmlLink) window.open(r.htmlLink, '_blank', 'noopener,noreferrer')
+      } catch (err) {
+        window.alert(err instanceof Error ? err.message : 'Kalender-Export fehlgeschlagen.')
+      }
+    },
+    [tskPath],
+  )
+
   useEffect(() => {
     setDetailExpanded(false)
   }, [tskPath])
@@ -131,6 +164,12 @@ export function TskDetailPanel({
           </p>
           <div className="flex shrink-0 items-center gap-1">
             <Et2TaskListHelp canWrite={canWrite} />
+            <Et2TaskCalendarExportControl
+              mode="bulk"
+              tasks={tasks.map((t) => taskSummaryToCalendarSource(t, tskPath))}
+              icsFileName={safeIcsFileName(fileName)}
+              disabled={loading || tasks.length === 0}
+            />
             {canWrite && onRenameTskFile && (
               <button
                 type="button"
@@ -190,6 +229,7 @@ export function TskDetailPanel({
             onInlineTitleChange={onTitleChange}
             titleFocusTick={titleFocusTick}
             onOpenTaskDetail={() => setDetailExpanded(true)}
+            onExportTaskToCalendar={(task) => void handleExportTaskToCalendar(task)}
           />
         )}
       </div>
@@ -261,6 +301,7 @@ export function TskDetailPanel({
               hideTitleField
               assetDocPath={tskPath}
               fileSources={fileSources}
+              tskPath={tskPath}
             />
           </>
         )}

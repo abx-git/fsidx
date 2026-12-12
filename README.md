@@ -96,6 +96,8 @@ Der **aktuelle Ordner** ist der Scope: Baum links zeigt nur diesen Teilbaum (z.�
 
 Mit **Schreibzugriff** legst du **Ordner**, **Markdown**, **draw.io**, **E2-Board**, **Web-Link** und **`.tsk.json`** an (Toolbar „Anlegen“). Eine `.tsk.json` in der Mitte auswählen → rechts **Baumliste** (ein-/ausklappen, Unterkarte, Löschen) und **Karten-Details** wie in ET2: Titel, Beschreibung, Status, Tags, Fälligkeit, Link, Befehl, Aufwand. **Unteraufgaben** per `parentId` in derselben Datei.
 
+**Kalender-Export:** Pro Aufgabe bzw. für die ganze `.tsk.json` → **In Google Kalender exportieren** (OAuth im Browser, Scope `calendar.events`) oder **ICS herunterladen** ohne Anmeldung. Optional beim Build: `VITE_GOOGLE_OAUTH_CLIENT_ID` (OAuth-Client „Web“ mit passender Origin, z. B. `http://127.0.0.1:3847` und die GitHub-Pages-URL).
+
 ### Verschlüsselter Tresor (Vault)
 
 Ordner-Typ **Tresor** (Toolbar „Anlegen“ → Tresor): gleiche Krypto wie [x-be.de/vault](https://www.x-be.de/vault/) — **AES-GCM-256**, Datei- und Ordnernamen als Base64URL, PBKDF2 (250 000, Salt `encrypted-vault-v1-salt`).

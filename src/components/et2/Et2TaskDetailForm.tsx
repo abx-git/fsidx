@@ -21,6 +21,8 @@ import { formatTaskIdForDisplay } from '../../lib/et2/task-id'
 import { DEFAULT_COMPLETED_TAG } from '../../lib/et2/task-tags'
 import type { Et2TaskSummary } from '../../types/et2-task'
 import type { FileSourceStore } from '../../lib/file-sources'
+import { editorFieldsToCalendarSource } from '../../lib/et2/task-calendar-export'
+import { Et2TaskCalendarExportControl } from './Et2TaskCalendarExportControl'
 
 const fieldClass =
   'w-full rounded border border-zinc-300 bg-white px-1.5 py-0.5 text-xs dark:border-zinc-600 dark:bg-zinc-950'
@@ -55,6 +57,8 @@ interface Et2TaskDetailFormProps {
   hideTitleField?: boolean
   assetDocPath?: string
   fileSources?: FileSourceStore | null
+  /** Pfad der `.tsk.json` für Kalender-Export (Beschreibung / UID). */
+  tskPath?: string
 }
 
 function CollapsibleBlock({
@@ -117,6 +121,7 @@ export function Et2TaskDetailForm({
   hideTitleField = false,
   assetDocPath,
   fileSources = null,
+  tskPath = '',
 }: Et2TaskDetailFormProps) {
   const [tagDraft, setTagDraft] = useState('')
   const [idCopied, setIdCopied] = useState(false)
@@ -136,6 +141,24 @@ export function Et2TaskDetailForm({
   }
 
   const done = isTaskMarkedDone({ tags, status })
+  const calendarTask = tskPath
+    ? editorFieldsToCalendarSource(
+        taskId,
+        {
+          title,
+          body,
+          status,
+          tags,
+          dueDate,
+          reminderDate,
+          link,
+          effort,
+          effortUnit,
+        },
+        tskPath,
+      )
+    : null
+  const showCalendarExport = Boolean(calendarTask)
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-2 py-1.5">
@@ -167,14 +190,22 @@ export function Et2TaskDetailForm({
             </option>
           ))}
         </select>
+        {showCalendarExport && calendarTask && (
+          <Et2TaskCalendarExportControl
+            mode="single"
+            tasks={[calendarTask]}
+            icsFileName={`fsidx-${taskId}.ics`}
+            compact
+          />
+        )}
         <button
           type="button"
           disabled={!canWrite}
-          className={`ml-auto inline-flex h-6 shrink-0 items-center gap-0.5 rounded border px-1.5 text-[10px] font-medium ${
+          className={`inline-flex h-6 shrink-0 items-center gap-0.5 rounded border px-1.5 text-[10px] font-medium ${
             done
               ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
               : 'border-zinc-200 bg-white text-zinc-600'
-          }`}
+          } ${showCalendarExport ? '' : 'ml-auto'}`}
           aria-pressed={done}
           onClick={() => {
             const nextDone = !done

@@ -4,7 +4,7 @@ import gitWorkflowExampleJson from './examples/spickzettel.json?raw'
 
 const JSON_MIME = 'application/json'
 
-const SPICKZETTEL_PICKER_TYPES: FilePickerAcceptType[] = [
+const SPICKZETTEL_PICKER_TYPES: OpenFilePickerAcceptType[] = [
   {
     description: 'Spickzettel JSON',
     accept: {

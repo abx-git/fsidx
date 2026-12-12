@@ -109,9 +109,10 @@ export function Et2TaskCalendarExportControl({
               window.alert(r.message ?? 'Export fehlgeschlagen.')
               return
             }
+            if (r.message) window.alert(r.message)
             setStatus(
               r.created && r.created > 1
-                ? `${r.created} Termine im Teilbaum angelegt.`
+                ? `${r.created} Termine im Teilbaum angelegt${r.message ? ' (mit Hinweisen)' : ''}.`
                 : r.htmlLink
                   ? 'In Google Kalender angelegt.'
                   : 'Exportiert.',
@@ -138,9 +139,10 @@ export function Et2TaskCalendarExportControl({
             window.alert(r.message ?? 'Export fehlgeschlagen.')
             return
           }
+          if (r.message) window.alert(r.message)
           setStatus(
             r.created && r.created > 1
-              ? `${r.created} Termine als ICS (Teilbaum).`
+              ? `${r.created} Termine als ICS (Teilbaum)${r.message ? ' (mit Hinweisen)' : ''}.`
               : 'ICS heruntergeladen.',
           )
         } else {

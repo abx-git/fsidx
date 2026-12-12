@@ -1,7 +1,11 @@
 import type { Et2TaskSummary } from '../../types/et2-task'
 import type { TaskCalendarSource, TaskCalendarMapOptions } from './task-calendar-map'
 import { mapTaskToCalendarEvent, mapTasksToCalendarEvents } from './task-calendar-map'
-import { downloadSingleTaskAsIcs, downloadTasksAsIcs } from './task-to-ics'
+import {
+  mapSubtreeToCalendarEvents,
+  type TaskCalendarSubtreeNode,
+} from './task-calendar-subtree'
+import { downloadMappedEventsAsIcs, downloadSingleTaskAsIcs, downloadTasksAsIcs } from './task-to-ics'
 import {
   defaultCalendarId,
   insertGoogleCalendarEvent,
@@ -31,6 +35,17 @@ export function taskSummaryToCalendarSource(
     effortUnit: task.effortUnit,
     fsidxPath,
   }
+}
+
+export function summariesToSubtreeNodes(
+  tasks: Et2TaskSummary[],
+  tskPath: string,
+): TaskCalendarSubtreeNode[] {
+  return tasks.map((task) => ({
+    ...taskSummaryToCalendarSource(task, tskPath),
+    parentId: task.parentId ?? null,
+    order: task.order,
+  }))
 }
 
 export function editorFieldsToCalendarSource(
@@ -99,9 +114,51 @@ export async function exportTasksToGoogleCalendar(
 export async function exportSingleTaskCalendar(
   task: TaskCalendarSource,
   target: CalendarExportTarget,
-  options: TaskCalendarMapOptions & { calendarId?: string; fileName?: string },
-): Promise<{ ok: boolean; message?: string; htmlLink?: string }> {
+  options: TaskCalendarMapOptions & {
+    calendarId?: string
+    fileName?: string
+    exportSubtree?: boolean
+    subtreeTasks?: TaskCalendarSubtreeNode[]
+    subtreeRootId?: string
+  },
+): Promise<{ ok: boolean; message?: string; htmlLink?: string; created?: number }> {
   const mapOpts = { ...options }
+  const useSubtree =
+    options.exportSubtree &&
+    options.subtreeRootId &&
+    options.subtreeTasks &&
+    options.subtreeTasks.length > 0
+
+  if (useSubtree) {
+    const { events, skipped } = mapSubtreeToCalendarEvents(
+      options.subtreeRootId!,
+      options.subtreeTasks!,
+      mapOpts,
+    )
+    if (events.length === 0) {
+      return {
+        ok: false,
+        message:
+          skipped.some((s) => s.reason === 'no_schedulable_date')
+            ? 'Kein planbares Datum im Teilbaum.'
+            : 'Keine exportierbaren Aufgaben im Teilbaum.',
+      }
+    }
+    if (target === 'ics') {
+      const name = options.fileName ?? `fsidx-${task.id}-teilbaum.ics`
+      downloadMappedEventsAsIcs(events, name)
+      return { ok: true, created: events.length }
+    }
+    const calendars = await loadWritableCalendars()
+    const calId = options.calendarId ?? defaultCalendarId(calendars)
+    const links: string[] = []
+    for (const ev of events) {
+      const created = await insertGoogleCalendarEvent(calId, ev.google)
+      if (created.htmlLink) links.push(created.htmlLink)
+    }
+    return { ok: true, htmlLink: links[0], created: events.length }
+  }
+
   const r = mapTaskToCalendarEvent(task, mapOpts)
   if ('skipped' in r && r.skipped) {
     if (r.reason === 'cancelled') {
@@ -113,13 +170,13 @@ export async function exportSingleTaskCalendar(
   if (target === 'ics') {
     const name = options.fileName ?? `fsidx-${task.id}.ics`
     downloadSingleTaskAsIcs(task, name, mapOpts)
-    return { ok: true }
+    return { ok: true, created: 1 }
   }
 
   const calendars = await loadWritableCalendars()
   const calId = options.calendarId ?? defaultCalendarId(calendars)
   const created = await insertGoogleCalendarEvent(calId, r.google)
-  return { ok: true, htmlLink: created.htmlLink }
+  return { ok: true, htmlLink: created.htmlLink, created: 1 }
 }
 
 export function exportTasksAsIcsFile(

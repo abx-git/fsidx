@@ -21,7 +21,7 @@ import { formatTaskIdForDisplay } from '../../lib/et2/task-id'
 import { DEFAULT_COMPLETED_TAG } from '../../lib/et2/task-tags'
 import type { Et2TaskSummary } from '../../types/et2-task'
 import type { FileSourceStore } from '../../lib/file-sources'
-import { editorFieldsToCalendarSource } from '../../lib/et2/task-calendar-export'
+import { editorFieldsToCalendarSource, summariesToSubtreeNodes } from '../../lib/et2/task-calendar-export'
 import { Et2TaskCalendarExportControl } from './Et2TaskCalendarExportControl'
 
 const fieldClass =
@@ -196,6 +196,8 @@ export function Et2TaskDetailForm({
             tasks={[calendarTask]}
             icsFileName={`fsidx-${taskId}.ics`}
             compact
+            subtreeTasks={tskPath ? summariesToSubtreeNodes(allTasks, tskPath) : undefined}
+            subtreeRootId={taskId}
           />
         )}
         <button

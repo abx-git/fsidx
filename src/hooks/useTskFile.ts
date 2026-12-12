@@ -37,6 +37,7 @@ export function useTskFile(tskPath: string | null, fileSources: FileSourceStore 
           title: humanTaskTitle(t.title, t.body ?? '', t.id),
           body: t.body,
           parentId: t.parentId,
+          order: t.order,
           status: t.status,
           depth: t.depth,
           kind: t.kind,

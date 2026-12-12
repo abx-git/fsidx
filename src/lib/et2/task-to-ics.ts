@@ -69,6 +69,11 @@ export function buildIcsCalendar(events: MappedCalendarEvent[], dtStamp = new Da
   ].join('\r\n')
 }
 
+export function downloadMappedEventsAsIcs(events: MappedCalendarEvent[], fileName: string): void {
+  if (events.length === 0) return
+  downloadTextFile(buildIcsCalendar(events), fileName, 'text/calendar;charset=utf-8')
+}
+
 export function downloadTasksAsIcs(
   tasks: TaskCalendarSource[],
   fileName: string,

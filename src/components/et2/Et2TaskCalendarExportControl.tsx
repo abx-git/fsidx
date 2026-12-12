@@ -16,6 +16,7 @@ import {
   type GoogleCalendarListEntry,
 } from '../../lib/et2/google-calendar-events'
 import { ensureGoogleCalendarAccessToken } from '../../lib/et2/google-calendar-oauth'
+import type { TaskCalendarSubtreeNode } from '../../lib/et2/task-calendar-subtree'
 
 type ExportMode = 'single' | 'bulk'
 
@@ -25,6 +26,9 @@ interface Props {
   icsFileName: string
   compact?: boolean
   disabled?: boolean
+  /** Full bundle for „Teilbaum exportieren“. */
+  subtreeTasks?: TaskCalendarSubtreeNode[]
+  subtreeRootId?: string | null
 }
 
 export function Et2TaskCalendarExportControl({
@@ -33,8 +37,11 @@ export function Et2TaskCalendarExportControl({
   icsFileName,
   compact = false,
   disabled = false,
+  subtreeTasks,
+  subtreeRootId = null,
 }: Props) {
   const [menuOpen, setMenuOpen] = useState(false)
+  const [exportSubtree, setExportSubtree] = useState(false)
   const [busy, setBusy] = useState(false)
   const [signedIn, setSignedIn] = useState(() => isGoogleCalendarSignedIn())
   const [googleAvailable, setGoogleAvailable] = useState(() => canUseGoogleCalendarExport())
@@ -90,12 +97,25 @@ export function Et2TaskCalendarExportControl({
           const list = calendars.length > 0 ? calendars : await ensureCalendars()
           const cal = calendarId || defaultCalendarId(list)
           if (mode === 'single' && tasks.length === 1) {
-            const r = await exportSingleTaskCalendar(tasks[0], 'google', { ...mapOpts, calendarId: cal })
+            const r = await exportSingleTaskCalendar(tasks[0], 'google', {
+              ...mapOpts,
+              calendarId: cal,
+              exportSubtree: exportSubtree && Boolean(subtreeRootId),
+              subtreeTasks: exportSubtree ? subtreeTasks : undefined,
+              subtreeRootId: exportSubtree ? (subtreeRootId ?? undefined) : undefined,
+              fileName: exportSubtree ? icsFileName.replace(/\.ics$/, '-teilbaum.ics') : icsFileName,
+            })
             if (!r.ok) {
               window.alert(r.message ?? 'Export fehlgeschlagen.')
               return
             }
-            setStatus(r.htmlLink ? 'In Google Kalender angelegt.' : 'Exportiert.')
+            setStatus(
+              r.created && r.created > 1
+                ? `${r.created} Termine im Teilbaum angelegt.`
+                : r.htmlLink
+                  ? 'In Google Kalender angelegt.'
+                  : 'Exportiert.',
+            )
           } else {
             const r = await exportTasksToGoogleCalendar(tasks, cal, mapOpts)
             if (r.created === 0) {
@@ -105,12 +125,24 @@ export function Et2TaskCalendarExportControl({
             setStatus(`${r.created} Termin(e) angelegt${r.skipped ? `, ${r.skipped} übersprungen` : ''}.`)
           }
         } else if (mode === 'single' && tasks.length === 1) {
-          const r = await exportSingleTaskCalendar(tasks[0], 'ics', { ...mapOpts, fileName: icsFileName })
+          const r = await exportSingleTaskCalendar(tasks[0], 'ics', {
+            ...mapOpts,
+            fileName: exportSubtree
+              ? icsFileName.replace(/\.ics$/, '-teilbaum.ics')
+              : icsFileName,
+            exportSubtree: exportSubtree && Boolean(subtreeRootId),
+            subtreeTasks: exportSubtree ? subtreeTasks : undefined,
+            subtreeRootId: exportSubtree ? (subtreeRootId ?? undefined) : undefined,
+          })
           if (!r.ok) {
             window.alert(r.message ?? 'Export fehlgeschlagen.')
             return
           }
-          setStatus('ICS heruntergeladen.')
+          setStatus(
+            r.created && r.created > 1
+              ? `${r.created} Termine als ICS (Teilbaum).`
+              : 'ICS heruntergeladen.',
+          )
         } else {
           const r = exportTasksAsIcsFile(tasks, icsFileName, mapOpts)
           if (r.downloaded === 0) {
@@ -136,6 +168,9 @@ export function Et2TaskCalendarExportControl({
       signedIn,
       tasks,
       ensureCalendars,
+      exportSubtree,
+      subtreeRootId,
+      subtreeTasks,
     ],
   )
 
@@ -240,6 +275,16 @@ export function Et2TaskCalendarExportControl({
             >
               Bei Google anmelden…
             </button>
+          )}
+          {mode === 'single' && subtreeTasks && subtreeRootId && (
+            <label className="flex cursor-pointer items-center gap-2 border-t border-b border-zinc-100 px-2.5 py-1.5 text-[10px] dark:border-zinc-800">
+              <input
+                type="checkbox"
+                checked={exportSubtree}
+                onChange={(e) => setExportSubtree(e.target.checked)}
+              />
+              Teilbaum exportieren
+            </label>
           )}
           <button
             type="button"

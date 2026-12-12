@@ -1,6 +1,6 @@
 import type { Et2EffortUnit, Et2TaskStatus } from '../../types/et2-tasks-bundle'
-import { getEffortUnit } from './task-effort'
 import { isDateOnlyDue, parseIsoDate } from './task-datetime'
+import { addLocalDays, effortToDurationMs } from './task-calendar-schedule-utils'
 import { et2TaskStatusLabel } from './task-status-labels'
 import { formatEffortDisplay } from './task-effort'
 import { isTaskMarkedDone } from './task-tags'
@@ -63,9 +63,13 @@ export interface TaskCalendarMapOptions {
   allowWithoutDueDate?: boolean
   now?: Date
   timeZone?: string
+  /** Subtree scheduling: precomputed slot. */
+  scheduledStart?: Date
+  scheduledEnd?: Date
+  scheduledAllDay?: boolean
+  /** Breadcrumb e.g. `Parent › Child` in description. */
+  treePath?: string
 }
-
-const DEFAULT_DURATION_MS = 60 * 60 * 1000
 
 function localTimeZone(): string {
   try {
@@ -84,28 +88,8 @@ export function formatLocalDateOnly(d: Date): string {
   return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`
 }
 
-function addLocalDays(d: Date, days: number): Date {
-  const x = new Date(d.getTime())
-  x.setDate(x.getDate() + days)
-  return x
-}
-
-function effortToDurationMs(effort: number | undefined, unit: Et2EffortUnit | undefined): number {
-  const e = effort ?? 0
-  if (e <= 0) return DEFAULT_DURATION_MS
-  const u = getEffortUnit(unit)
-  switch (u) {
-    case 'minutes':
-      return e * 60 * 1000
-    case 'workdays':
-      return e * 8 * 60 * 60 * 1000
-    case 'hours':
-    default:
-      return e * 60 * 60 * 1000
-  }
-}
-
 function pickStartDate(task: TaskCalendarSource, opts: TaskCalendarMapOptions): Date | null {
+  if (opts.scheduledStart) return opts.scheduledStart
   const due = parseIsoDate(task.dueDate)
   if (due) return due
   const rem = parseIsoDate(task.reminderDate)
@@ -124,8 +108,9 @@ function reminderMinutesBefore(start: Date, reminderIso: string | null | undefin
   return Math.round(diffMs / 60_000)
 }
 
-function buildDescription(task: TaskCalendarSource): string {
+function buildDescription(task: TaskCalendarSource, treePath?: string): string {
   const lines: string[] = []
+  if (treePath?.trim()) lines.push(`Teilbaum: ${treePath.trim()}`)
   const body = task.body?.trim()
   if (body) lines.push(body)
   const status = task.status ?? 'open'
@@ -160,9 +145,13 @@ export function mapTaskToCalendarEvent(
   }
 
   const done = isTaskMarkedDone({ tags: task.tags, status: task.status })
-  const allDay = isDateOnlyDue(start)
-  const durationMs = effortToDurationMs(task.effort, task.effortUnit)
-  const endTimed = new Date(start.getTime() + durationMs)
+  const allDay =
+    options.scheduledAllDay !== undefined
+      ? options.scheduledAllDay
+      : isDateOnlyDue(start)
+  const endTimed =
+    options.scheduledEnd ??
+    new Date(start.getTime() + effortToDurationMs(task.effort, task.effortUnit))
 
   const summary =
     done && markDoneAsCancelled ? `[Erledigt] ${task.title || 'Aufgabe'}` : task.title || 'Aufgabe'
@@ -187,7 +176,7 @@ export function mapTaskToCalendarEvent(
 
   const google: GoogleCalendarEventPayload = {
     summary,
-    description: buildDescription(task),
+    description: buildDescription(task, options.treePath),
     status: done && markDoneAsCancelled ? 'cancelled' : 'confirmed',
     transparency: done ? 'transparent' : 'opaque',
     reminders,

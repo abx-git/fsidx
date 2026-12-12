@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
+import { loadFsidxPlugins } from '../plugins/load'
 import { defaultViewerForFile, viewerOptionsForFile } from './file-viewers'
+
+loadFsidxPlugins()
 
 describe('file-viewers html', () => {
   it('defaults to html viewer for .html', () => {
@@ -12,5 +15,11 @@ describe('file-viewers html', () => {
     expect(kinds).toContain('html')
     expect(kinds).toContain('text')
     expect(kinds).toContain('binary')
+  })
+})
+
+describe('file-viewers plugins', () => {
+  it('defaults to spickzettel viewer for .spickzettel.json', () => {
+    expect(defaultViewerForFile('notes/Git.spickzettel.json')).toBe('spickzettel')
   })
 })

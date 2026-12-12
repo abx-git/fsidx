@@ -6,7 +6,12 @@ import { isDrawioPath } from './drawio'
 import { isE2JsonPath } from './e2/e2-board-paths'
 import { isEt2JsonPath } from './et2/et2-board-paths'
 import { isRBaseIndexedPath } from './r-base/r-base-paths'
-import { isSpickzettelJsonPath } from './spickzettel/spickzettel-paths'
+import {
+  getViewerPluginByKind,
+  pluginDefaultViewerKind,
+  pluginViewerMatchesPath,
+  pluginViewerMenuOptions,
+} from '../plugins/registry'
 
 export type FileViewerKind =
   | 'markdown'
@@ -111,7 +116,7 @@ export function viewerOptionsForFile(path: string, ext?: string): ViewerMenuOpti
   if (isE2JsonPath(path)) kinds.add('e2-board')
   if (isEt2JsonPath(path)) kinds.add('et2-board')
   if (isRBaseIndexedPath(path)) kinds.add('r-base')
-  if (isSpickzettelJsonPath(path)) kinds.add('spickzettel')
+  for (const opt of pluginViewerMenuOptions(path)) kinds.add(opt.kind)
   if (DIAGRAM.has(e) || isDrawioPath(path)) kinds.add('diagram')
   if (PDF.has(e)) kinds.add('pdf')
   if (AUDIO.has(e)) kinds.add('audio')
@@ -124,7 +129,7 @@ export function viewerOptionsForFile(path: string, ext?: string): ViewerMenuOpti
     !isLinkJsonPath(path) &&
     !isE2JsonPath(path) &&
     !isEt2JsonPath(path) &&
-    !isSpickzettelJsonPath(path)
+    pluginViewerMatchesPath(path).length === 0
   ) {
     kinds.add('json')
     kinds.add('text')
@@ -155,7 +160,10 @@ export function viewerOptionsForFile(path: string, ext?: string): ViewerMenuOpti
 
   return order
     .filter((k) => kinds.has(k))
-    .map((kind) => ({ kind, label: VIEWER_MENU_LABELS[kind] }))
+    .map((kind) => ({
+      kind,
+      label: getViewerPluginByKind(kind)?.label ?? VIEWER_MENU_LABELS[kind],
+    }))
 }
 
 export function defaultViewerForFile(path: string, ext?: string): FileViewerKind {
@@ -165,7 +173,8 @@ export function defaultViewerForFile(path: string, ext?: string): FileViewerKind
   if (isE2JsonPath(path)) return 'e2-board'
   if (isEt2JsonPath(path)) return 'et2-board'
   if (isRBaseIndexedPath(path)) return 'r-base'
-  if (isSpickzettelJsonPath(path)) return 'spickzettel'
+  const pluginKind = pluginDefaultViewerKind(path)
+  if (pluginKind) return pluginKind
   if (isDrawioPath(path)) return 'diagram'
   if (DIAGRAM.has(e)) return 'diagram'
   if (IMAGE.has(e)) return 'image'

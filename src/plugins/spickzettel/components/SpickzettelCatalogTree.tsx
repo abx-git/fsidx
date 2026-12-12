@@ -10,9 +10,9 @@ import {
   Trash2,
 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
-import type { CatalogFolder, CatalogNode, ProcedureList } from '../../lib/spickzettel/catalog'
-import { isList } from '../../lib/spickzettel/catalog'
-import type { NodePath } from '../../lib/spickzettel/tree'
+import type { CatalogFolder, CatalogNode, ProcedureList } from '../catalog'
+import { isList } from '../catalog'
+import type { NodePath } from '../tree'
 
 const rowBtn =
   'inline-flex shrink-0 items-center justify-center rounded-md border border-transparent p-1 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-800 dark:hover:bg-zinc-800 dark:hover:text-zinc-100'

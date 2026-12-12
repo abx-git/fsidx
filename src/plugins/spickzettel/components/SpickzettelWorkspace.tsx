@@ -1,7 +1,7 @@
 import { Menu } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
-import type { CatalogDocument, ProcedureList } from '../../lib/spickzettel/catalog'
-import { isList } from '../../lib/spickzettel/catalog'
+import type { CatalogDocument, ProcedureList } from '../catalog'
+import { isList } from '../catalog'
 import {
   addChild,
   createFolder,
@@ -13,7 +13,7 @@ import {
   removeNode,
   updateNode,
   type NodePath,
-} from '../../lib/spickzettel/tree'
+} from '../tree'
 import { SpickzettelCatalogTree } from './SpickzettelCatalogTree'
 import { SpickzettelListEditor } from './SpickzettelListEditor'
 import { SpickzettelNameDialog } from './SpickzettelNameDialog'

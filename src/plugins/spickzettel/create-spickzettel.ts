@@ -1,7 +1,7 @@
-import type { RawFileRow } from '../build-manifest'
-import type { FileSourceStore } from '../file-sources'
-import { writeTextToStore } from '../file-sources'
-import { sanitizeNewName } from '../create-workspace'
+import type { RawFileRow } from '../../lib/build-manifest'
+import type { FileSourceStore } from '../../lib/file-sources'
+import { writeTextToStore } from '../../lib/file-sources'
+import { sanitizeNewName } from '../../lib/create-workspace'
 import { newSpickzettelJson } from './spickzettel-template'
 import { pickNewSpickzettelPath, spickzettelFileName } from './spickzettel-paths'
 

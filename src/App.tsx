@@ -97,7 +97,7 @@ import { isE2JsonPath } from './lib/e2/e2-board-paths'
 import { isRBaseIndexedPath } from './lib/r-base/r-base-paths'
 import { useRBaseFile } from './hooks/useRBaseFile'
 import { createE2BoardInScope } from './lib/e2/create-e2-board'
-import { createSpickzettelInScope } from './lib/spickzettel/create-spickzettel'
+import { getCreatePlugins } from './plugins/registry'
 import { openE2EditorTab } from './lib/e2/e2-editor-tab'
 import { subscribeE2Saved } from './lib/e2/e2-save-broadcast'
 import { useE2File } from './hooks/useE2File'
@@ -1699,29 +1699,30 @@ function App() {
     ],
   )
 
-  const handleNewSpickzettel = useCallback(
-    async (parentPath: string) => {
+  const runPluginCreate = useCallback(
+    async (pluginId: string, parentPath: string) => {
+      const create = getCreatePlugins().find((p) => p.id === pluginId)
+      if (!create) return
       if (!fileSources || !canWrite) {
-        window.alert('Spickzettel anlegen: Chrome/Edge mit Schreibzugriff.')
+        window.alert(`${create.label}: Chrome/Edge mit Schreibzugriff.`)
         return
       }
-      const nameInput = window.prompt('Name (ohne Endung):', CREATE_FILENAME_STEM.spickzettel)
-      if (nameInput === null) return
       try {
-        const { row } = await createSpickzettelInScope(
-          fileSources,
+        await create.run({
           parentPath,
-          nameInput.trim() || undefined,
-          indexedPathList,
-        )
-        const newId = registerSidecarFile(row)
-        navigateToPath(parentPath, null)
-        if (newId) {
-          handleSelectEntry(newId)
-          openViewer('spickzettel', row.relativePath, row.name, newId, row.size)
-        }
+          fileSources,
+          indexedPaths: indexedPathList,
+          promptStem: (defaultStem) => window.prompt('Name (ohne Endung):', defaultStem),
+          registerRow: registerSidecarFile,
+          navigateToParent: (p) => navigateToPath(p, null),
+          openCreated: (row, newId, viewerKind) => {
+            if (!newId) return
+            handleSelectEntry(newId)
+            openViewer(viewerKind, row.relativePath, row.name, newId, row.size)
+          },
+        })
       } catch (err) {
-        window.alert(err instanceof Error ? err.message : 'Spickzettel konnte nicht angelegt werden')
+        window.alert(err instanceof Error ? err.message : 'Anlegen fehlgeschlagen')
       }
     },
     [
@@ -1733,6 +1734,18 @@ function App() {
       handleSelectEntry,
       openViewer,
     ],
+  )
+
+  const pluginCreateActions = useMemo(
+    () =>
+      getCreatePlugins().map((p) => ({
+        id: p.id,
+        title: p.title,
+        ariaLabel: p.label,
+        icon: p.icon,
+        onClick: () => void runPluginCreate(p.id, currentPath),
+      })),
+    [runPluginCreate, currentPath],
   )
 
   const handleNewEt2Board = useCallback(
@@ -2674,7 +2687,7 @@ function App() {
       onNewEt2Board={() => void handleNewEt2Board(currentPath)}
       onNewRBase={() => void handleNewRBase(currentPath)}
       onNewDarkmark={() => void handleNewDarkmark(currentPath)}
-      onNewSpickzettel={() => void handleNewSpickzettel(currentPath)}
+      pluginCreateActions={pluginCreateActions}
       onUploadFiles={(files) => void handleUploadFilesToScope(currentPath, files)}
       vaultRoots={workspaceSpecialRoots.vaultRoots}
       rbaseRoots={workspaceSpecialRoots.rbaseRoots}

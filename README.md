@@ -82,7 +82,8 @@ projekt/phase/
 - Lokale **Prozedur- und Befehlslisten** in einer JSON-Datei (Schema: [`spickzettel.v1.schema.json`](public/schemas/spickzettel.v1.schema.json), Format **fsidx-spickzettel-v1**).
 - **Anlegen:** Toolbar „Anlegen“ → Spickzettel-Symbol (`StickyNote`). Dateiname z. B. `Git.spickzettel.json`; alternativ erkennt fsidx auch `spickzettel.json` im Ordner.
 - **Öffnen:** Doppelklick oder Kontextmenü → **Spickzettel (Prozeduren & Befehle)**. Links **Katalogbaum** (Ordner/Listen), rechts **Listeneditor** mit Kommentaren und **Kopieren** per Klick.
-- **Speichern:** Wie andere Dateien über den verbundenen Ordner (File System Access API); Autosave mit kurzer Verzögerung. Kein separates Vite-Projekt — integriert in fsidx unter `src/lib/spickzettel/` und `src/components/spickzettel/`.
+- **Speichern:** Wie andere Dateien über den verbundenen Ordner (File System Access API); Autosave mit kurzer Verzögerung.
+- **Plugin:** Built-in-Modul unter `src/plugins/spickzettel/`, registriert in `loadFsidxPlugins()` (siehe [`docs/plugins.md`](docs/plugins.md)). **Kein** eigenes npm-Paket oder Extra-Build.
 
 ### E2 Domänenmodell (`*.e2.json`)
 

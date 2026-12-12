@@ -7,10 +7,18 @@ import {
   Link2,
   PenLine,
   Shield,
-  StickyNote,
 } from 'lucide-react'
 import { DarkmarkIcon } from './icons/DarkmarkIcon'
+import type { LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
+
+export type PluginCreateAction = {
+  id: string
+  title: string
+  ariaLabel: string
+  icon: LucideIcon
+  onClick: () => void
+}
 
 interface ScopeCreateActionsProps {
   canWrite: boolean
@@ -24,7 +32,7 @@ interface ScopeCreateActionsProps {
   onNewVaultFolder?: () => void
   onNewRBase?: () => void
   onNewDarkmark?: () => void
-  onNewSpickzettel?: () => void
+  pluginCreateActions?: PluginCreateAction[]
   compact?: boolean
   /** Optional extra chips after Markdown (e.g. header “Neue Aufgaben-Datei”). */
   extra?: ReactNode
@@ -42,7 +50,7 @@ export function ScopeCreateActions({
   onNewVaultFolder,
   onNewRBase,
   onNewDarkmark,
-  onNewSpickzettel,
+  pluginCreateActions = [],
   compact,
   extra,
 }: ScopeCreateActionsProps) {
@@ -136,18 +144,22 @@ export function ScopeCreateActions({
           <DarkmarkIcon className="h-4 w-4" />
         </button>
       )}
-      {onNewSpickzettel && (
-        <button
-          type="button"
-          disabled={!canWrite}
-          onClick={onNewSpickzettel}
-          className={iconBtn}
-          title="Neue Spickzettel-Datei (*.spickzettel.json)"
-          aria-label="Spickzettel anlegen"
-        >
-          <StickyNote className="h-4 w-4" />
-        </button>
-      )}
+      {pluginCreateActions.map((action) => {
+        const Icon = action.icon
+        return (
+          <button
+            key={action.id}
+            type="button"
+            disabled={!canWrite}
+            onClick={action.onClick}
+            className={iconBtn}
+            title={action.title}
+            aria-label={action.ariaLabel}
+          >
+            <Icon className="h-4 w-4" />
+          </button>
+        )
+      })}
       {extra}
       <button
         type="button"

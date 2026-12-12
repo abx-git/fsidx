@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { FileSourceStore } from '../lib/file-sources'
-import { canWriteToStore, readTextFromStore, writeTextToStore } from '../lib/file-sources'
-import type { CatalogDocument } from '../lib/spickzettel/catalog'
-import { parseSpickzettelDocument, serializeSpickzettelDocument } from '../lib/spickzettel/parse'
-import { useEt2Autosave } from './useEt2Autosave'
+import type { FileSourceStore } from '../../lib/file-sources'
+import { canWriteToStore, readTextFromStore, writeTextToStore } from '../../lib/file-sources'
+import type { CatalogDocument } from './catalog'
+import { parseSpickzettelDocument, serializeSpickzettelDocument } from './parse'
+import { useEt2Autosave } from '../../hooks/useEt2Autosave'
 
 export function useSpickzettelDocument(
   path: string | null,

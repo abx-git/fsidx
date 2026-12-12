@@ -1,8 +1,8 @@
 import { Copy, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
-import { copyTextToClipboard } from '../../lib/clipboard'
-import { newSpickzettelId } from '../../lib/spickzettel/id'
-import type { CatalogEntry, ProcedureList } from '../../lib/spickzettel/catalog'
+import { copyTextToClipboard } from '../../../lib/clipboard'
+import { newSpickzettelId } from '../id'
+import type { CatalogEntry, ProcedureList } from '../catalog'
 
 const fieldClass =
   'w-full rounded-lg border border-zinc-300 bg-zinc-50 px-3 py-2 text-sm dark:border-zinc-600 dark:bg-zinc-950'

@@ -1,8 +1,8 @@
 import { Loader2, Save } from 'lucide-react'
 import type { FileSourceStore } from '../../lib/file-sources'
-import { useSpickzettelDocument } from '../../hooks/useSpickzettelDocument'
-import { SpickzettelWorkspace } from '../spickzettel/SpickzettelWorkspace'
-import { ViewerShell } from './ViewerShell'
+import { useSpickzettelDocument } from './useSpickzettelDocument'
+import { SpickzettelWorkspace } from './components/SpickzettelWorkspace'
+import { ViewerShell } from '../../components/viewers/ViewerShell'
 
 type Props = {
   fileName: string

@@ -30,7 +30,7 @@ import { isHiddenEt2Scope } from '../lib/scope-sanitize'
 import { ScopeBar } from './ScopeBar'
 import { BookmarksStrip } from './BookmarksStrip'
 import type { WorkspaceBookmark } from '../lib/bookmarks'
-import { ScopeCreateActions } from './ScopeCreateActions'
+import { ScopeCreateActions, type PluginCreateAction } from './ScopeCreateActions'
 import { VirtualList } from './ui/VirtualList'
 import { fsidxFileDragMime } from '../lib/move-workspace'
 import type { ContextMenuTarget } from './FileContextMenu'
@@ -73,7 +73,7 @@ interface FileBrowserProps {
   onNewEt2Board?: () => void
   onNewRBase?: () => void
   onNewDarkmark?: () => void
-  onNewSpickzettel?: () => void
+  pluginCreateActions?: PluginCreateAction[]
   onNewVaultFolder?: () => void
   vaultRoots?: string[]
   /** Ordnerpfade mit r-base.project.json (R-Base-Workspace-Stamm). */
@@ -133,7 +133,7 @@ export function FileBrowser({
   onNewEt2Board,
   onNewRBase,
   onNewDarkmark,
-  onNewSpickzettel,
+  pluginCreateActions,
   onNewVaultFolder,
   vaultRoots = [],
   rbaseRoots = [],
@@ -497,7 +497,7 @@ export function FileBrowser({
             onNewEt2Board={onNewEt2Board}
             onNewRBase={onNewRBase}
             onNewDarkmark={onNewDarkmark}
-            onNewSpickzettel={onNewSpickzettel}
+            pluginCreateActions={pluginCreateActions}
             onNewVaultFolder={onNewVaultFolder}
           />
         )}

@@ -50,6 +50,7 @@ export interface Et2TaskSummary {
   tags?: string[]
   status?: Et2TaskStatus
   parentId?: string | null
+  order?: number
   depth?: number
   bundlePath?: string
   /** Pfad des Ordners relativ zum aktuellen Scope (z. B. `B` oder `.`). */

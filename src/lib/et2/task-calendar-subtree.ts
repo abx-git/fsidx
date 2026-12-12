@@ -37,19 +37,8 @@ interface PreorderEntry {
   path: string[]
 }
 
-interface MutableSlot {
-  start: Date
-  end: Date
-  allDay: boolean
-  hasFixed: boolean
-}
-
 function fixedAnchorStart(task: TaskCalendarSubtreeNode): Date | null {
   return parseIsoDate(task.dueDate) ?? parseIsoDate(task.reminderDate)
-}
-
-function hasFixedAnchor(task: TaskCalendarSubtreeNode): boolean {
-  return fixedAnchorStart(task) !== null
 }
 
 function sortSiblings(a: TaskCalendarSubtreeNode, b: TaskCalendarSubtreeNode): number {
@@ -86,6 +75,7 @@ function collectDescendantIds(rootId: string, byParent: Map<string | null, TaskC
   return out
 }
 
+/** Root + all descendants in preorder (parent before children, siblings by `order`). */
 function flattenPreorder(
   rootId: string,
   byParent: Map<string | null, TaskCalendarSubtreeNode[]>,
@@ -104,7 +94,7 @@ function flattenPreorder(
   return out
 }
 
-/** Cursor after an event ends (next sibling / child without fixed start). */
+/** Cursor after an event ends (next node in preorder without fixed start). */
 export function cursorAfterEvent(start: Date, end: Date, allDay: boolean): Date {
   if (allDay) {
     const next = new Date(start.getTime())
@@ -128,44 +118,9 @@ function resolveAllDay(start: Date, hasFixed: boolean): boolean {
   return hasFixed && isDateOnlyDue(start)
 }
 
-function backwardEndBefore(nextStart: Date, nextAllDay: boolean): Date {
-  if (nextAllDay) return new Date(nextStart.getTime())
-  return new Date(nextStart.getTime())
-}
-
-function scheduleForward(
-  task: TaskCalendarSubtreeNode,
-  cursor: Date,
-  slotById: Map<string, MutableSlot>,
-) {
-  const start = new Date(cursor.getTime())
-  const allDay = false
-  const end = eventEnd(start, task, allDay)
-  slotById.set(task.id, { start, end, allDay, hasFixed: false })
-}
-
-function scheduleBackward(
-  task: TaskCalendarSubtreeNode,
-  beforeStart: Date,
-  beforeAllDay: boolean,
-  slotById: Map<string, MutableSlot>,
-): Date {
-  const end = backwardEndBefore(beforeStart, beforeAllDay)
-  const duration = effortToDurationMs(task.effort, task.effortUnit)
-  const start = new Date(end.getTime() - duration)
-  const allDay = false
-  const computedEnd = new Date(start.getTime() + duration)
-  slotById.set(task.id, { start, end: computedEnd, allDay, hasFixed: false })
-  return start
-}
-
-function isCancelled(task: TaskCalendarSubtreeNode, skipCancelled: boolean): boolean {
-  return skipCancelled && task.status === 'cancelled'
-}
-
 /**
- * Schedule a subtree (root + descendants): anchors keep fixed times; other nodes form a
- * continuous chain via backward fill toward anchors and forward fill after the last anchor.
+ * Schedule root + entire descendant subtree in preorder: anchors keep due/reminder times;
+ * other nodes chain gaplessly after the previous slot (duration from effort, default 1 h).
  */
 export function scheduleSubtreeSlots(
   rootId: string,
@@ -178,102 +133,30 @@ export function scheduleSubtreeSlots(
   const preorder = flattenPreorder(rootId, byParent, byId, inSubtree)
   const skipped: SkippedCalendarTask[] = []
   const warnings: SubtreeScheduleWarning[] = []
-  const slotById = new Map<string, MutableSlot>()
   const skipCancelled = options.skipCancelled !== false
   const fallbackNow = options.now ?? new Date()
+  let cursor: Date | null = null
+  const slots: ScheduledSubtreeSlot[] = []
 
-  for (const { task } of preorder) {
-    if (isCancelled(task, skipCancelled)) {
+  for (const { task, path } of preorder) {
+    if (skipCancelled && task.status === 'cancelled') {
       skipped.push({ skipped: true, taskId: task.id, reason: 'cancelled' })
       continue
     }
+
     const fixed = fixedAnchorStart(task)
-    if (fixed) {
-      const allDay = resolveAllDay(fixed, true)
-      const end = eventEnd(fixed, task, allDay)
-      slotById.set(task.id, { start: fixed, end, allDay, hasFixed: true })
-    }
-  }
+    const allDay = fixed ? resolveAllDay(fixed, true) : false
+    const start = fixed ? fixed : new Date((cursor ?? fallbackNow).getTime())
+    const end = eventEnd(start, task, allDay)
 
-  const schedulable = preorder.filter((e) => !isCancelled(e.task, skipCancelled))
-  const anchorCount = schedulable.filter((e) => hasFixedAnchor(e.task)).length
-
-  if (anchorCount === 0) {
-    if (options.allowWithoutDueDate) {
-      let cursor = fallbackNow
-      for (const { task } of schedulable) {
-        if (slotById.has(task.id)) continue
-        scheduleForward(task, cursor, slotById)
-        const slot = slotById.get(task.id)!
-        cursor = cursorAfterEvent(slot.start, slot.end, slot.allDay)
-      }
-    } else {
-      for (const { task } of schedulable) {
-        warnings.push({
-          taskId: task.id,
-          title: task.title,
-          reason: 'no_anchor_in_subtree',
-        })
-      }
-    }
-  } else {
-    const anchorIndices = schedulable
-      .map((e, idx) => (hasFixedAnchor(e.task) ? idx : -1))
-      .filter((idx) => idx >= 0)
-
-    for (let a = anchorIndices.length - 1; a >= 0; a--) {
-      const anchorIdx = anchorIndices[a]!
-      const anchorSlot = slotById.get(schedulable[anchorIdx]!.task.id)!
-      let cursor = anchorSlot.start
-      let cursorAllDay = anchorSlot.allDay
-      const stopBefore = a > 0 ? anchorIndices[a - 1]! : -1
-
-      for (let i = anchorIdx - 1; i > stopBefore; i--) {
-        const { task } = schedulable[i]!
-        if (slotById.has(task.id)) continue
-        cursor = scheduleBackward(task, cursor, cursorAllDay, slotById)
-        cursorAllDay = false
-      }
-    }
-
-    const lastAnchorIdx = anchorIndices[anchorIndices.length - 1]!
-    const lastSlot = slotById.get(schedulable[lastAnchorIdx]!.task.id)!
-    let cursor = cursorAfterEvent(lastSlot.start, lastSlot.end, lastSlot.allDay)
-
-    for (let i = lastAnchorIdx + 1; i < schedulable.length; i++) {
-      const { task } = schedulable[i]!
-      if (slotById.has(task.id)) {
-        const s = slotById.get(task.id)!
-        cursor = cursorAfterEvent(s.start, s.end, s.allDay)
-        continue
-      }
-      scheduleForward(task, cursor, slotById)
-      const s = slotById.get(task.id)!
-      cursor = cursorAfterEvent(s.start, s.end, s.allDay)
-    }
-
-    for (const { task } of schedulable) {
-      if (slotById.has(task.id)) continue
-      warnings.push({
-        taskId: task.id,
-        title: task.title,
-        reason: 'no_anchor_in_subtree',
-      })
-    }
-  }
-
-  const slots: ScheduledSubtreeSlot[] = []
-  for (const { task, path } of preorder) {
-    if (isCancelled(task, skipCancelled)) continue
-    const slot = slotById.get(task.id)
-    if (!slot) continue
     slots.push({
       task,
-      start: slot.start,
-      end: slot.end,
-      allDay: slot.allDay,
+      start,
+      end,
+      allDay,
       treePath: path.join(' › '),
     })
+    cursor = cursorAfterEvent(start, end, allDay)
   }
 
   return { slots, skipped, warnings }

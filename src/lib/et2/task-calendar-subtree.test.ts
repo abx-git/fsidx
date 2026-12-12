@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
   cursorAfterEvent,
-  formatSubtreeScheduleWarnings,
   scheduleSubtreeSlots,
   type TaskCalendarSubtreeNode,
 } from './task-calendar-subtree'
@@ -42,7 +41,26 @@ describe('scheduleSubtreeSlots', () => {
     },
   ]
 
-  it('chains children after parent without overlap when root is anchor', () => {
+  it('includes every descendant in preorder tree order', () => {
+    const tasks: TaskCalendarSubtreeNode[] = [
+      ...base,
+      {
+        id: 'gc',
+        parentId: 'c1',
+        title: 'Grandchild',
+        order: 1,
+        status: 'open',
+        effort: 1,
+        effortUnit: 'hours',
+      },
+    ]
+    const { slots } = scheduleSubtreeSlots('root', tasks, {
+      now: nd(2026, 1, 1, 8, 0),
+    })
+    expect(slots.map((s) => s.task.id)).toEqual(['root', 'c1', 'gc', 'c2'])
+  })
+
+  it('chains non-anchor nodes gaplessly after the previous slot', () => {
     const { slots } = scheduleSubtreeSlots('root', base, { timeZone: 'Europe/Berlin' })
     expect(slots).toHaveLength(3)
     const parent = slots[0]
@@ -54,50 +72,7 @@ describe('scheduleSubtreeSlots', () => {
     expect(a.end.getTime() - a.start.getTime()).toBe(effortToDurationMs(2, 'hours'))
   })
 
-  it('schedules earlier sibling backward from anchored later sibling', () => {
-    const tasks: TaskCalendarSubtreeNode[] = [
-      {
-        id: 'root',
-        parentId: null,
-        title: 'Root',
-        status: 'open',
-        effort: 1,
-        effortUnit: 'hours',
-      },
-      {
-        id: 'c1',
-        parentId: 'root',
-        title: 'Earlier',
-        order: 1,
-        status: 'open',
-        effort: 2,
-        effortUnit: 'hours',
-      },
-      {
-        id: 'c2',
-        parentId: 'root',
-        title: 'Anchor',
-        order: 2,
-        dueDate: nd(2026, 5, 10, 15, 0).toISOString(),
-        status: 'open',
-        effort: 1,
-        effortUnit: 'hours',
-      },
-    ]
-    const { slots, warnings } = scheduleSubtreeSlots('root', tasks, {})
-    expect(warnings).toHaveLength(0)
-    const root = slots.find((s) => s.task.id === 'root')!
-    const earlier = slots.find((s) => s.task.id === 'c1')!
-    const anchor = slots.find((s) => s.task.id === 'c2')!
-    expect(anchor.start.getHours()).toBe(15)
-    expect(earlier.end.getTime()).toBe(anchor.start.getTime())
-    expect(earlier.start.getTime()).toBe(
-      anchor.start.getTime() - effortToDurationMs(2, 'hours'),
-    )
-    expect(root.end.getTime()).toBe(earlier.start.getTime())
-  })
-
-  it('keeps fixed dueDate on child independent of parent cursor', () => {
+  it('keeps anchor dueDate exactly and continues chain after it', () => {
     const tasks: TaskCalendarSubtreeNode[] = [
       ...base.slice(0, 2),
       {
@@ -107,16 +82,59 @@ describe('scheduleSubtreeSlots', () => {
         order: 2,
         dueDate: nd(2026, 5, 10, 15, 0).toISOString(),
         status: 'open',
+        effort: 1,
+        effortUnit: 'hours',
       },
     ]
     const { slots } = scheduleSubtreeSlots('root', tasks, {})
-    const fixed = slots.find((s) => s.task.id === 'c2')!
-    expect(fixed.start.getHours()).toBe(15)
     const c1 = slots.find((s) => s.task.id === 'c1')!
-    expect(c1.end.getTime()).toBe(fixed.start.getTime())
+    const fixed = slots.find((s) => s.task.id === 'c2')!
+    expect(c1.end.getTime()).toBe(slots[0]!.end.getTime() + effortToDurationMs(2, 'hours'))
+    expect(fixed.start.getHours()).toBe(15)
+    expect(fixed.end.getTime()).toBe(
+      fixed.start.getTime() + effortToDurationMs(1, 'hours'),
+    )
   })
 
-  it('uses next calendar day slot after all-day parent then forward chain', () => {
+  it('schedules deep subtree from export root, not only direct children', () => {
+    const tasks: TaskCalendarSubtreeNode[] = [
+      {
+        id: 'root',
+        parentId: null,
+        title: 'Root',
+        dueDate: nd(2026, 8, 1, 10, 0).toISOString(),
+        status: 'open',
+        effort: 1,
+        effortUnit: 'hours',
+      },
+      {
+        id: 'mid',
+        parentId: 'root',
+        title: 'Mid',
+        order: 1,
+        status: 'open',
+        effort: 1,
+        effortUnit: 'hours',
+      },
+      {
+        id: 'leaf',
+        parentId: 'mid',
+        title: 'Leaf',
+        order: 1,
+        status: 'open',
+        effort: 2,
+        effortUnit: 'hours',
+      },
+    ]
+    const { slots } = scheduleSubtreeSlots('mid', tasks, {
+      now: nd(2026, 8, 1, 12, 0),
+    })
+    expect(slots.map((s) => s.task.id)).toEqual(['mid', 'leaf'])
+    expect(slots[0]!.start.getTime()).toBe(nd(2026, 8, 1, 12, 0).getTime())
+    expect(slots[1]!.start.getTime()).toBe(slots[0]!.end.getTime())
+  })
+
+  it('uses next calendar day after all-day anchor then continues chain', () => {
     const tasks: TaskCalendarSubtreeNode[] = [
       {
         id: 'root',
@@ -141,40 +159,8 @@ describe('scheduleSubtreeSlots', () => {
     expect(slots[1].start.getHours()).toBe(9)
   })
 
-  it('mixes date-only and datetime anchors in one subtree', () => {
-    const tasks: TaskCalendarSubtreeNode[] = [
-      {
-        id: 'root',
-        parentId: null,
-        title: 'All-day anchor',
-        dueDate: nd(2026, 7, 10, 0, 0).toISOString(),
-        status: 'open',
-      },
-      {
-        id: 'mid',
-        parentId: 'root',
-        title: 'Between',
-        status: 'open',
-        effort: 2,
-        effortUnit: 'hours',
-      },
-      {
-        id: 'leaf',
-        parentId: 'mid',
-        title: 'Timed anchor',
-        dueDate: nd(2026, 7, 12, 14, 0).toISOString(),
-        status: 'open',
-      },
-    ]
-    const { slots, warnings } = scheduleSubtreeSlots('root', tasks, {})
-    expect(warnings).toHaveLength(0)
-    expect(slots.find((s) => s.task.id === 'root')!.allDay).toBe(true)
-    expect(slots.find((s) => s.task.id === 'leaf')!.start.getHours()).toBe(14)
-    const mid = slots.find((s) => s.task.id === 'mid')!
-    expect(mid.end.getTime()).toBe(slots.find((s) => s.task.id === 'leaf')!.start.getTime())
-  })
-
-  it('warns when no anchor exists in subtree', () => {
+  it('plans every node when no anchor exists using now as first start', () => {
+    const now = nd(2026, 3, 1, 8, 0)
     const tasks: TaskCalendarSubtreeNode[] = [
       {
         id: 'root',
@@ -189,12 +175,15 @@ describe('scheduleSubtreeSlots', () => {
         parentId: 'root',
         title: 'Child',
         status: 'open',
+        effort: 1,
+        effortUnit: 'hours',
       },
     ]
-    const { slots, warnings } = scheduleSubtreeSlots('root', tasks, {})
-    expect(slots).toHaveLength(0)
-    expect(warnings.length).toBeGreaterThanOrEqual(2)
-    expect(formatSubtreeScheduleWarnings(warnings)).toContain('kein Anker')
+    const { slots, warnings } = scheduleSubtreeSlots('root', tasks, { now })
+    expect(warnings).toHaveLength(0)
+    expect(slots).toHaveLength(2)
+    expect(slots[0].start.getTime()).toBe(now.getTime())
+    expect(slots[1].start.getTime()).toBe(slots[0].end.getTime())
   })
 
   it('builds tree path breadcrumbs', () => {

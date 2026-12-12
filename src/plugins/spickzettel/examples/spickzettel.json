@@ -1,0 +1,87 @@
+{
+  "schemaVersion": 1,
+  "title": "Git-Workflow",
+  "updatedAt": "2026-12-12T11:30:00.000Z",
+  "root": {
+    "id": "root",
+    "type": "folder",
+    "name": "Katalog",
+    "children": [
+      {
+        "id": "folder-git",
+        "type": "folder",
+        "name": "Git-Workflow",
+        "children": [
+          {
+            "id": "list-clone",
+            "type": "list",
+            "name": "1. Repository klonen",
+            "description": "Projekt einmalig von einem Remote-Repository lokal anlegen.",
+            "entries": [
+              {
+                "id": "entry-clone",
+                "title": "Repository klonen",
+                "text": "git clone https://github.com/ORG/REPO.git",
+                "comment": "ORG und REPO durch Organisation und Repository-Namen ersetzen. Erzeugt einen Ordner REPO im aktuellen Verzeichnis."
+              }
+            ]
+          },
+          {
+            "id": "list-branch",
+            "type": "list",
+            "name": "2. Branch erstellen",
+            "description": "Neuen Feature-Branch lokal anlegen und darauf wechseln.",
+            "entries": [
+              {
+                "id": "entry-switch-c",
+                "title": "Neuen Branch anlegen (git switch)",
+                "text": "git switch -c feature/mein-thema",
+                "comment": "Moderne Variante: erstellt den Branch und checked ihn sofort aus. feature/mein-thema durch einen passenden Namen ersetzen."
+              },
+              {
+                "id": "entry-checkout-b",
+                "title": "Neuen Branch anlegen (git checkout)",
+                "text": "git checkout -b feature/mein-thema",
+                "comment": "Klassische Variante mit gleicher Wirkung wie git switch -c. Vorher: cd in den geklonten Repo-Ordner."
+              }
+            ]
+          },
+          {
+            "id": "list-commit",
+            "type": "list",
+            "name": "3. Änderungen committen",
+            "description": "Geänderte Dateien zum Index hinzufügen und einen Commit erzeugen.",
+            "entries": [
+              {
+                "id": "entry-add",
+                "title": "Änderungen stagen",
+                "text": "git add -A",
+                "comment": "Nimmt alle geänderten, neuen und gelöschten Dateien in den Index auf. Für nur einzelne Dateien: git add pfad/zur/datei."
+              },
+              {
+                "id": "entry-commit",
+                "title": "Commit erstellen",
+                "text": "git commit -m \"Kurze Beschreibung der Änderung\"",
+                "comment": "Speichert den gestagten Stand als Commit. Die Nachricht sollte erklären, was warum geändert wurde."
+              }
+            ]
+          },
+          {
+            "id": "list-push",
+            "type": "list",
+            "name": "4. Branch pushen",
+            "description": "Lokalen Branch zum Remote übertragen und Upstream setzen.",
+            "entries": [
+              {
+                "id": "entry-push",
+                "title": "Branch zum Remote pushen",
+                "text": "git push -u origin HEAD",
+                "comment": "Lädt den aktuellen Branch zu origin hoch und verknüpft ihn (Upstream). Danach reicht oft git push ohne weitere Angaben."
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

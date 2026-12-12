@@ -32,6 +32,7 @@ registerFsidxPlugin(spickzettelPlugin)
 src/plugins/spickzettel/
   plugin.ts           # registration entry
   catalog.ts, tree.ts, parse.ts, …
+  examples/spickzettel.json   # Beispiel: Git-Workflow (fsidx-spickzettel-v1)
   components/         # catalog tree + list editor UI
   SpickzettelViewer.tsx
   useSpickzettelDocument.ts

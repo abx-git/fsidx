@@ -2,7 +2,9 @@ import type { Et2TaskSummary } from '../../types/et2-task'
 import type { TaskCalendarSource, TaskCalendarMapOptions } from './task-calendar-map'
 import { mapTaskToCalendarEvent, mapTasksToCalendarEvents } from './task-calendar-map'
 import {
+  formatSubtreeScheduleWarnings,
   mapSubtreeToCalendarEvents,
+  type SubtreeScheduleWarning,
   type TaskCalendarSubtreeNode,
 } from './task-calendar-subtree'
 import { downloadMappedEventsAsIcs, downloadSingleTaskAsIcs, downloadTasksAsIcs } from './task-to-ics'
@@ -121,7 +123,13 @@ export async function exportSingleTaskCalendar(
     subtreeTasks?: TaskCalendarSubtreeNode[]
     subtreeRootId?: string
   },
-): Promise<{ ok: boolean; message?: string; htmlLink?: string; created?: number }> {
+): Promise<{
+  ok: boolean
+  message?: string
+  htmlLink?: string
+  created?: number
+  scheduleWarnings?: SubtreeScheduleWarning[]
+}> {
   const mapOpts = { ...options }
   const useSubtree =
     options.exportSubtree &&
@@ -130,24 +138,32 @@ export async function exportSingleTaskCalendar(
     options.subtreeTasks.length > 0
 
   if (useSubtree) {
-    const { events, skipped } = mapSubtreeToCalendarEvents(
+    const { events, skipped, warnings } = mapSubtreeToCalendarEvents(
       options.subtreeRootId!,
       options.subtreeTasks!,
       mapOpts,
     )
+    const scheduleWarningText = formatSubtreeScheduleWarnings(warnings)
     if (events.length === 0) {
       return {
         ok: false,
         message:
-          skipped.some((s) => s.reason === 'no_schedulable_date')
+          scheduleWarningText ||
+          (skipped.some((s) => s.reason === 'no_schedulable_date')
             ? 'Kein planbares Datum im Teilbaum.'
-            : 'Keine exportierbaren Aufgaben im Teilbaum.',
+            : 'Keine exportierbaren Aufgaben im Teilbaum.'),
+        scheduleWarnings: warnings,
       }
     }
     if (target === 'ics') {
       const name = options.fileName ?? `fsidx-${task.id}-teilbaum.ics`
       downloadMappedEventsAsIcs(events, name)
-      return { ok: true, created: events.length }
+      return {
+        ok: true,
+        created: events.length,
+        scheduleWarnings: warnings,
+        message: scheduleWarningText || undefined,
+      }
     }
     const calendars = await loadWritableCalendars()
     const calId = options.calendarId ?? defaultCalendarId(calendars)
@@ -156,7 +172,13 @@ export async function exportSingleTaskCalendar(
       const created = await insertGoogleCalendarEvent(calId, ev.google)
       if (created.htmlLink) links.push(created.htmlLink)
     }
-    return { ok: true, htmlLink: links[0], created: events.length }
+    return {
+      ok: true,
+      htmlLink: links[0],
+      created: events.length,
+      scheduleWarnings: warnings,
+      message: scheduleWarningText || undefined,
+    }
   }
 
   const r = mapTaskToCalendarEvent(task, mapOpts)

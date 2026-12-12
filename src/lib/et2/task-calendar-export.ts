@@ -1,0 +1,136 @@
+import type { Et2TaskSummary } from '../../types/et2-task'
+import type { TaskCalendarSource, TaskCalendarMapOptions } from './task-calendar-map'
+import { mapTaskToCalendarEvent, mapTasksToCalendarEvents } from './task-calendar-map'
+import { downloadSingleTaskAsIcs, downloadTasksAsIcs } from './task-to-ics'
+import {
+  defaultCalendarId,
+  insertGoogleCalendarEvent,
+  listGoogleCalendars,
+  type GoogleCalendarListEntry,
+} from './google-calendar-events'
+import { hasGoogleCalendarSession, isGoogleCalendarConfigured } from './google-calendar-config'
+import { ensureGoogleCalendarAccessToken } from './google-calendar-oauth'
+import { makeBundledTaskRef } from './paths'
+
+export function taskSummaryToCalendarSource(
+  task: Et2TaskSummary,
+  tskPath?: string,
+): TaskCalendarSource {
+  const bundle = task.bundlePath ?? tskPath
+  const fsidxPath = bundle ? makeBundledTaskRef(bundle, task.taskId) : task.relativePath
+  return {
+    id: task.taskId,
+    title: task.title,
+    body: task.body,
+    status: task.status,
+    tags: task.tags,
+    dueDate: task.dueDate,
+    reminderDate: task.reminderDate,
+    link: task.link,
+    effort: task.effort,
+    effortUnit: task.effortUnit,
+    fsidxPath,
+  }
+}
+
+export function editorFieldsToCalendarSource(
+  taskId: string,
+  fields: {
+    title: string
+    body: string
+    status: TaskCalendarSource['status']
+    tags: string[]
+    dueDate: string | null
+    reminderDate: string | null
+    link: string
+    effort: number
+    effortUnit: TaskCalendarSource['effortUnit']
+  },
+  tskPath: string,
+): TaskCalendarSource {
+  return {
+    id: taskId,
+    title: fields.title,
+    body: fields.body,
+    status: fields.status,
+    tags: fields.tags,
+    dueDate: fields.dueDate,
+    reminderDate: fields.reminderDate,
+    link: fields.link,
+    effort: fields.effort,
+    effortUnit: fields.effortUnit,
+    fsidxPath: makeBundledTaskRef(tskPath, taskId),
+  }
+}
+
+export function taskHasSchedulableDate(task: Pick<TaskCalendarSource, 'dueDate' | 'reminderDate'>): boolean {
+  return Boolean(task.dueDate?.trim() || task.reminderDate?.trim())
+}
+
+export type CalendarExportTarget = 'google' | 'ics'
+
+export function canUseGoogleCalendarExport(): boolean {
+  return isGoogleCalendarConfigured()
+}
+
+export function isGoogleCalendarSignedIn(): boolean {
+  return canUseGoogleCalendarExport() && hasGoogleCalendarSession()
+}
+
+export async function loadWritableCalendars(): Promise<GoogleCalendarListEntry[]> {
+  await ensureGoogleCalendarAccessToken()
+  return listGoogleCalendars()
+}
+
+export async function exportTasksToGoogleCalendar(
+  tasks: TaskCalendarSource[],
+  calendarId: string,
+  options: TaskCalendarMapOptions = {},
+): Promise<{ created: number; skipped: number; links: string[] }> {
+  const { events, skipped } = mapTasksToCalendarEvents(tasks, options)
+  const links: string[] = []
+  for (const ev of events) {
+    const created = await insertGoogleCalendarEvent(calendarId, ev.google)
+    if (created.htmlLink) links.push(created.htmlLink)
+  }
+  return { created: events.length, skipped: skipped.length, links }
+}
+
+export async function exportSingleTaskCalendar(
+  task: TaskCalendarSource,
+  target: CalendarExportTarget,
+  options: TaskCalendarMapOptions & { calendarId?: string; fileName?: string },
+): Promise<{ ok: boolean; message?: string; htmlLink?: string }> {
+  const mapOpts = { ...options }
+  const r = mapTaskToCalendarEvent(task, mapOpts)
+  if ('skipped' in r && r.skipped) {
+    if (r.reason === 'cancelled') {
+      return { ok: false, message: 'Abgebrochene Aufgaben werden nicht exportiert.' }
+    }
+    return { ok: false, message: 'Kein Fälligkeits- oder Erinnerungsdatum gesetzt.' }
+  }
+
+  if (target === 'ics') {
+    const name = options.fileName ?? `fsidx-${task.id}.ics`
+    downloadSingleTaskAsIcs(task, name, mapOpts)
+    return { ok: true }
+  }
+
+  const calendars = await loadWritableCalendars()
+  const calId = options.calendarId ?? defaultCalendarId(calendars)
+  const created = await insertGoogleCalendarEvent(calId, r.google)
+  return { ok: true, htmlLink: created.htmlLink }
+}
+
+export function exportTasksAsIcsFile(
+  tasks: TaskCalendarSource[],
+  fileName: string,
+  options: TaskCalendarMapOptions = {},
+): { downloaded: number; skipped: number } {
+  return downloadTasksAsIcs(tasks, fileName, options)
+}
+
+export function safeIcsFileName(base: string): string {
+  const stem = base.replace(/\.tsk\.json$/i, '').replace(/[^\w.-]+/g, '-')
+  return `${stem || 'aufgaben'}-kalender.ics`
+}

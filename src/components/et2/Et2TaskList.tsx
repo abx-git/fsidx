@@ -1,4 +1,5 @@
 import {
+  Calendar,
   ChevronRight,
   ExternalLink,
   GripVertical,
@@ -77,6 +78,7 @@ interface Et2TaskListProps {
   onInlineTitleChange?: (value: string) => void
   titleFocusTick?: number
   onOpenTaskDetail?: (taskRef: string) => void
+  onExportTaskToCalendar?: (task: Et2TaskSummary) => void
 }
 
 const rowMenuClass =
@@ -161,6 +163,7 @@ export function Et2TaskList({
   onInlineTitleChange,
   titleFocusTick = 0,
   onOpenTaskDetail,
+  onExportTaskToCalendar,
 }: Et2TaskListProps) {
   const [collapsedIds, setCollapsedIds] = useState(() => readCollapsed(tskPath))
   const [menuTaskId, setMenuTaskId] = useState<string | null>(null)
@@ -698,6 +701,21 @@ export function Et2TaskList({
               <span>Ausrücken</span>
               <span className="text-zinc-400">Shift+←</span>
             </button>
+            {onExportTaskToCalendar && (
+              <button
+                type="button"
+                role="menuitem"
+                className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                onClick={() => {
+                  const row = tasks.find((t) => t.taskId === menuTaskId)
+                  setMenuTaskId(null)
+                  if (row) onExportTaskToCalendar(row)
+                }}
+              >
+                <Calendar className="h-3.5 w-3.5 text-sky-700" />
+                In Kalender exportieren…
+              </button>
+            )}
             <div className="my-0.5 border-t border-zinc-100 dark:border-zinc-800" role="separator" />
             <button
               type="button"

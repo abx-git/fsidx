@@ -48,3 +48,14 @@ npm run dev
 ```
 
 Spickzettel is available immediately after start (no extra install or `npm run build` for a sub-app).
+
+## Spickzettel import / export
+
+Im Spickzettel-Viewer (Toolbar oben im Viewer):
+
+- **Git-Beispiel** — lädt `src/plugins/spickzettel/examples/spickzettel.json` aus dem App-Bundle in den geöffneten Katalog.
+- **Importieren** — `showOpenFilePicker` (Chrome/Edge) oder Dateiauswahl-Fallback; ersetzt den Katalog nach Bestätigung bei ungespeicherten Änderungen.
+- **Exportieren** — JSON-Download (gleiche Serialisierung wie Speichern).
+- **Speichern** — schreibt weiter in die geöffnete Workspace-Datei über die File System Access API (Autosave).
+
+Nach Import erscheint der neue Baum sofort links im Katalog; die erste Liste wird automatisch ausgewählt.

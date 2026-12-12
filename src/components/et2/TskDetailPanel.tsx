@@ -11,7 +11,7 @@ import {
   exportSingleTaskCalendar,
   isGoogleCalendarSignedIn,
   safeIcsFileName,
-  taskHasSchedulableDate,
+  summariesToSubtreeNodes,
   taskSummaryToCalendarSource,
 } from '../../lib/et2/task-calendar-export'
 
@@ -119,18 +119,14 @@ export function TskDetailPanel({
   const handleExportTaskToCalendar = useCallback(
     async (task: Et2TaskSummary) => {
       const source = taskSummaryToCalendarSource(task, tskPath)
-      const allowWithoutDueDate = !taskHasSchedulableDate(source)
-      if (
-        allowWithoutDueDate &&
-        !window.confirm('Termin ohne Fälligkeitsdatum anlegen? Es wird die aktuelle Zeit als Start verwendet.')
-      ) {
-        return
-      }
       const target = isGoogleCalendarSignedIn() ? 'google' : 'ics'
       try {
         const r = await exportSingleTaskCalendar(source, target, {
-          allowWithoutDueDate: allowWithoutDueDate || undefined,
-          fileName: `fsidx-${task.taskId}.ics`,
+          allowWithoutDueDate: true,
+          fileName: `fsidx-${task.taskId}-teilbaum.ics`,
+          exportSubtree: true,
+          subtreeTasks: summariesToSubtreeNodes(tasks, tskPath),
+          subtreeRootId: task.taskId,
         })
         if (!r.ok) window.alert(r.message ?? 'Export fehlgeschlagen.')
         else if (r.htmlLink) window.open(r.htmlLink, '_blank', 'noopener,noreferrer')
@@ -138,7 +134,7 @@ export function TskDetailPanel({
         window.alert(err instanceof Error ? err.message : 'Kalender-Export fehlgeschlagen.')
       }
     },
-    [tskPath],
+    [tskPath, tasks],
   )
 
   useEffect(() => {

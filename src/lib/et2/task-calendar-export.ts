@@ -2,7 +2,6 @@ import type { Et2TaskSummary } from '../../types/et2-task'
 import type { TaskCalendarSource, TaskCalendarMapOptions } from './task-calendar-map'
 import { mapTaskToCalendarEvent, mapTasksToCalendarEvents } from './task-calendar-map'
 import {
-  formatSubtreeScheduleWarnings,
   mapSubtreeToCalendarEvents,
   type SubtreeScheduleWarning,
   type TaskCalendarSubtreeNode,
@@ -138,24 +137,17 @@ export async function exportSingleTaskCalendar(
     options.subtreeTasks.length > 0
 
   if (useSubtree) {
-    const subtreeOpts: TaskCalendarMapOptions = {
-      ...mapOpts,
-      allowWithoutDueDate: true,
-    }
     const { events, skipped, warnings } = mapSubtreeToCalendarEvents(
       options.subtreeRootId!,
       options.subtreeTasks!,
-      subtreeOpts,
+      mapOpts,
     )
-    const scheduleWarningText = formatSubtreeScheduleWarnings(warnings)
     if (events.length === 0) {
       return {
         ok: false,
-        message:
-          scheduleWarningText ||
-          (skipped.some((s) => s.reason === 'no_schedulable_date')
+        message: skipped.some((s) => s.reason === 'no_schedulable_date')
             ? 'Kein planbares Datum im Teilbaum.'
-            : 'Keine exportierbaren Aufgaben im Teilbaum.'),
+            : 'Keine exportierbaren Aufgaben im Teilbaum.',
         scheduleWarnings: warnings,
       }
     }
@@ -166,7 +158,6 @@ export async function exportSingleTaskCalendar(
         ok: true,
         created: events.length,
         scheduleWarnings: warnings,
-        message: scheduleWarningText || undefined,
       }
     }
     const calendars = await loadWritableCalendars()
@@ -181,11 +172,10 @@ export async function exportSingleTaskCalendar(
       htmlLink: links[0],
       created: events.length,
       scheduleWarnings: warnings,
-      message: scheduleWarningText || undefined,
     }
   }
 
-  const r = mapTaskToCalendarEvent(task, mapOpts)
+  const r = mapTaskToCalendarEvent(task, { ...mapOpts, allowWithoutDueDate: true })
   if ('skipped' in r && r.skipped) {
     if (r.reason === 'cancelled') {
       return { ok: false, message: 'Abgebrochene Aufgaben werden nicht exportiert.' }

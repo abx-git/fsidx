@@ -69,6 +69,8 @@ export interface TaskCalendarMapOptions {
   scheduledAllDay?: boolean
   /** Breadcrumb e.g. `Parent › Child` in description. */
   treePath?: string
+  /** Extra notes (e.g. zero-effort siblings contained in this slot). */
+  extraDescription?: string
 }
 
 function localTimeZone(): string {
@@ -108,11 +110,17 @@ function reminderMinutesBefore(start: Date, reminderIso: string | null | undefin
   return Math.round(diffMs / 60_000)
 }
 
-function buildDescription(task: TaskCalendarSource, treePath?: string): string {
+function buildDescription(
+  task: TaskCalendarSource,
+  treePath?: string,
+  extraDescription?: string,
+): string {
   const lines: string[] = []
   if (treePath?.trim()) lines.push(`Teilbaum: ${treePath.trim()}`)
   const body = task.body?.trim()
   if (body) lines.push(body)
+  const extra = extraDescription?.trim()
+  if (extra) lines.push(`Enthalten: ${extra}`)
   const status = task.status ?? 'open'
   lines.push(`Status: ${et2TaskStatusLabel(status)}`)
   const effortLabel = formatEffortDisplay(task.effort, task.effortUnit)
@@ -176,7 +184,7 @@ export function mapTaskToCalendarEvent(
 
   const google: GoogleCalendarEventPayload = {
     summary,
-    description: buildDescription(task, options.treePath),
+    description: buildDescription(task, options.treePath, options.extraDescription),
     status: done && markDoneAsCancelled ? 'cancelled' : 'confirmed',
     transparency: done ? 'transparent' : 'opaque',
     reminders,

@@ -8,7 +8,6 @@ import {
   exportTasksToGoogleCalendar,
   isGoogleCalendarSignedIn,
   loadWritableCalendars,
-  taskHasSchedulableDate,
   type CalendarExportTarget,
 } from '../../lib/et2/task-calendar-export'
 import {
@@ -41,7 +40,7 @@ export function Et2TaskCalendarExportControl({
   subtreeRootId = null,
 }: Props) {
   const [menuOpen, setMenuOpen] = useState(false)
-  const [exportSubtree, setExportSubtree] = useState(false)
+  const [exportSubtree, setExportSubtree] = useState(true)
   const [busy, setBusy] = useState(false)
   const [signedIn, setSignedIn] = useState(() => isGoogleCalendarSignedIn())
   const [googleAvailable, setGoogleAvailable] = useState(() => canUseGoogleCalendarExport())
@@ -70,21 +69,11 @@ export function Et2TaskCalendarExportControl({
     return list
   }, [])
 
-  const confirmAllowWithoutDate = useCallback((): boolean => {
-    if (mode !== 'single' || tasks.length !== 1) return false
-    if (taskHasSchedulableDate(tasks[0])) return false
-    return window.confirm('Termin ohne Fälligkeitsdatum anlegen? Es wird die aktuelle Zeit als Start verwendet.')
-  }, [mode, tasks])
-
   const runExport = useCallback(
     async (target: CalendarExportTarget) => {
-      const allowWithoutDueDate =
-        mode === 'single' && tasks.length === 1 && !taskHasSchedulableDate(tasks[0])
-      if (allowWithoutDueDate && !confirmAllowWithoutDate()) return
-
       setBusy(true)
       setStatus(null)
-      const mapOpts = { allowWithoutDueDate: allowWithoutDueDate || undefined }
+      const mapOpts = { allowWithoutDueDate: true }
       try {
         if (target === 'google') {
           if (!googleAvailable) {
@@ -100,19 +89,18 @@ export function Et2TaskCalendarExportControl({
             const r = await exportSingleTaskCalendar(tasks[0], 'google', {
               ...mapOpts,
               calendarId: cal,
-              exportSubtree: exportSubtree && Boolean(subtreeRootId),
-              subtreeTasks: exportSubtree ? subtreeTasks : undefined,
-              subtreeRootId: exportSubtree ? (subtreeRootId ?? undefined) : undefined,
-              fileName: exportSubtree ? icsFileName.replace(/\.ics$/, '-teilbaum.ics') : icsFileName,
+              exportSubtree: Boolean(subtreeRootId && subtreeTasks?.length),
+              subtreeTasks,
+              subtreeRootId: subtreeRootId ?? undefined,
+              fileName: icsFileName.replace(/\.ics$/, '-teilbaum.ics'),
             })
             if (!r.ok) {
               window.alert(r.message ?? 'Export fehlgeschlagen.')
               return
             }
-            if (r.message) window.alert(r.message)
             setStatus(
               r.created && r.created > 1
-                ? `${r.created} Termine im Teilbaum angelegt${r.message ? ' (mit Hinweisen)' : ''}.`
+                ? `${r.created} Termine im Teilbaum angelegt.`
                 : r.htmlLink
                   ? 'In Google Kalender angelegt.'
                   : 'Exportiert.',
@@ -128,21 +116,18 @@ export function Et2TaskCalendarExportControl({
         } else if (mode === 'single' && tasks.length === 1) {
           const r = await exportSingleTaskCalendar(tasks[0], 'ics', {
             ...mapOpts,
-            fileName: exportSubtree
-              ? icsFileName.replace(/\.ics$/, '-teilbaum.ics')
-              : icsFileName,
-            exportSubtree: exportSubtree && Boolean(subtreeRootId),
-            subtreeTasks: exportSubtree ? subtreeTasks : undefined,
-            subtreeRootId: exportSubtree ? (subtreeRootId ?? undefined) : undefined,
+            fileName: icsFileName.replace(/\.ics$/, '-teilbaum.ics'),
+            exportSubtree: Boolean(subtreeRootId && subtreeTasks?.length),
+            subtreeTasks,
+            subtreeRootId: subtreeRootId ?? undefined,
           })
           if (!r.ok) {
             window.alert(r.message ?? 'Export fehlgeschlagen.')
             return
           }
-          if (r.message) window.alert(r.message)
           setStatus(
             r.created && r.created > 1
-              ? `${r.created} Termine als ICS (Teilbaum)${r.message ? ' (mit Hinweisen)' : ''}.`
+              ? `${r.created} Termine als ICS (Teilbaum).`
               : 'ICS heruntergeladen.',
           )
         } else {
@@ -163,7 +148,6 @@ export function Et2TaskCalendarExportControl({
     [
       calendars,
       calendarId,
-      confirmAllowWithoutDate,
       googleAvailable,
       icsFileName,
       mode,

@@ -48,6 +48,10 @@ export async function readSpickzettelJsonFromFile(file: File): Promise<CatalogDo
   return parseSpickzettelDocument(text)
 }
 
+export function spickzettelExportBaseName(fileName: string): string {
+  return fileName.replace(/\.spickzettel\.json$/i, '').replace(/\.json$/i, '') || 'spickzettel'
+}
+
 export function downloadSpickzettelJson(doc: CatalogDocument, filename: string): void {
   const json = serializeSpickzettelDocument(doc)
   const blob = new Blob([json], { type: JSON_MIME })

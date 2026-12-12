@@ -55,7 +55,7 @@ Im Spickzettel-Viewer (Toolbar oben im Viewer):
 
 - **Git-Beispiel** — lädt `src/plugins/spickzettel/examples/spickzettel.json` aus dem App-Bundle in den geöffneten Katalog.
 - **Importieren** — `showOpenFilePicker` (Chrome/Edge) oder Dateiauswahl-Fallback; ersetzt den Katalog nach Bestätigung bei ungespeicherten Änderungen.
-- **Exportieren** — JSON-Download (gleiche Serialisierung wie Speichern).
+- **JSON exportieren** / **HTML exportieren** — JSON-Download (gleiche Serialisierung wie Speichern) oder statische, druckbare HTML-Seite (nur lesbar, kein JavaScript).
 - **Speichern** — schreibt weiter in die geöffnete Workspace-Datei über die File System Access API (Autosave).
 
 Nach Import erscheint der neue Baum sofort links im Katalog; die erste Liste wird automatisch ausgewählt.

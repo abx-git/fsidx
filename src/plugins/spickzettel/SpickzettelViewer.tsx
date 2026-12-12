@@ -1,15 +1,17 @@
-import { BookOpen, Download, FileUp, Loader2, Save } from 'lucide-react'
+import { BookOpen, Download, FileCode2, FileUp, Loader2, Save } from 'lucide-react'
 import { useCallback, useRef, useState } from 'react'
 import type { FileSourceStore } from '../../lib/file-sources'
 import { useSpickzettelDocument } from './useSpickzettelDocument'
 import { SpickzettelWorkspace } from './components/SpickzettelWorkspace'
 import { ViewerShell } from '../../components/viewers/ViewerShell'
+import { downloadSpickzettelHtml } from './spickzettel-export-html'
 import {
   downloadSpickzettelJson,
   loadBundledGitWorkflowExample,
   pickSpickzettelJsonWithFilePicker,
   prepareImportedSpickzettelDocument,
   readSpickzettelJsonFromFile,
+  spickzettelExportBaseName,
   spickzettelImportAcceptAttribute,
 } from './spickzettel-import-export'
 
@@ -112,12 +114,18 @@ export function SpickzettelViewer({
     }
   }, [handleImportDocument])
 
+  const exportBaseName = spickzettelExportBaseName(fileName)
+
   const onExportJson = useCallback(() => {
     if (!doc) return
-    const base = fileName.replace(/\.spickzettel\.json$/i, '').replace(/\.json$/i, '') || 'spickzettel'
     const suffix = fileName.toLowerCase().endsWith('.spickzettel.json') ? '.spickzettel.json' : '.json'
-    downloadSpickzettelJson(doc, `${base}${suffix}`)
-  }, [doc, fileName])
+    downloadSpickzettelJson(doc, `${exportBaseName}${suffix}`)
+  }, [doc, exportBaseName, fileName])
+
+  const onExportHtml = useCallback(() => {
+    if (!doc) return
+    downloadSpickzettelHtml(doc, `${exportBaseName}.html`)
+  }, [doc, exportBaseName])
 
   const toolbar = (
     <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -154,7 +162,17 @@ export function SpickzettelViewer({
         className="inline-flex items-center gap-1 rounded-lg border border-zinc-300 px-2 py-1 disabled:opacity-40 dark:border-zinc-600"
       >
         <Download className="h-3.5 w-3.5" />
-        Exportieren
+        JSON exportieren
+      </button>
+      <button
+        type="button"
+        disabled={!doc}
+        onClick={onExportHtml}
+        className="inline-flex items-center gap-1 rounded-lg border border-zinc-300 px-2 py-1 disabled:opacity-40 dark:border-zinc-600"
+        title="Statische HTML-Seite ohne Bedienelemente"
+      >
+        <FileCode2 className="h-3.5 w-3.5" />
+        HTML exportieren
       </button>
       <input
         ref={importInputRef}

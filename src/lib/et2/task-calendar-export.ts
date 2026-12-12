@@ -138,10 +138,14 @@ export async function exportSingleTaskCalendar(
     options.subtreeTasks.length > 0
 
   if (useSubtree) {
+    const subtreeOpts: TaskCalendarMapOptions = {
+      ...mapOpts,
+      allowWithoutDueDate: true,
+    }
     const { events, skipped, warnings } = mapSubtreeToCalendarEvents(
       options.subtreeRootId!,
       options.subtreeTasks!,
-      mapOpts,
+      subtreeOpts,
     )
     const scheduleWarningText = formatSubtreeScheduleWarnings(warnings)
     if (events.length === 0) {

@@ -6,6 +6,7 @@ import { isDrawioPath } from './drawio'
 import { isE2JsonPath } from './e2/e2-board-paths'
 import { isEt2JsonPath } from './et2/et2-board-paths'
 import { isRBaseIndexedPath } from './r-base/r-base-paths'
+import { isSpickzettelJsonPath } from './spickzettel/spickzettel-paths'
 
 export type FileViewerKind =
   | 'markdown'
@@ -15,6 +16,7 @@ export type FileViewerKind =
   | 'e2-board'
   | 'et2-board'
   | 'r-base'
+  | 'spickzettel'
   | 'text'
   | 'json'
   | 'link'
@@ -80,6 +82,7 @@ export const VIEWER_MENU_LABELS: Record<FileViewerKind, string> = {
   'e2-board': 'E2 Domänenmodell (Event Storming / DDD)',
   'et2-board': 'ET2 Aufgaben-Board (hierarchical-task-manager)',
   'r-base': 'R-Base (Datensatz / Workspace)',
+  spickzettel: 'Spickzettel (Prozeduren & Befehle)',
   text: 'Text / Quellcode',
   json: 'JSON (formatiert)',
   link: 'Web-Link (eingebettet)',
@@ -108,6 +111,7 @@ export function viewerOptionsForFile(path: string, ext?: string): ViewerMenuOpti
   if (isE2JsonPath(path)) kinds.add('e2-board')
   if (isEt2JsonPath(path)) kinds.add('et2-board')
   if (isRBaseIndexedPath(path)) kinds.add('r-base')
+  if (isSpickzettelJsonPath(path)) kinds.add('spickzettel')
   if (DIAGRAM.has(e) || isDrawioPath(path)) kinds.add('diagram')
   if (PDF.has(e)) kinds.add('pdf')
   if (AUDIO.has(e)) kinds.add('audio')
@@ -115,7 +119,13 @@ export function viewerOptionsForFile(path: string, ext?: string): ViewerMenuOpti
   if (isSpreadsheetExtension(e)) kinds.add('spreadsheet')
   if (isOpenDocumentTextExtension(e)) kinds.add('opendocument')
   if (isLinkJsonPath(path)) kinds.add('link')
-  if (JSON_EXT.has(e) && !isLinkJsonPath(path) && !isE2JsonPath(path) && !isEt2JsonPath(path)) {
+  if (
+    JSON_EXT.has(e) &&
+    !isLinkJsonPath(path) &&
+    !isE2JsonPath(path) &&
+    !isEt2JsonPath(path) &&
+    !isSpickzettelJsonPath(path)
+  ) {
     kinds.add('json')
     kinds.add('text')
   }
@@ -129,6 +139,7 @@ export function viewerOptionsForFile(path: string, ext?: string): ViewerMenuOpti
     'e2-board',
     'et2-board',
     'r-base',
+    'spickzettel',
     'diagram',
     'image',
     'pdf',
@@ -154,6 +165,7 @@ export function defaultViewerForFile(path: string, ext?: string): FileViewerKind
   if (isE2JsonPath(path)) return 'e2-board'
   if (isEt2JsonPath(path)) return 'et2-board'
   if (isRBaseIndexedPath(path)) return 'r-base'
+  if (isSpickzettelJsonPath(path)) return 'spickzettel'
   if (isDrawioPath(path)) return 'diagram'
   if (DIAGRAM.has(e)) return 'diagram'
   if (IMAGE.has(e)) return 'image'

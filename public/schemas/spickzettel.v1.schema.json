@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fsidx.local/schemas/spickzettel.v1.schema.json",
+  "title": "fsidx-spickzettel-v1",
+  "type": "object",
+  "required": ["schemaVersion", "title", "updatedAt", "root"],
+  "properties": {
+    "schemaVersion": { "type": "integer", "const": 1 },
+    "title": { "type": "string" },
+    "updatedAt": { "type": "string", "format": "date-time" },
+    "root": { "$ref": "#/$defs/folder" }
+  },
+  "$defs": {
+    "folder": {
+      "type": "object",
+      "required": ["id", "type", "name", "children"],
+      "properties": {
+        "id": { "type": "string" },
+        "type": { "const": "folder" },
+        "name": { "type": "string" },
+        "children": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/node" }
+        }
+      }
+    },
+    "list": {
+      "type": "object",
+      "required": ["id", "type", "name", "description", "entries"],
+      "properties": {
+        "id": { "type": "string" },
+        "type": { "const": "list" },
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "entries": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/entry" }
+        }
+      }
+    },
+    "entry": {
+      "type": "object",
+      "required": ["id", "title", "text", "comment"],
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "text": { "type": "string" },
+        "comment": { "type": "string" }
+      }
+    },
+    "node": {
+      "oneOf": [{ "$ref": "#/$defs/folder" }, { "$ref": "#/$defs/list" }]
+    }
+  }
+}

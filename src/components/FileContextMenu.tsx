@@ -51,6 +51,10 @@ const VIEWER_ICONS: Partial<Record<FileViewerKind, LucideIcon>> = {
   opendocument: FileType,
   binary: Eye,
   link: Eye,
+  spickzettel: Eye,
+  'e2-board': Eye,
+  'et2-board': Eye,
+  'r-base': Eye,
 }
 
 interface FileContextMenuProps {

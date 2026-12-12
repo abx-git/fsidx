@@ -73,6 +73,7 @@ interface FileBrowserProps {
   onNewEt2Board?: () => void
   onNewRBase?: () => void
   onNewDarkmark?: () => void
+  onNewSpickzettel?: () => void
   onNewVaultFolder?: () => void
   vaultRoots?: string[]
   /** Ordnerpfade mit r-base.project.json (R-Base-Workspace-Stamm). */
@@ -132,6 +133,7 @@ export function FileBrowser({
   onNewEt2Board,
   onNewRBase,
   onNewDarkmark,
+  onNewSpickzettel,
   onNewVaultFolder,
   vaultRoots = [],
   rbaseRoots = [],
@@ -495,6 +497,7 @@ export function FileBrowser({
             onNewEt2Board={onNewEt2Board}
             onNewRBase={onNewRBase}
             onNewDarkmark={onNewDarkmark}
+            onNewSpickzettel={onNewSpickzettel}
             onNewVaultFolder={onNewVaultFolder}
           />
         )}

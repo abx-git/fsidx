@@ -77,6 +77,13 @@ projekt/phase/
 - **Einzeldateien:** `meta.json` / `r-base.project.json` weiterhin **Vorschau** + **In R-Base öffnen…** (`rbase-open.html?path=…`).
 - Env: `VITE_RBASE_EMBED_ORIGIN` (Default `https://abx-git.github.io/r-base`) — Basis-URL für `embed.html` (analog `VITE_E2_EMBED_ORIGIN`).
 
+### Spickzettel (`*.spickzettel.json`)
+
+- Lokale **Prozedur- und Befehlslisten** in einer JSON-Datei (Schema: [`spickzettel.v1.schema.json`](public/schemas/spickzettel.v1.schema.json), Format **fsidx-spickzettel-v1**).
+- **Anlegen:** Toolbar „Anlegen“ → Spickzettel-Symbol (`StickyNote`). Dateiname z. B. `Git.spickzettel.json`; alternativ erkennt fsidx auch `spickzettel.json` im Ordner.
+- **Öffnen:** Doppelklick oder Kontextmenü → **Spickzettel (Prozeduren & Befehle)**. Links **Katalogbaum** (Ordner/Listen), rechts **Listeneditor** mit Kommentaren und **Kopieren** per Klick.
+- **Speichern:** Wie andere Dateien über den verbundenen Ordner (File System Access API); Autosave mit kurzer Verzögerung. Kein separates Vite-Projekt — integriert in fsidx unter `src/lib/spickzettel/` und `src/components/spickzettel/`.
+
 ### E2 Domänenmodell (`*.e2.json`)
 
 - **[E2](https://github.com/abx-git/E2)** (Event Storming, DDD, BDD, …) — **nicht** dasselbe wie **ET2** (Aufgaben / `*.tsk.json`).
@@ -94,7 +101,7 @@ Der **aktuelle Ordner** ist der Scope: Baum links zeigt nur diesen Teilbaum (z.�
 
 **Ordnerbeschreibung (`README.md`):** Am Ordner im Kontextmenü anlegen/bearbeiten; auf die Datei `README.md` rechtsklicken → **Ordnerbeschreibung bearbeiten** (wie in der Detailspalte).
 
-Mit **Schreibzugriff** legst du **Ordner**, **Markdown**, **draw.io**, **E2-Board**, **Web-Link** und **`.tsk.json`** an (Toolbar „Anlegen“). Eine `.tsk.json` in der Mitte auswählen → rechts **Baumliste** (ein-/ausklappen, Unterkarte, Löschen) und **Karten-Details** wie in ET2: Titel, Beschreibung, Status, Tags, Fälligkeit, Link, Befehl, Aufwand. **Unteraufgaben** per `parentId` in derselben Datei.
+Mit **Schreibzugriff** legst du **Ordner**, **Markdown**, **draw.io**, **E2-Board**, **Spickzettel**, **Web-Link** und **`.tsk.json`** an (Toolbar „Anlegen“). Eine `.tsk.json` in der Mitte auswählen → rechts **Baumliste** (ein-/ausklappen, Unterkarte, Löschen) und **Karten-Details** wie in ET2: Titel, Beschreibung, Status, Tags, Fälligkeit, Link, Befehl, Aufwand. **Unteraufgaben** per `parentId` in derselben Datei.
 
 **Kalender-Export:** Pro Aufgabe bzw. für die ganze `.tsk.json` → **In Google Kalender exportieren** (OAuth im Browser, Scope `calendar.events`) oder **ICS herunterladen** ohne Anmeldung. Optional beim Build: `VITE_GOOGLE_OAUTH_CLIENT_ID` (OAuth-Client „Web“ mit passender Origin, z. B. `http://127.0.0.1:3847` und die GitHub-Pages-URL).
 

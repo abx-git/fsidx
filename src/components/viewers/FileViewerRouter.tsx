@@ -17,6 +17,7 @@ import { LinkDirectTabRedirect, LinkViewer } from './LinkViewer'
 import { E2BoardViewer, type E2BoardViewerSlice } from './E2BoardViewer'
 import { Et2BoardViewer, type Et2BoardViewerSlice } from './Et2BoardViewer'
 import { RBaseViewer, type RBaseViewerSlice } from './RBaseViewer'
+import { SpickzettelViewer } from './SpickzettelViewer'
 import { parseLinkFile, resolveLinkOpenIn } from '../../lib/link/link-file'
 import { useMemo } from 'react'
 
@@ -107,6 +108,18 @@ export function FileViewerRouter({
     target.viewer === 'link' && textState.text && !linkDoc
       ? 'Link-Datei ungültig (fsidx-link-v1).'
       : null
+
+  if (target.viewer === 'spickzettel') {
+    return (
+      <SpickzettelViewer
+        fileName={target.name}
+        filePath={target.path}
+        fileSources={fileSources}
+        onClose={onClose}
+        showBackButton={showBackButton}
+      />
+    )
+  }
 
   if (target.viewer === 'e2-board') {
     return (

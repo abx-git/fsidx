@@ -97,6 +97,7 @@ import { isE2JsonPath } from './lib/e2/e2-board-paths'
 import { isRBaseIndexedPath } from './lib/r-base/r-base-paths'
 import { useRBaseFile } from './hooks/useRBaseFile'
 import { createE2BoardInScope } from './lib/e2/create-e2-board'
+import { createSpickzettelInScope } from './lib/spickzettel/create-spickzettel'
 import { openE2EditorTab } from './lib/e2/e2-editor-tab'
 import { subscribeE2Saved } from './lib/e2/e2-save-broadcast'
 import { useE2File } from './hooks/useE2File'
@@ -1698,6 +1699,42 @@ function App() {
     ],
   )
 
+  const handleNewSpickzettel = useCallback(
+    async (parentPath: string) => {
+      if (!fileSources || !canWrite) {
+        window.alert('Spickzettel anlegen: Chrome/Edge mit Schreibzugriff.')
+        return
+      }
+      const nameInput = window.prompt('Name (ohne Endung):', CREATE_FILENAME_STEM.spickzettel)
+      if (nameInput === null) return
+      try {
+        const { row } = await createSpickzettelInScope(
+          fileSources,
+          parentPath,
+          nameInput.trim() || undefined,
+          indexedPathList,
+        )
+        const newId = registerSidecarFile(row)
+        navigateToPath(parentPath, null)
+        if (newId) {
+          handleSelectEntry(newId)
+          openViewer('spickzettel', row.relativePath, row.name, newId, row.size)
+        }
+      } catch (err) {
+        window.alert(err instanceof Error ? err.message : 'Spickzettel konnte nicht angelegt werden')
+      }
+    },
+    [
+      fileSources,
+      canWrite,
+      indexedPathList,
+      registerSidecarFile,
+      navigateToPath,
+      handleSelectEntry,
+      openViewer,
+    ],
+  )
+
   const handleNewEt2Board = useCallback(
     async (parentPath: string) => {
       if (!fileSources || !canWrite) {
@@ -2637,6 +2674,7 @@ function App() {
       onNewEt2Board={() => void handleNewEt2Board(currentPath)}
       onNewRBase={() => void handleNewRBase(currentPath)}
       onNewDarkmark={() => void handleNewDarkmark(currentPath)}
+      onNewSpickzettel={() => void handleNewSpickzettel(currentPath)}
       onUploadFiles={(files) => void handleUploadFilesToScope(currentPath, files)}
       vaultRoots={workspaceSpecialRoots.vaultRoots}
       rbaseRoots={workspaceSpecialRoots.rbaseRoots}

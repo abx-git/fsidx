@@ -7,6 +7,7 @@ import {
   Link2,
   PenLine,
   Shield,
+  StickyNote,
 } from 'lucide-react'
 import { DarkmarkIcon } from './icons/DarkmarkIcon'
 import type { ReactNode } from 'react'
@@ -23,6 +24,7 @@ interface ScopeCreateActionsProps {
   onNewVaultFolder?: () => void
   onNewRBase?: () => void
   onNewDarkmark?: () => void
+  onNewSpickzettel?: () => void
   compact?: boolean
   /** Optional extra chips after Markdown (e.g. header “Neue Aufgaben-Datei”). */
   extra?: ReactNode
@@ -40,6 +42,7 @@ export function ScopeCreateActions({
   onNewVaultFolder,
   onNewRBase,
   onNewDarkmark,
+  onNewSpickzettel,
   compact,
   extra,
 }: ScopeCreateActionsProps) {
@@ -131,6 +134,18 @@ export function ScopeCreateActions({
           aria-label="Darkmark anlegen"
         >
           <DarkmarkIcon className="h-4 w-4" />
+        </button>
+      )}
+      {onNewSpickzettel && (
+        <button
+          type="button"
+          disabled={!canWrite}
+          onClick={onNewSpickzettel}
+          className={iconBtn}
+          title="Neue Spickzettel-Datei (*.spickzettel.json)"
+          aria-label="Spickzettel anlegen"
+        >
+          <StickyNote className="h-4 w-4" />
         </button>
       )}
       {extra}

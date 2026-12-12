@@ -5,6 +5,7 @@ import { e2FileName, isE2JsonPath } from './e2/e2-board-paths'
 import { et2FileName, isEt2JsonPath } from './et2/et2-board-paths'
 import { isTskJsonPath, normalizeTskJsonFileNameInput } from './et2/tsk-paths'
 import { isLinkJsonPath, linkFileName } from './link/link-paths'
+import { isSpickzettelJsonPath, spickzettelFileName } from './spickzettel/spickzettel-paths'
 import { normalizeRenameFileNameInput } from './move-workspace'
 import { sanitizeNewName } from './create-workspace'
 
@@ -13,6 +14,7 @@ export const CREATE_FILENAME_STEM = {
   markdown: 'notiz',
   drawio: 'Diagramm',
   e2: 'Board',
+  spickzettel: 'Spickzettel',
 } as const
 
 function drawioSuffixFromFileName(fileName: string): string {
@@ -37,6 +39,10 @@ export function fileStemForPrompt(fileName: string, filePath: string): string {
   if (isE2JsonPath(path)) return name.replace(/\.e2\.json$/i, '')
   if (isEt2JsonPath(path)) return name.replace(/\.et2\.json$/i, '')
   if (isLinkJsonPath(path)) return name.replace(/\.link\.json$/i, '')
+  if (isSpickzettelJsonPath(path)) {
+    if (/^spickzettel\.json$/i.test(name)) return 'Spickzettel'
+    return name.replace(/\.spickzettel\.json$/i, '')
+  }
   if (isMarkdownPath(path)) return name.replace(/\.(md|markdown)$/i, '')
   if (isDrawioPath(path)) {
     const lower = name.toLowerCase()
@@ -76,6 +82,11 @@ export function resolveRenamedFileName(
   if (isLinkJsonPath(path)) {
     const stem = sanitizeNewName(base.replace(/\.link\.json$/i, ''), 'Link')
     return linkFileName(stem)
+  }
+
+  if (isSpickzettelJsonPath(path)) {
+    const stem = sanitizeNewName(base.replace(/\.spickzettel\.json$/i, ''), 'Spickzettel')
+    return stem.toLowerCase().endsWith('.spickzettel.json') ? stem : spickzettelFileName(stem)
   }
 
   if (isMarkdownPath(path)) {

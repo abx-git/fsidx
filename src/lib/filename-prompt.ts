@@ -12,6 +12,7 @@ import { sanitizeNewName } from './create-workspace'
 /** Vorgaben in Anlege-Dialogen (nur Stamm, ohne Endung). */
 export const CREATE_FILENAME_STEM = {
   markdown: 'notiz',
+  csv: 'tabelle',
   drawio: 'Diagramm',
   e2: 'Board',
 } as const

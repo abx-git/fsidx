@@ -85,3 +85,32 @@ export async function createMarkdownInScope(
   }
   return { relativePath, row }
 }
+
+export async function createCsvInScope(
+  store: FileSourceStore,
+  parentPath: string,
+  fileName: string,
+): Promise<{ relativePath: string; row: RawFileRow }> {
+  let safe = fileName.trim()
+  if (!safe) safe = 'tabelle.csv'
+  if (!/\.csv$/i.test(safe)) safe = `${safe}.csv`
+  if (safe.includes('/') || safe.includes('\\')) {
+    throw new Error('Ungültiger Dateiname')
+  }
+  const relativePath = parentPath ? `${parentPath}/${safe}` : safe
+  const text = ''
+  const vaultRoot = vaultRootForPath(relativePath, new Set(store.vaultRoots ?? []))
+  if (vaultRoot && isVaultUnlocked(vaultRoot)) {
+    await writeTextToVaultStore(store, relativePath, text)
+  } else {
+    await writeTextToStore(store, relativePath, text)
+  }
+  const row: RawFileRow = {
+    relativePath,
+    name: safe,
+    kind: 'file',
+    size: 0,
+    lastModified: Date.now(),
+  }
+  return { relativePath, row }
+}

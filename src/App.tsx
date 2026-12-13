@@ -26,7 +26,7 @@ import {
 } from './lib/et2/tasks-bundle'
 import { DEFAULT_NEW_TASK_TITLE } from './lib/et2/constants'
 import { Et2ReparentDialog } from './components/et2/Et2ReparentDialog'
-import { createDirectoryInScope, createMarkdownInScope } from './lib/create-workspace'
+import { createCsvInScope, createDirectoryInScope, createMarkdownInScope } from './lib/create-workspace'
 import { CREATE_FILENAME_STEM, fileStemForPrompt, resolveRenamedFileName } from './lib/filename-prompt'
 import { readClipboardAsFile } from './lib/clipboard-paste'
 import { rangeSelectIds } from './lib/list-selection'
@@ -1046,7 +1046,7 @@ function App() {
           lastModified,
         })
         entryId = id ?? entryId
-        clearMarkdownDrafts(); clearHtmlDrafts(); clearCsvDrafts(); clearCsvDrafts()
+        clearMarkdownDrafts(); clearHtmlDrafts(); clearCsvDrafts()
       }
 
       setMetadataTarget(null)
@@ -1086,7 +1086,7 @@ function App() {
       const reader = new FileReader()
       reader.onload = () => {
         try {
-          clearMarkdownDrafts(); clearHtmlDrafts(); clearCsvDrafts(); clearCsvDrafts()
+          clearMarkdownDrafts(); clearHtmlDrafts(); clearCsvDrafts()
           clearSidecarDrafts()
           setFileView(null)
           setMetadataTarget(null)
@@ -1951,12 +1951,34 @@ function App() {
       try {
         const { relativePath, row } = await createMarkdownInScope(fileSources, parentPath, name)
         const id = registerSidecarFile(row)
-        clearMarkdownDrafts(); clearHtmlDrafts(); clearCsvDrafts(); clearCsvDrafts()
+        clearMarkdownDrafts(); clearHtmlDrafts(); clearCsvDrafts()
         if (id) {
           openViewer('markdown', relativePath, row.name, id, row.size)
         }
       } catch (err) {
         window.alert(err instanceof Error ? err.message : 'Markdown konnte nicht angelegt werden')
+      }
+    },
+    [fileSources, canWrite, registerSidecarFile, openViewer],
+  )
+
+  const handleNewCsvFile = useCallback(
+    async (parentPath: string) => {
+      if (!fileSources || !canWrite) {
+        window.alert('Datei anlegen: Chrome/Edge mit Schreibzugriff.')
+        return
+      }
+      const name = window.prompt('Name (ohne Endung):', CREATE_FILENAME_STEM.csv)
+      if (name === null || !name.trim()) return
+      try {
+        const { relativePath, row } = await createCsvInScope(fileSources, parentPath, name)
+        const id = registerSidecarFile(row)
+        clearMarkdownDrafts(); clearHtmlDrafts(); clearCsvDrafts()
+        if (id) {
+          openViewer('csv', relativePath, row.name, id, row.size)
+        }
+      } catch (err) {
+        window.alert(err instanceof Error ? err.message : 'CSV konnte nicht angelegt werden')
       }
     },
     [fileSources, canWrite, registerSidecarFile, openViewer],
@@ -2003,7 +2025,7 @@ function App() {
           indexedPaths: indexedPathList,
         })
         registerSidecarFile(result.row)
-        clearMarkdownDrafts(); clearHtmlDrafts(); clearCsvDrafts(); clearCsvDrafts()
+        clearMarkdownDrafts(); clearHtmlDrafts(); clearCsvDrafts()
         et2Tasks.reload()
         await tskFile.reload()
         setSelectedTskTaskRef(result.relativePath)
@@ -2051,7 +2073,7 @@ function App() {
           indexedPaths: indexedPathList,
         })
         registerSidecarFile(result.row)
-        clearMarkdownDrafts(); clearHtmlDrafts(); clearCsvDrafts(); clearCsvDrafts()
+        clearMarkdownDrafts(); clearHtmlDrafts(); clearCsvDrafts()
         et2Tasks.reload()
         await tskFile.reload()
         setSelectedTskTaskRef(result.relativePath)
@@ -2733,6 +2755,7 @@ function App() {
       canWrite={canWrite}
       onNewFolder={() => void handleNewFolder(currentPath)}
       onNewMarkdown={() => void handleNewMarkdown(currentPath)}
+      onNewCsvFile={() => void handleNewCsvFile(currentPath)}
       onNewVaultFolder={() => void handleNewVaultFolder(currentPath)}
       onNewTskFile={() => openNewEt2TaskWithDialog(currentPath)}
       onNewLinkFile={() => void handleNewLinkFile(currentPath)}
@@ -3252,6 +3275,10 @@ function App() {
         onNewMarkdown={() => {
           if (!contextMenu || contextMenu.kind !== 'directory') return
           void handleNewMarkdown(contextMenu.path)
+        }}
+        onNewCsvFile={() => {
+          if (!contextMenu || contextMenu.kind !== 'directory') return
+          void handleNewCsvFile(contextMenu.path)
         }}
         onPasteFromClipboard={
           contextMenu?.kind === 'directory'

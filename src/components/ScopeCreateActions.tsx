@@ -3,6 +3,7 @@ import {
   Database,
   FileText,
   FolderPlus,
+  Table2,
   LayoutGrid,
   Link2,
   PenLine,
@@ -24,6 +25,7 @@ interface ScopeCreateActionsProps {
   canWrite: boolean
   onNewFolder: () => void
   onNewMarkdown: () => void
+  onNewCsvFile?: () => void
   onNewTskFile?: () => void
   onNewLinkFile?: () => void
   onNewDrawioFile?: () => void
@@ -42,6 +44,7 @@ export function ScopeCreateActions({
   canWrite,
   onNewFolder,
   onNewMarkdown,
+  onNewCsvFile,
   onNewTskFile,
   onNewLinkFile,
   onNewDrawioFile,
@@ -181,6 +184,18 @@ export function ScopeCreateActions({
           aria-label="Tresor"
         >
           <Shield className="h-4 w-4" />
+        </button>
+      )}
+      {onNewCsvFile && (
+        <button
+          type="button"
+          disabled={!canWrite}
+          onClick={onNewCsvFile}
+          className={iconBtn}
+          title="Neue CSV-Datei"
+          aria-label="CSV"
+        >
+          <Table2 className="h-4 w-4" />
         </button>
       )}
       <button

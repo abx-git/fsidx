@@ -78,6 +78,8 @@ interface FileBrowserProps {
   vaultRoots?: string[]
   /** Ordnerpfade mit r-base.project.json (R-Base-Workspace-Stamm). */
   rbaseRoots?: string[]
+  rbaseEmbedDisabledRoots?: string[]
+  onSetRBaseEmbedEnabled?: (workspaceRoot: string, enabled: boolean) => void
   /** Ordnerpfade mit darkmark.project.json (Darkmark-Workspace-Stamm). */
   darkmarkRoots?: string[]
   onUnlockVault?: (vaultRoot: string) => void
@@ -137,6 +139,8 @@ export function FileBrowser({
   onNewVaultFolder,
   vaultRoots = [],
   rbaseRoots = [],
+  rbaseEmbedDisabledRoots = [],
+  onSetRBaseEmbedEnabled,
   darkmarkRoots = [],
   onUnlockVault,
   onLockVault,
@@ -468,6 +472,9 @@ export function FileBrowser({
           scopePath={scopePath}
           onSelectScope={onNavigate}
           vaultRoots={vaultRoots}
+          rbaseRoots={rbaseRoots}
+          rbaseEmbedDisabledRoots={rbaseEmbedDisabledRoots}
+          onSetRBaseEmbedEnabled={onSetRBaseEmbedEnabled}
           onRefreshScope={onRefreshScope}
           refreshingScope={refreshingScope}
           gitTools={gitToolsSlot}

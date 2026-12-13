@@ -21,6 +21,8 @@ export interface PersistedWorkspaceSession {
   rbaseRoots?: string[]
   /** Bekannte Darkmark-Workspace-Stämme (`''` = ganzer Workspace-Root). */
   darkmarkRoots?: string[]
+  /** R-Base-Stämme ohne automatische Einbettung der R-Base-Oberfläche im Scope. */
+  rbaseEmbedDisabledRoots?: string[]
 }
 
 function openDb(): Promise<IDBDatabase> {

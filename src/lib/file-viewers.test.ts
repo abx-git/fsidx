@@ -18,6 +18,15 @@ describe('file-viewers html', () => {
   })
 })
 
+describe('file-viewers csv', () => {
+  it('defaults to csv viewer for .csv', () => {
+    expect(defaultViewerForFile('export.csv')).toBe('csv')
+    const kinds = viewerOptionsForFile('export.csv').map((o) => o.kind)
+    expect(kinds).toContain('csv')
+    expect(kinds).toContain('text')
+  })
+})
+
 describe('file-viewers plugins', () => {
   it('defaults to spickzettel viewer for .spickzettel.json', () => {
     expect(defaultViewerForFile('notes/Git.spickzettel.json')).toBe('spickzettel')

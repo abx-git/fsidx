@@ -140,6 +140,11 @@ import { TreeResizeHandle } from './components/TreeResizeHandle'
 import { SidePanelToggle } from './components/SidePanelToggle'
 import { clearMarkdownDrafts, useMarkdownDocument } from './hooks/useMarkdownDocument'
 import { clearHtmlDrafts, useHtmlDocument } from './hooks/useHtmlDocument'
+import { clearCsvDrafts, useCsvDocument } from './hooks/useCsvDocument'
+import {
+  isRBaseEmbedDisabledForRoot,
+  toggleRBaseEmbedDisabled,
+} from './lib/r-base/rbase-embed-prefs'
 import { clearSidecarDrafts, useSidecarMetadata } from './hooks/useSidecarMetadata'
 import { WorkspaceConnectionBanner } from './components/WorkspaceConnectionBanner'
 import { PwaUpdateBanner } from './components/PwaUpdateBanner'
@@ -271,8 +276,23 @@ function App() {
     const norm = currentPath.replace(/\\/g, '/')
     const scoped = scopeRBaseRoot(norm, roots)
     if (scoped === null) return null
+    if (isRBaseEmbedDisabledForRoot(scoped, fileSources?.rbaseEmbedDisabledRoots)) return null
     return norm === scoped ? scoped : null
-  }, [currentPath, workspaceSpecialRoots.rbaseRoots])
+  }, [currentPath, workspaceSpecialRoots.rbaseRoots, fileSources?.rbaseEmbedDisabledRoots])
+
+  const handleSetRBaseEmbedEnabled = useCallback((workspaceRoot: string, enabled: boolean) => {
+    setFileSources((prev) => {
+      if (!prev) return prev
+      return {
+        ...prev,
+        rbaseEmbedDisabledRoots: toggleRBaseEmbedDisabled(
+          prev.rbaseEmbedDisabledRoots,
+          workspaceRoot,
+          !enabled,
+        ),
+      }
+    })
+  }, [])
 
   const browserEntries = useMemo(() => {
     if (!manifest) return []
@@ -515,6 +535,12 @@ function App() {
       selectionRevision,
     },
   )
+
+  const csvDoc = useCsvDocument(fileView?.viewer === 'csv' ? fileView.path : null, fileSources, {
+    autosave: canWrite,
+    onPersisted: registerFileViewPersisted,
+    selectionRevision,
+  })
 
   const indexedPathList = useMemo(
     () => (manifest ? manifest.entries.filter((e) => e.kind === 'file').map((e) => e.path) : []),
@@ -965,6 +991,32 @@ function App() {
     [fileView?.viewer, htmlDoc, canWrite, selectionRevision],
   )
 
+  const csvEditorProps = useMemo(
+    () =>
+      fileView?.viewer === 'csv'
+        ? {
+            content: csvDoc.content,
+            updateContent: csvDoc.updateContent,
+            rows: csvDoc.rows,
+            updateCell: csvDoc.updateCell,
+            appendRow: csvDoc.appendRow,
+            appendColumn: csvDoc.appendColumn,
+            format: csvDoc.format,
+            updateFormat: csvDoc.updateFormat,
+            viewMode: csvDoc.viewMode,
+            setViewMode: csvDoc.setViewMode,
+            loading: csvDoc.loading,
+            error: csvDoc.error,
+            canWrite,
+            saving: csvDoc.saving,
+            saveError: csvDoc.saveError,
+            dirty: csvDoc.dirty,
+            save: csvDoc.save,
+          }
+        : null,
+    [fileView?.viewer, csvDoc, canWrite],
+  )
+
   const handleDirectoryReadme = useCallback(
     async (dirPath: string, dirId: string) => {
       if (!manifest) return
@@ -994,7 +1046,7 @@ function App() {
           lastModified,
         })
         entryId = id ?? entryId
-        clearMarkdownDrafts(); clearHtmlDrafts()
+        clearMarkdownDrafts(); clearHtmlDrafts(); clearCsvDrafts(); clearCsvDrafts()
       }
 
       setMetadataTarget(null)
@@ -1017,7 +1069,7 @@ function App() {
       if (!files?.length) return
       const first = files[0] as File & { webkitRelativePath?: string }
       const rootName = first.webkitRelativePath?.split('/')[0] ?? 'Selected folder'
-      clearMarkdownDrafts(); clearHtmlDrafts()
+      clearMarkdownDrafts(); clearHtmlDrafts(); clearCsvDrafts()
       clearSidecarDrafts()
       setFileView(null)
       setMetadataTarget(null)
@@ -1034,7 +1086,7 @@ function App() {
       const reader = new FileReader()
       reader.onload = () => {
         try {
-          clearMarkdownDrafts(); clearHtmlDrafts()
+          clearMarkdownDrafts(); clearHtmlDrafts(); clearCsvDrafts(); clearCsvDrafts()
           clearSidecarDrafts()
           setFileView(null)
           setMetadataTarget(null)
@@ -1050,7 +1102,7 @@ function App() {
   )
 
   const handleClear = useCallback(() => {
-    clearMarkdownDrafts(); clearHtmlDrafts()
+    clearMarkdownDrafts(); clearHtmlDrafts(); clearCsvDrafts()
     clearSidecarDrafts()
     setFileView(null)
     setMetadataTarget(null)
@@ -1060,7 +1112,7 @@ function App() {
   }, [clearIndex])
 
   const handleOpenFolder = useCallback(async () => {
-    clearMarkdownDrafts(); clearHtmlDrafts()
+    clearMarkdownDrafts(); clearHtmlDrafts(); clearCsvDrafts()
     clearSidecarDrafts()
     setFileView(null)
     setMetadataTarget(null)
@@ -1899,7 +1951,7 @@ function App() {
       try {
         const { relativePath, row } = await createMarkdownInScope(fileSources, parentPath, name)
         const id = registerSidecarFile(row)
-        clearMarkdownDrafts(); clearHtmlDrafts()
+        clearMarkdownDrafts(); clearHtmlDrafts(); clearCsvDrafts(); clearCsvDrafts()
         if (id) {
           openViewer('markdown', relativePath, row.name, id, row.size)
         }
@@ -1951,7 +2003,7 @@ function App() {
           indexedPaths: indexedPathList,
         })
         registerSidecarFile(result.row)
-        clearMarkdownDrafts(); clearHtmlDrafts()
+        clearMarkdownDrafts(); clearHtmlDrafts(); clearCsvDrafts(); clearCsvDrafts()
         et2Tasks.reload()
         await tskFile.reload()
         setSelectedTskTaskRef(result.relativePath)
@@ -1999,7 +2051,7 @@ function App() {
           indexedPaths: indexedPathList,
         })
         registerSidecarFile(result.row)
-        clearMarkdownDrafts(); clearHtmlDrafts()
+        clearMarkdownDrafts(); clearHtmlDrafts(); clearCsvDrafts(); clearCsvDrafts()
         et2Tasks.reload()
         await tskFile.reload()
         setSelectedTskTaskRef(result.relativePath)
@@ -2085,7 +2137,7 @@ function App() {
         indexedPaths: indexedPathList,
       })
       const entryId = registerSidecarFile(row)
-      clearMarkdownDrafts(); clearHtmlDrafts()
+      clearMarkdownDrafts(); clearHtmlDrafts(); clearCsvDrafts()
       et2Tasks.reload()
       if (entryId) setSelectedId(entryId)
       setSelectedTskTaskRef(makeBundledTaskRef(bundlePath, taskId))
@@ -2635,6 +2687,7 @@ function App() {
       workspaceRoot={embeddedRBaseRoot}
       fileSources={fileSources}
       onHostMutated={handleRBaseHostMutated}
+      onShowFolderView={(root) => handleSetRBaseEmbedEnabled(root, false)}
       className="h-full min-h-[60vh]"
     />
   ) : gitDiffView ? (
@@ -2655,6 +2708,7 @@ function App() {
       e2Board={e2BoardViewerProps}
       et2Board={et2BoardViewerProps}
       rBase={rBaseViewerProps}
+      csv={csvEditorProps}
       indexedPaths={indexedPathsList}
       size={fileView.size}
     />
@@ -2691,6 +2745,8 @@ function App() {
       onUploadFiles={(files) => void handleUploadFilesToScope(currentPath, files)}
       vaultRoots={workspaceSpecialRoots.vaultRoots}
       rbaseRoots={workspaceSpecialRoots.rbaseRoots}
+      rbaseEmbedDisabledRoots={fileSources?.rbaseEmbedDisabledRoots}
+      onSetRBaseEmbedEnabled={fileSources ? handleSetRBaseEmbedEnabled : undefined}
       darkmarkRoots={workspaceSpecialRoots.darkmarkRoots}
       onUnlockVault={(root) => setVaultUnlockTarget(root)}
       onLockVault={handleVaultLock}
@@ -3087,6 +3143,7 @@ function App() {
                   e2Board={e2BoardViewerProps}
                   et2Board={et2BoardViewerProps}
                   rBase={rBaseViewerProps}
+                  csv={csvEditorProps}
                   indexedPaths={indexedPathsList}
                   size={fileView.size}
                 />

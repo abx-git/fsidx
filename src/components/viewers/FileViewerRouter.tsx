@@ -7,6 +7,9 @@ import type { HtmlViewMode } from '../../hooks/useHtmlDocument'
 import type { MarkdownViewMode } from '../../hooks/useMarkdownDocument'
 import { ImageViewer } from './ImageViewer'
 import { TextViewer } from './TextViewer'
+import { CsvViewer } from './CsvViewer'
+import type { CsvViewMode } from '../../hooks/useCsvDocument'
+import type { CsvFormat } from '../../lib/csv/csv-format'
 import { MediaViewer } from './MediaViewer'
 import { PdfViewer } from './PdfViewer'
 import { BinaryViewer } from './BinaryViewer'
@@ -40,6 +43,26 @@ interface HtmlSlice {
   selectionRevision?: number
 }
 
+interface CsvSlice {
+  content: string
+  rows: string[][]
+  updateContent: (v: string) => void
+  updateCell: (ri: number, ci: number, v: string) => void
+  appendRow: () => void
+  appendColumn: () => void
+  format: CsvFormat
+  updateFormat: (patch: Partial<CsvFormat>) => void
+  viewMode: CsvViewMode
+  setViewMode: (m: CsvViewMode) => void
+  loading: boolean
+  error: string | null
+  canWrite?: boolean
+  saving?: boolean
+  saveError?: string | null
+  dirty?: boolean
+  save: () => Promise<unknown>
+}
+
 interface MarkdownSlice {
   content: string
   updateContent: (v: string) => void
@@ -62,6 +85,7 @@ interface FileViewerRouterProps {
   e2Board?: E2BoardViewerSlice | null
   et2Board?: Et2BoardViewerSlice | null
   rBase?: RBaseViewerSlice | null
+  csv?: CsvSlice | null
   indexedPaths?: string[]
   size?: number
   /** Full center pane vs compact right sidebar (hides Zurück). */
@@ -77,6 +101,7 @@ export function FileViewerRouter({
   e2Board,
   et2Board,
   rBase,
+  csv,
   indexedPaths = [],
   size,
   variant = 'center',
@@ -191,6 +216,34 @@ export function FileViewerRouter({
         saving={html.saving}
         saveError={html.saveError}
         selectionRevision={html.selectionRevision}
+      />
+    )
+  }
+
+  if (target.viewer === 'csv' && csv) {
+    return (
+      <CsvViewer
+        fileName={target.name}
+        filePath={target.path}
+        content={csv.content}
+        rows={csv.rows}
+        onContentChange={csv.updateContent}
+        onCellChange={csv.updateCell}
+        onAppendRow={csv.appendRow}
+        onAppendColumn={csv.appendColumn}
+        format={csv.format}
+        onFormatChange={csv.updateFormat}
+        viewMode={csv.viewMode}
+        onViewModeChange={csv.setViewMode}
+        loading={csv.loading}
+        error={csv.error}
+        onClose={onClose}
+        showBackButton={showBackButton}
+        canWrite={csv.canWrite}
+        saving={csv.saving}
+        saveError={csv.saveError}
+        dirty={csv.dirty}
+        onSave={() => csv.save().then(() => {})}
       />
     )
   }

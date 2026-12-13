@@ -66,6 +66,7 @@ interface FileBrowserProps {
   canWrite: boolean
   onNewFolder: () => void
   onNewMarkdown: () => void
+  onNewCsvFile?: () => void
   onNewTskFile?: () => void
   onNewLinkFile?: () => void
   onNewDrawioFile?: () => void
@@ -128,6 +129,7 @@ export function FileBrowser({
   canWrite,
   onNewFolder,
   onNewMarkdown,
+  onNewCsvFile,
   onNewTskFile,
   onNewLinkFile,
   onNewDrawioFile,
@@ -497,6 +499,7 @@ export function FileBrowser({
             canWrite={canWrite}
             onNewFolder={onNewFolder}
             onNewMarkdown={onNewMarkdown}
+            onNewCsvFile={onNewCsvFile}
             onNewTskFile={onNewTskFile}
             onNewLinkFile={onNewLinkFile}
             onNewDrawioFile={onNewDrawioFile}

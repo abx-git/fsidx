@@ -70,6 +70,7 @@ interface FileContextMenuProps {
   onEt2NewTask?: () => void
   onNewSubfolder?: () => void
   onNewMarkdown?: () => void
+  onNewCsvFile?: () => void
   onPasteFromClipboard?: () => void
   onDelete?: () => void
   onRename?: () => void
@@ -97,6 +98,7 @@ export function FileContextMenu({
   onEt2NewTask,
   onNewSubfolder,
   onNewMarkdown,
+  onNewCsvFile,
   onPasteFromClipboard,
   onDelete,
   onRename,
@@ -223,6 +225,20 @@ export function FileContextMenu({
           >
             <FileText className="h-4 w-4 shrink-0 text-sky-500" />
             <span>Neue Markdown-Datei</span>
+          </button>
+        )}
+        {onNewCsvFile && (
+          <button
+            type="button"
+            role="menuitem"
+            className="flex w-full items-center gap-2 px-3 py-2 text-left hover:bg-zinc-100 dark:hover:bg-zinc-800"
+            onClick={() => {
+              onNewCsvFile()
+              onClose()
+            }}
+          >
+            <FileSpreadsheet className="h-4 w-4 shrink-0 text-emerald-700" />
+            <span>Neue CSV-Datei</span>
           </button>
         )}
         {onPasteFromClipboard && (

@@ -18,6 +18,8 @@ describe('CsvViewer', () => {
         onCellChange={() => {}}
         onAppendRow={() => {}}
         onAppendColumn={() => {}}
+        onDeleteRows={() => {}}
+        onDeleteColumns={() => {}}
         format={{ delimiter: ',', quote: '"' }}
         onFormatChange={() => {}}
         viewMode="table"

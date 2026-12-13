@@ -8,6 +8,7 @@ import {
   gridFromCsvText,
   guessCsvDelimiter,
 } from '../lib/csv/csv-format'
+import { deleteColsFromGrid, deleteRowsFromGrid } from '../lib/csv/csv-grid-ops'
 import { useEt2Autosave } from './useEt2Autosave'
 
 export type CsvViewMode = 'table' | 'text'
@@ -253,6 +254,20 @@ export function useCsvDocument(
     updateRows(rows.map((r) => [...r, '']))
   }, [rows, updateRows])
 
+  const deleteRows = useCallback(
+    (indices: readonly number[]) => {
+      updateRows(deleteRowsFromGrid(rows, indices))
+    },
+    [rows, updateRows],
+  )
+
+  const deleteColumns = useCallback(
+    (indices: readonly number[]) => {
+      updateRows(deleteColsFromGrid(rows, indices))
+    },
+    [rows, updateRows],
+  )
+
   const save = useCallback(async (): Promise<{ size: number; lastModified: number } | null> => {
     const fs = fileSourcesRef.current
     if (!path || !fs) {
@@ -313,6 +328,8 @@ export function useCsvDocument(
     updateCell,
     appendRow,
     appendColumn,
+    deleteRows,
+    deleteColumns,
     format,
     updateFormat,
     viewMode,

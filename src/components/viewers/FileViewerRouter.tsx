@@ -50,6 +50,8 @@ interface CsvSlice {
   updateCell: (ri: number, ci: number, v: string) => void
   appendRow: () => void
   appendColumn: () => void
+  deleteRows: (indices: number[]) => void
+  deleteColumns: (indices: number[]) => void
   format: CsvFormat
   updateFormat: (patch: Partial<CsvFormat>) => void
   viewMode: CsvViewMode
@@ -231,6 +233,8 @@ export function FileViewerRouter({
         onCellChange={csv.updateCell}
         onAppendRow={csv.appendRow}
         onAppendColumn={csv.appendColumn}
+        onDeleteRows={csv.deleteRows}
+        onDeleteColumns={csv.deleteColumns}
         format={csv.format}
         onFormatChange={csv.updateFormat}
         viewMode={csv.viewMode}

@@ -1001,6 +1001,8 @@ function App() {
             updateCell: csvDoc.updateCell,
             appendRow: csvDoc.appendRow,
             appendColumn: csvDoc.appendColumn,
+            deleteRows: csvDoc.deleteRows,
+            deleteColumns: csvDoc.deleteColumns,
             format: csvDoc.format,
             updateFormat: csvDoc.updateFormat,
             viewMode: csvDoc.viewMode,

@@ -320,6 +320,7 @@ export function useFileIndex() {
       vaultRoots?: string[],
       rbaseRoots?: string[],
       darkmarkRoots?: string[],
+      rbaseEmbedDisabledRoots?: string[],
     ) => {
       if (!kind) return
       void saveWorkspaceSession({
@@ -331,6 +332,7 @@ export function useFileIndex() {
         vaultRoots,
         rbaseRoots,
         darkmarkRoots,
+        rbaseEmbedDisabledRoots,
       })
     },
     [],
@@ -371,7 +373,10 @@ export function useFileIndex() {
               session.darkmarkRoots,
               inferDarkmarkRootsFromMarkerEntries(session.manifest.entries.map((e) => e.path)),
             )
-            const sources = fileSourcesFromRootHandle(handle, vaultRoots, rbaseRoots, darkmarkRoots)
+            const sources = {
+              ...fileSourcesFromRootHandle(handle, vaultRoots, rbaseRoots, darkmarkRoots),
+              rbaseEmbedDisabledRoots: session.rbaseEmbedDisabledRoots ?? [],
+            }
             if (!cancelled) {
               lockAllVaults()
               const reconciled = rebuildManifestTreeFromEntries(
@@ -424,6 +429,7 @@ export function useFileIndex() {
                       vaultRoots,
                       rbaseRoots,
                       darkmarkRoots,
+                      session.rbaseEmbedDisabledRoots,
                     )
                     setProgress({ phase: 'ready', scanned: next.entries.length })
                   } else {
@@ -489,7 +495,17 @@ export function useFileIndex() {
         fileSources?.kind === 'handles' ? fileSources.rbaseRoots : undefined
       const darkmarkRoots =
         fileSources?.kind === 'handles' ? fileSources.darkmarkRoots : undefined
-      persistNow(manifest, sourceKind, currentPath, selectedId, vaultRoots, rbaseRoots, darkmarkRoots)
+      const rbaseEmbedDisabledRoots = fileSources?.rbaseEmbedDisabledRoots
+      persistNow(
+        manifest,
+        sourceKind,
+        currentPath,
+        selectedId,
+        vaultRoots,
+        rbaseRoots,
+        darkmarkRoots,
+        rbaseEmbedDisabledRoots,
+      )
     }, 400)
     return () => {
       if (persistTimer.current) clearTimeout(persistTimer.current)

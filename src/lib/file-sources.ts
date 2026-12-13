@@ -20,6 +20,8 @@ export type FileSourceStore =
       rbaseRoots?: string[]
       /** Pfade zu Darkmark-Workspace-Stämmen (`darkmark.project.json`). */
       darkmarkRoots?: string[]
+      /** R-Base-Stämme, für die die eingebettete Oberfläche im Scope aus bleibt. */
+      rbaseEmbedDisabledRoots?: string[]
     }
   | {
       kind: 'files'
@@ -28,6 +30,7 @@ export type FileSourceStore =
       vaultRoots?: string[]
       rbaseRoots?: string[]
       darkmarkRoots?: string[]
+      rbaseEmbedDisabledRoots?: string[]
     }
 
 export async function readTextFromStore(

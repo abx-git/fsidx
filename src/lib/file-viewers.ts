@@ -29,6 +29,7 @@ export type FileViewerKind =
   | 'audio'
   | 'video'
   | 'spreadsheet'
+  | 'csv'
   | 'opendocument'
   | 'binary'
 
@@ -95,6 +96,7 @@ export const VIEWER_MENU_LABELS: Record<FileViewerKind, string> = {
   audio: 'Audio abspielen',
   video: 'Video abspielen',
   spreadsheet: 'Tabelle (ODS / Excel)',
+  csv: 'CSV (Tabelle / Text)',
   opendocument: 'OpenDocument (Text / Folien)',
   binary: 'Datei-Info & Download',
 }
@@ -122,6 +124,7 @@ export function viewerOptionsForFile(path: string, ext?: string): ViewerMenuOpti
   if (AUDIO.has(e)) kinds.add('audio')
   if (VIDEO.has(e)) kinds.add('video')
   if (isSpreadsheetExtension(e)) kinds.add('spreadsheet')
+  if (e === 'csv') kinds.add('csv')
   if (isOpenDocumentTextExtension(e)) kinds.add('opendocument')
   if (isLinkJsonPath(path)) kinds.add('link')
   if (
@@ -152,6 +155,7 @@ export function viewerOptionsForFile(path: string, ext?: string): ViewerMenuOpti
     'audio',
     'link',
     'json',
+    'csv',
     'text',
     'spreadsheet',
     'opendocument',
@@ -183,6 +187,7 @@ export function defaultViewerForFile(path: string, ext?: string): FileViewerKind
   if (AUDIO.has(e)) return 'audio'
   if (isLinkJsonPath(path)) return 'link'
   if (JSON_EXT.has(e)) return 'json'
+  if (e === 'csv') return 'csv'
   if (TEXT.has(e)) return 'text'
   if (isSpreadsheetExtension(e)) return 'spreadsheet'
   if (isOpenDocumentTextExtension(e)) return 'opendocument'

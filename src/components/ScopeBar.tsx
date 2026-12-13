@@ -1,8 +1,10 @@
 import type { ReactNode } from 'react'
-import { ChevronRight, Focus, Lock, RefreshCw, Shield } from 'lucide-react'
+import { ChevronRight, Database, Focus, FolderOpen, Lock, RefreshCw, Shield } from 'lucide-react'
 import { scopeAncestorCrumbs } from '../lib/workspace-scope'
 import { scopeVaultRoot } from '../lib/vault/vault-paths'
 import { isVaultUnlocked } from '../lib/vault/vault-session'
+import { scopeRBaseRoot } from '../lib/r-base/rbase-roots'
+import { isRBaseEmbedDisabledForRoot } from '../lib/r-base/rbase-embed-prefs'
 
 interface ScopeBarProps {
   workspaceRootName: string
@@ -10,6 +12,9 @@ interface ScopeBarProps {
   onSelectScope: (path: string) => void
   variant?: 'default' | 'compact'
   vaultRoots?: string[]
+  rbaseRoots?: string[]
+  rbaseEmbedDisabledRoots?: string[]
+  onSetRBaseEmbedEnabled?: (workspaceRoot: string, enabled: boolean) => void
   onRefreshScope?: () => void
   refreshingScope?: boolean
   gitTools?: ReactNode
@@ -21,6 +26,9 @@ export function ScopeBar({
   onSelectScope,
   variant = 'default',
   vaultRoots = [],
+  rbaseRoots = [],
+  rbaseEmbedDisabledRoots = [],
+  onSetRBaseEmbedEnabled,
   onRefreshScope,
   refreshingScope = false,
   gitTools,
@@ -31,6 +39,12 @@ export function ScopeBar({
   const inVaultScope = vaultRoots.includes('') || activeVaultRoot !== null
   const vaultRootKey = vaultRoots.includes('') ? '' : activeVaultRoot ?? ''
   const vaultLocked = inVaultScope && !isVaultUnlocked(vaultRootKey)
+  const activeRBaseRoot = scopeRBaseRoot(scopePath, rbaseRoots)
+  const atRBaseRoot =
+    activeRBaseRoot !== null &&
+    scopePath.replace(/\\/g, '/') === activeRBaseRoot.replace(/\\/g, '/')
+  const rbaseEmbedDisabled =
+    atRBaseRoot && isRBaseEmbedDisabledForRoot(activeRBaseRoot, rbaseEmbedDisabledRoots)
 
   return (
     <div
@@ -75,6 +89,30 @@ export function ScopeBar({
         )
       })}
       <div className="ml-auto flex flex-wrap items-center gap-1">
+        {atRBaseRoot && onSetRBaseEmbedEnabled && (
+          <button
+            type="button"
+            onClick={() => onSetRBaseEmbedEnabled(activeRBaseRoot!, !rbaseEmbedDisabled)}
+            className="inline-flex items-center gap-1 rounded-md border border-sky-300 bg-sky-50 px-2 py-0.5 text-[11px] font-medium text-sky-900 hover:bg-sky-100 dark:border-sky-800 dark:bg-sky-950/40 dark:text-sky-100"
+            title={
+              rbaseEmbedDisabled
+                ? 'Eingebettete R-Base-Oberfläche für diesen Ordner aktivieren'
+                : 'Statt R-Base die normale Ordneransicht (Dateien/Tresor) anzeigen'
+            }
+          >
+            {rbaseEmbedDisabled ? (
+              <>
+                <Database className="h-3 w-3" />
+                R-Base-Oberfläche
+              </>
+            ) : (
+              <>
+                <FolderOpen className="h-3 w-3" />
+                Ordneransicht
+              </>
+            )}
+          </button>
+        )}
         {gitTools}
         {onRefreshScope && (
           <button

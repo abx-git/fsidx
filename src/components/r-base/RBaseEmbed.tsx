@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { FolderOpen } from 'lucide-react'
 import {
   HOST_MUTATED_MESSAGE,
   HOST_READY_MESSAGE,
@@ -17,6 +18,7 @@ interface RBaseEmbedProps {
   locId?: string | null
   className?: string
   onHostMutated?: () => void
+  onShowFolderView?: (workspaceRoot: string) => void
 }
 
 export function RBaseEmbed({
@@ -25,6 +27,7 @@ export function RBaseEmbed({
   locId,
   className = '',
   onHostMutated,
+  onShowFolderView,
 }: RBaseEmbedProps) {
   const iframeRef = useRef<HTMLIFrameElement>(null)
   const readyRef = useRef(false)
@@ -92,6 +95,18 @@ export function RBaseEmbed({
 
   return (
     <div className={`flex min-h-0 flex-1 flex-col ${className}`}>
+      {onShowFolderView && (
+        <div className="flex shrink-0 items-center justify-end border-b border-zinc-200 bg-zinc-50 px-3 py-1.5 dark:border-zinc-800 dark:bg-zinc-900/50">
+          <button
+            type="button"
+            onClick={() => onShowFolderView(workspaceRoot)}
+            className="inline-flex items-center gap-1 rounded-md border border-zinc-300 bg-white px-2 py-0.5 text-[11px] font-medium text-zinc-800 hover:bg-zinc-100 dark:border-zinc-600 dark:bg-zinc-900 dark:text-zinc-200"
+          >
+            <FolderOpen className="h-3 w-3" />
+            Ordneransicht (Dateien anzeigen)
+          </button>
+        </div>
+      )}
       {status === 'error' && error && (
         <p className="shrink-0 border-b border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200">
           {error}

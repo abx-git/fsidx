@@ -92,7 +92,7 @@ export function ScopeBar({
         {atRBaseRoot && onSetRBaseEmbedEnabled && (
           <button
             type="button"
-            onClick={() => onSetRBaseEmbedEnabled(activeRBaseRoot!, !rbaseEmbedDisabled)}
+            onClick={() => onSetRBaseEmbedEnabled(activeRBaseRoot!, rbaseEmbedDisabled)}
             className="inline-flex items-center gap-1 rounded-md border border-sky-300 bg-sky-50 px-2 py-0.5 text-[11px] font-medium text-sky-900 hover:bg-sky-100 dark:border-sky-800 dark:bg-sky-950/40 dark:text-sky-100"
             title={
               rbaseEmbedDisabled

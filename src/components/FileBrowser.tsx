@@ -29,7 +29,9 @@ import { shouldShowDirectoryInTree } from '../lib/tree-display-filter'
 import { isHiddenEt2Scope } from '../lib/scope-sanitize'
 import { ScopeBar } from './ScopeBar'
 import { BookmarksStrip } from './BookmarksStrip'
+import { FolderBookmarksStrip } from './FolderBookmarksStrip'
 import type { WorkspaceBookmark } from '../lib/bookmarks'
+import type { FolderBookmark } from '../lib/folder-bookmarks'
 import { ScopeCreateActions, type PluginCreateAction } from './ScopeCreateActions'
 import { VirtualList } from './ui/VirtualList'
 import { fsidxFileDragMime } from '../lib/move-workspace'
@@ -90,6 +92,12 @@ interface FileBrowserProps {
   onToggleScopeBookmark?: () => void
   onBookmarkActivate?: (bookmark: WorkspaceBookmark) => void
   onBookmarkRemove?: (id: string) => void
+  folderBookmarks?: FolderBookmark[]
+  activeFolderName?: string | null
+  canSaveFolderBookmark?: boolean
+  onSaveFolderBookmark?: () => void
+  onOpenFolderBookmark?: (bookmark: FolderBookmark) => void
+  onRemoveFolderBookmark?: (id: string) => void
   gitClient?: GitClientState | null
 }
 
@@ -149,6 +157,12 @@ export function FileBrowser({
   onToggleScopeBookmark,
   onBookmarkActivate,
   onBookmarkRemove,
+  folderBookmarks = [],
+  activeFolderName = null,
+  canSaveFolderBookmark = false,
+  onSaveFolderBookmark,
+  onOpenFolderBookmark,
+  onRemoveFolderBookmark,
   gitClient,
 }: FileBrowserProps) {
   const [gitToolsOpen, setGitToolsOpen] = useState(false)
@@ -476,6 +490,17 @@ export function FileBrowser({
           onToggleScopeBookmark={onToggleScopeBookmark}
           onActivate={onBookmarkActivate}
           onRemove={onBookmarkRemove}
+        />
+      )}
+      {!inSearch && onOpenFolderBookmark && onRemoveFolderBookmark && (
+        <FolderBookmarksStrip
+          compact
+          bookmarks={folderBookmarks}
+          activeFolderName={activeFolderName}
+          canSaveCurrent={canSaveFolderBookmark}
+          onSaveCurrent={onSaveFolderBookmark}
+          onOpen={onOpenFolderBookmark}
+          onRemove={onRemoveFolderBookmark}
         />
       )}
       <div className="shrink-0">

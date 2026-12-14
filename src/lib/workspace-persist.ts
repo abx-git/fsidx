@@ -19,8 +19,6 @@ export interface PersistedWorkspaceSession {
   vaultRoots?: string[]
   /** Bekannte R-Base-Workspace-Stämme (`''` = ganzer Workspace-Root). */
   rbaseRoots?: string[]
-  /** Bekannte Darkmark-Workspace-Stämme (`''` = ganzer Workspace-Root). */
-  darkmarkRoots?: string[]
   /** R-Base-Stämme ohne automatische Einbettung der R-Base-Oberfläche im Scope. */
   rbaseEmbedDisabledRoots?: string[]
 }

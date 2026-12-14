@@ -75,9 +75,6 @@ import { E2DetailPanel } from './components/e2/E2DetailPanel'
 import { Et2DetailPanel } from './components/et2/Et2DetailPanel'
 import { RBaseDetailPanel } from './components/r-base/RBaseDetailPanel'
 import { RBaseEmbed } from './components/r-base/RBaseEmbed'
-import { DarkmarkEmbed } from './components/darkmark/DarkmarkEmbed'
-import { createDarkmarkWorkspaceAtScope } from './lib/darkmark/create-darkmark-workspace'
-import { mergeDarkmarkRootLists, scopeDarkmarkRoot } from './lib/darkmark/darkmark-roots'
 import {
   createRBaseDatasetInScope,
   createRBaseWorkspaceAtScope,
@@ -251,24 +248,6 @@ function App() {
       handleRefreshScope()
     }, 600)
   }, [handleRefreshScope])
-
-  const darkmarkMutateDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const handleDarkmarkHostMutated = useCallback(() => {
-    if (darkmarkMutateDebounceRef.current) clearTimeout(darkmarkMutateDebounceRef.current)
-    darkmarkMutateDebounceRef.current = setTimeout(() => {
-      darkmarkMutateDebounceRef.current = null
-      handleRefreshScope()
-    }, 600)
-  }, [handleRefreshScope])
-
-  const embeddedDarkmarkRoot = useMemo(() => {
-    const roots = workspaceSpecialRoots.darkmarkRoots
-    if (!roots.length) return null
-    const norm = currentPath.replace(/\\/g, '/')
-    const scoped = scopeDarkmarkRoot(norm, roots)
-    if (scoped === null) return null
-    return norm === scoped ? scoped : null
-  }, [currentPath, workspaceSpecialRoots.darkmarkRoots])
 
   const embeddedRBaseRoot = useMemo(() => {
     const roots = workspaceSpecialRoots.rbaseRoots
@@ -1572,44 +1551,6 @@ function App() {
     ],
   )
 
-  const handleNewDarkmark = useCallback(
-    async (parentPath: string) => {
-      if (!fileSources || !canWrite || !manifest) {
-        window.alert('Darkmark anlegen: Chrome/Edge mit Schreibzugriff.')
-        return
-      }
-      const norm = parentPath.replace(/\\/g, '/').replace(/^\/+/, '').replace(/\/+$/, '')
-      const markerPath = norm ? `${norm}/.fsidx-darkmark.json` : '.fsidx-darkmark.json'
-      if (manifest.entries.some((e) => e.path === markerPath)) {
-        window.alert('In diesem Ordner ist bereits ein Darkmark-Workspace.')
-        return
-      }
-      if (
-        !window.confirm(
-          `Darkmark-Workspace in „${norm || '(Stamm)'}“ anlegen?\n\nEs wird „.fsidx-darkmark.json“ geschrieben. Im Scope auf diesen Ordner öffnet sich der eingebettete Darkmark-Arbeitsbereich.`,
-        )
-      ) {
-        return
-      }
-      try {
-        const { rows, darkmarkRoot } = await createDarkmarkWorkspaceAtScope(fileSources, norm)
-        for (const row of rows) registerSidecarFile(row)
-        setFileSources((prev) =>
-          prev
-            ? {
-                ...prev,
-                darkmarkRoots: mergeDarkmarkRootLists(prev.darkmarkRoots, [darkmarkRoot]),
-              }
-            : prev,
-        )
-        navigateToPath(norm, null)
-      } catch (err) {
-        window.alert(err instanceof Error ? err.message : 'Darkmark konnte nicht angelegt werden.')
-      }
-    },
-    [fileSources, canWrite, manifest, registerSidecarFile, navigateToPath],
-  )
-
   const handleNewRBase = useCallback(
     async (parentPath: string) => {
       if (!fileSources || !canWrite || !manifest) {
@@ -2692,20 +2633,9 @@ function App() {
       onClose={() => setMetadataTarget(null)}
       saveError={saveError}
     />
-  ) : embeddedDarkmarkRoot &&
-    fileSources?.kind === 'handles' &&
-    !metadataTarget &&
-    (!fileView || viewerPinned) ? (
-    <DarkmarkEmbed
-      workspaceRoot={embeddedDarkmarkRoot}
-      fileSources={fileSources}
-      onHostMutated={handleDarkmarkHostMutated}
-      className="h-full min-h-[60vh]"
-    />
   ) : embeddedRBaseRoot &&
     fileSources?.kind === 'handles' &&
     !metadataTarget &&
-    !embeddedDarkmarkRoot &&
     (!fileView || viewerPinned) ? (
     <RBaseEmbed
       workspaceRoot={embeddedRBaseRoot}
@@ -2765,14 +2695,12 @@ function App() {
       onNewE2Board={() => void handleNewE2Board(currentPath)}
       onNewEt2Board={() => void handleNewEt2Board(currentPath)}
       onNewRBase={() => void handleNewRBase(currentPath)}
-      onNewDarkmark={() => void handleNewDarkmark(currentPath)}
       pluginCreateActions={pluginCreateActions}
       onUploadFiles={(files) => void handleUploadFilesToScope(currentPath, files)}
       vaultRoots={workspaceSpecialRoots.vaultRoots}
       rbaseRoots={workspaceSpecialRoots.rbaseRoots}
       rbaseEmbedDisabledRoots={fileSources?.rbaseEmbedDisabledRoots}
       onSetRBaseEmbedEnabled={fileSources ? handleSetRBaseEmbedEnabled : undefined}
-      darkmarkRoots={workspaceSpecialRoots.darkmarkRoots}
       onUnlockVault={(root) => setVaultUnlockTarget(root)}
       onLockVault={handleVaultLock}
       onRefreshScope={fileSources ? handleRefreshScope : undefined}

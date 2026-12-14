@@ -45,7 +45,6 @@ export async function syncManifestIncrementally(
   store: Extract<FileSourceStore, { kind: 'handles' }> & {
     vaultRoots: string[]
     rbaseRoots: string[]
-    darkmarkRoots: string[]
   },
   options?: {
     onProgress?: (scanned: number) => void

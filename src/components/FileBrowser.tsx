@@ -38,7 +38,6 @@ import { scopeVaultRoot, shouldHideFromFileList } from '../lib/vault/vault-paths
 import { getVaultOpaqueOnDiskCount, isVaultUnlocked } from '../lib/vault/vault-session'
 import type { GitClientState } from '../hooks/useGitClient'
 import { GitScopeToolsButton, GitScopeToolsDialog } from './git/GitScopeToolsDialog'
-import { DarkmarkIcon } from './icons/DarkmarkIcon'
 
 interface FileBrowserProps {
   rootName: string
@@ -73,7 +72,6 @@ interface FileBrowserProps {
   onNewE2Board?: () => void
   onNewEt2Board?: () => void
   onNewRBase?: () => void
-  onNewDarkmark?: () => void
   pluginCreateActions?: PluginCreateAction[]
   onNewVaultFolder?: () => void
   vaultRoots?: string[]
@@ -81,8 +79,6 @@ interface FileBrowserProps {
   rbaseRoots?: string[]
   rbaseEmbedDisabledRoots?: string[]
   onSetRBaseEmbedEnabled?: (workspaceRoot: string, enabled: boolean) => void
-  /** Ordnerpfade mit darkmark.project.json (Darkmark-Workspace-Stamm). */
-  darkmarkRoots?: string[]
   onUnlockVault?: (vaultRoot: string) => void
   onLockVault?: (vaultRoot: string) => void
   onUploadFiles?: (files: File[]) => void
@@ -136,14 +132,12 @@ export function FileBrowser({
   onNewE2Board,
   onNewEt2Board,
   onNewRBase,
-  onNewDarkmark,
   pluginCreateActions,
   onNewVaultFolder,
   vaultRoots = [],
   rbaseRoots = [],
   rbaseEmbedDisabledRoots = [],
   onSetRBaseEmbedEnabled,
-  darkmarkRoots = [],
   onUnlockVault,
   onLockVault,
   onUploadFiles,
@@ -183,12 +177,6 @@ export function FileBrowser({
     for (const r of rbaseRoots) set.add(normPosix(r))
     return set
   }, [rbaseRoots])
-
-  const darkmarkRootSet = useMemo(() => {
-    const set = new Set<string>()
-    for (const r of darkmarkRoots) set.add(normPosix(r))
-    return set
-  }, [darkmarkRoots])
 
   const gitToolsSlot = useMemo(() => {
     if (!gitClient) return null
@@ -406,8 +394,6 @@ export function FileBrowser({
               <Shield className="h-4 w-4 shrink-0 text-blue-800" />
             ) : row.kind === 'directory' && rbaseRootSet.has(normPosix(row.path)) ? (
               <Database className="h-4 w-4 shrink-0 text-sky-700 dark:text-sky-400" />
-            ) : row.kind === 'directory' && darkmarkRootSet.has(normPosix(row.path)) ? (
-              <DarkmarkIcon className="h-4 w-4 shrink-0 text-violet-800 dark:text-violet-300" />
             ) : row.kind === 'directory' ? (
               <Folder className="h-4 w-4 shrink-0 text-amber-500" />
             ) : isTskJsonPath(row.path) ? (
@@ -462,7 +448,6 @@ export function FileBrowser({
       selectedIds,
       vaultRootSet,
       rbaseRootSet,
-      darkmarkRootSet,
     ],
   )
 
@@ -506,7 +491,6 @@ export function FileBrowser({
             onNewE2Board={onNewE2Board}
             onNewEt2Board={onNewEt2Board}
             onNewRBase={onNewRBase}
-            onNewDarkmark={onNewDarkmark}
             pluginCreateActions={pluginCreateActions}
             onNewVaultFolder={onNewVaultFolder}
           />

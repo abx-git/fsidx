@@ -19,6 +19,23 @@ describe('draw.io viewer embed URL', () => {
   })
 })
 
+describe('draw.io embed xml sync', () => {
+  it('Editor sendet kein erneutes load nach Autosave', async () => {
+    const { shouldPostLoadDrawioOnXmlChange } = await import('./drawio/drawio-embed')
+    expect(shouldPostLoadDrawioOnXmlChange('editor', true)).toBe(false)
+    expect(shouldPostLoadDrawioOnXmlChange('editor', false)).toBe(false)
+  })
+
+  it('Viewer lädt bei XML-Änderung nach, wenn Embed bereit', async () => {
+    const { shouldPostLoadDrawioOnXmlChange, shouldShowDrawioLoadingOnXmlChange } =
+      await import('./drawio/drawio-embed')
+    expect(shouldPostLoadDrawioOnXmlChange('viewer', true)).toBe(true)
+    expect(shouldPostLoadDrawioOnXmlChange('viewer', false)).toBe(false)
+    expect(shouldShowDrawioLoadingOnXmlChange(true)).toBe(false)
+    expect(shouldShowDrawioLoadingOnXmlChange(false)).toBe(true)
+  })
+})
+
 describe('isDrawioSource', () => {
   it('detects mxfile', () => {
     expect(isDrawioSource('<mxfile host="app.diagrams.net"></mxfile>')).toBe(true)

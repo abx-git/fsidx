@@ -42,3 +42,16 @@ export function drawioOriginForMode(mode: 'viewer' | 'editor'): string {
 export function drawioUrlForMode(mode: 'viewer' | 'editor'): string {
   return mode === 'editor' ? DRAWIO_EDITOR_URL : DRAWIO_VIEWER_URL
 }
+
+/** Editor hält den Canvas selbst; erneutes `load` bei Autosave-Echo würde Scroll/Zoomen zurücksetzen. */
+export function shouldPostLoadDrawioOnXmlChange(
+  mode: 'viewer' | 'editor',
+  embedReady: boolean,
+): boolean {
+  return mode === 'viewer' && embedReady
+}
+
+/** Ladeanzeige nur bis zum ersten erfolgreichen Embed-Init, nicht bei jedem XML-Update. */
+export function shouldShowDrawioLoadingOnXmlChange(embedReady: boolean): boolean {
+  return !embedReady
+}

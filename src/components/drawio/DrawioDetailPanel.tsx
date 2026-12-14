@@ -18,6 +18,7 @@ interface DrawioDetailPanelProps {
 }
 
 export function DrawioDetailPanel({
+  filePath,
   fileName,
   xml,
   loading,
@@ -78,7 +79,7 @@ export function DrawioDetailPanel({
       </div>
 
       {saving && (
-        <p className="flex shrink-0 items-center gap-1.5 border-b border-zinc-100 px-3 py-1 text-[10px] text-zinc-500 dark:border-zinc-800">
+        <p className="pointer-events-none absolute left-1/2 top-14 z-20 flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-zinc-200 bg-white/95 px-2.5 py-1 text-[10px] text-zinc-600 shadow-sm dark:border-zinc-700 dark:bg-zinc-900/95 dark:text-zinc-300">
           <Loader2 className="h-3 w-3 animate-spin" />
           Speichert…
         </p>
@@ -89,7 +90,7 @@ export function DrawioDetailPanel({
         </p>
       )}
 
-      <div className="flex min-h-0 flex-1 flex-col">
+      <div className="relative flex min-h-0 flex-1 flex-col">
         {loading && (
           <p className="flex items-center justify-center gap-2 py-8 text-sm text-zinc-500">
             <Loader2 className="h-4 w-4 animate-spin" />
@@ -99,6 +100,7 @@ export function DrawioDetailPanel({
         {loadError && <p className="px-3 py-4 text-sm text-red-600">{loadError}</p>}
         {!loading && !loadError && xml && (
           <DrawioEmbed
+            key={filePath}
             xml={xml}
             mode="editor"
             readOnly={!canWrite}

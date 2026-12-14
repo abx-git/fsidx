@@ -4,6 +4,8 @@ import {
   drawioOriginForMode,
   drawioUrlForMode,
   parseDrawioMessage,
+  shouldPostLoadDrawioOnXmlChange,
+  shouldShowDrawioLoadingOnXmlChange,
 } from '../../lib/drawio/drawio-embed'
 
 interface DrawioEmbedProps {
@@ -25,14 +27,17 @@ export function DrawioEmbed({ xml, mode, className = '', onXmlChange, readOnly =
 
   useEffect(() => {
     xmlRef.current = xml
-    loadedRef.current = false
     if (!isDrawioSource(xml) && mode === 'viewer') {
+      loadedRef.current = false
       setStatus('error')
       setError('Kein gültiges draw.io-XML.')
       return
     }
-    setStatus('loading')
-    setError(null)
+    if (shouldShowDrawioLoadingOnXmlChange(loadedRef.current)) {
+      loadedRef.current = false
+      setStatus('loading')
+      setError(null)
+    }
   }, [xml, mode])
 
   const postLoad = useCallback(() => {
@@ -73,9 +78,9 @@ export function DrawioEmbed({ xml, mode, className = '', onXmlChange, readOnly =
   }, [status, origin, mode, readOnly, onXmlChange, postLoad])
 
   useEffect(() => {
-    if (!loadedRef.current || status !== 'ready') return
+    if (!shouldPostLoadDrawioOnXmlChange(mode, loadedRef.current)) return
     postLoad()
-  }, [xml, postLoad, status])
+  }, [xml, postLoad, mode])
 
   if (status === 'error' || error) {
     return (

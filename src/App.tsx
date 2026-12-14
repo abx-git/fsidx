@@ -858,7 +858,6 @@ function App() {
           setPreferFileDetails(false)
           if (entry.kind === 'file') {
             syncPreviewToSelection(entry)
-            setSelectionRevision((r) => r + 1)
           }
         }
       }

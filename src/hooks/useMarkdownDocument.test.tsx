@@ -142,4 +142,27 @@ describe('useMarkdownDocument', () => {
       expect(result.current.content).toBe('beta')
     })
   })
+
+  it('loads on first path focus without a redundant selectionRevision bump', async () => {
+    readTextFromStoreMock.mockImplementation((_fs, path) =>
+      Promise.resolve(path === 'note.md' ? '# Hello' : ''),
+    )
+    const store = filesStore({ 'note.md': '# Hello' })
+
+    const { result, rerender } = renderHook(
+      ({ path, revision }: { path: string | null; revision: number }) =>
+        useMarkdownDocument(path, store, { selectionRevision: revision }),
+      { initialProps: { path: null as string | null, revision: 0 } },
+    )
+
+    await act(async () => {
+      rerender({ path: 'note.md', revision: 0 })
+    })
+
+    await waitFor(() => {
+      expect(result.current.loadedPath).toBe('note.md')
+      expect(result.current.content).toBe('# Hello')
+      expect(result.current.loading).toBe(false)
+    })
+  })
 })

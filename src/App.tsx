@@ -357,115 +357,6 @@ function App() {
     toggleBookmark(scopePathNorm, 'scope')
   }, [scopePathNorm, toggleBookmark])
 
-  useEffect(() => {
-    if (!viewerPinned || metadataTarget) return
-    if (!selectedNode || selectedNode.kind !== 'file') {
-      setFileView((prev) => {
-        if (!prev || !manifest) return null
-        if (prev.viewer !== 'markdown') return null
-        const still = manifest.entries.some(
-          (e) => e.kind === 'file' && (e.id === prev.id || e.path === prev.path),
-        )
-        return still ? prev : null
-      })
-      return
-    }
-    if (isE2JsonPath(selectedNode.path)) {
-      if (viewerPinned) {
-        setFileView((prev) => {
-          if (
-            prev?.id === selectedNode.id &&
-            prev.path === selectedNode.path &&
-            prev.viewer === 'e2-board'
-          ) {
-            return prev
-          }
-          return {
-            viewer: 'e2-board',
-            path: selectedNode.path,
-            name: selectedNode.name,
-            id: selectedNode.id,
-            size: selectedNode.size,
-          }
-        })
-      } else {
-        setFileView(null)
-      }
-      return
-    }
-    if (isEt2JsonPath(selectedNode.path)) {
-      if (viewerPinned) {
-        setFileView((prev) => {
-          if (
-            prev?.id === selectedNode.id &&
-            prev.path === selectedNode.path &&
-            prev.viewer === 'et2-board'
-          ) {
-            return prev
-          }
-          return {
-            viewer: 'et2-board',
-            path: selectedNode.path,
-            name: selectedNode.name,
-            id: selectedNode.id,
-            size: selectedNode.size,
-          }
-        })
-      } else {
-        setFileView(null)
-      }
-      return
-    }
-    if (isRBaseIndexedPath(selectedNode.path)) {
-      if (viewerPinned) {
-        setFileView((prev) => {
-          if (
-            prev?.id === selectedNode.id &&
-            prev.path === selectedNode.path &&
-            prev.viewer === 'r-base'
-          ) {
-            return prev
-          }
-          return {
-            viewer: 'r-base',
-            path: selectedNode.path,
-            name: selectedNode.name,
-            id: selectedNode.id,
-            size: selectedNode.size,
-          }
-        })
-      } else {
-        setFileView(null)
-      }
-      return
-    }
-    if (
-      isTskJsonPath(selectedNode.path) ||
-      isTaskFilePath(selectedNode.path) ||
-      isDrawioPath(selectedNode.path)
-    ) {
-      setFileView(null)
-      return
-    }
-    const kind = defaultViewerForFile(selectedNode.path, selectedNode.extension)
-    setFileView((prev) => {
-      if (
-        prev?.id === selectedNode.id &&
-        prev.path === selectedNode.path &&
-        prev.viewer === kind
-      ) {
-        return prev
-      }
-      return {
-        viewer: kind,
-        path: selectedNode.path,
-        name: selectedNode.name,
-        id: selectedNode.id,
-        size: selectedNode.size,
-      }
-    })
-  }, [viewerPinned, selectedNode, metadataTarget])
-
   const sidecarExists = metadataTarget
     ? hasSidecar(metadataTarget.path)
     : false
@@ -778,90 +669,6 @@ function App() {
     prevSelectedIdForDetailsRef.current = selectedId
   }, [selectedId])
 
-  const handleSelectEntry = useCallback(
-    (id: string, event?: React.MouseEvent, orderedIds?: string[]) => {
-      const toggle = Boolean(event && (event.ctrlKey || event.metaKey))
-      const shift = Boolean(event?.shiftKey)
-      const isSamePrimary = !toggle && !shift && selectedId === id
-      if (toggle && manifest) {
-        setSelectedIds((prev) => {
-          const next = new Set<string>(
-            prev.size > 0 ? [...prev] : selectedId ? [selectedId] : [],
-          )
-          if (next.has(id)) next.delete(id)
-          else next.add(id)
-          setSelectedIdRaw(id)
-          selectionAnchorRef.current = id
-          return next
-        })
-        return
-      }
-      if (shift && selectionAnchorRef.current && orderedIds?.length) {
-        applyListSelection(rangeSelectIds(orderedIds, selectionAnchorRef.current, id), id)
-        return
-      }
-      if (!manifest) {
-        setSelectedId(id)
-        return
-      }
-      const fromSearch = searchResults.find((e) => e.id === id)
-      const entry =
-        fromSearch ?? manifest.entries.find((e) => e.id === id) ?? null
-      if (!entry) {
-        setSelectedId(id)
-        return
-      }
-      const ref = taskRefFromPath(entry.path)
-      if (ref) {
-        const bundleEntry = manifest.entries.find((e) => e.path === ref.bundlePath)
-        const dirPath = ref.bundlePath.includes('/')
-          ? ref.bundlePath.slice(0, ref.bundlePath.lastIndexOf('/'))
-          : ''
-        navigateToPath(dirPath, bundleEntry?.id ?? null)
-        setSelectedTskTaskRef(makeBundledTaskRef(ref.bundlePath, ref.taskId))
-        setSearchQuery('')
-        return
-      }
-      if (isSamePrimary && entry.kind === 'file') {
-        bumpFileDetailsReselect(entry)
-      } else if (!isSamePrimary) {
-        setPreferFileDetails(false)
-        if (entry.kind === 'file') {
-          setSelectionRevision((r) => r + 1)
-        }
-      }
-      setSelectedId(id)
-    },
-    [
-      manifest,
-      searchResults,
-      setSelectedId,
-      setSelectedIdRaw,
-      applyListSelection,
-      selectedId,
-      setSearchQuery,
-      navigateToPath,
-      bumpFileDetailsReselect,
-    ],
-  )
-
-  const handleBookmarkActivate = useCallback(
-    (bookmark: WorkspaceBookmark) => {
-      if (!manifest) return
-      if (bookmark.kind === 'file') {
-        const parent = bookmark.path.includes('/')
-          ? bookmark.path.slice(0, bookmark.path.lastIndexOf('/'))
-          : ''
-        const entry = manifest.entries.find((e) => e.path === bookmark.path)
-        navigateToPath(parent, entry?.id ?? null)
-        if (entry) handleSelectEntry(entry.id)
-        return
-      }
-      navigateToPath(bookmark.path, null)
-    },
-    [manifest, navigateToPath, handleSelectEntry],
-  )
-
   const handleOpenTaskFromAggregate = useCallback(
     (taskRef: string, bundlePath: string) => {
       if (!manifest) return
@@ -930,6 +737,158 @@ function App() {
       })()
     },
     [applyOpenViewer, fileSources, setSelectedId, setSearchQuery],
+  )
+
+  type PreviewSyncEntry = {
+    id: string
+    path: string
+    name: string
+    kind: string
+    size?: number
+    extension?: string
+  }
+
+  const syncPreviewToSelection = useCallback(
+    (entry: PreviewSyncEntry | null) => {
+      if (metadataTarget) return
+      if (!entry || entry.kind !== 'file') {
+        setFileView((prev) => {
+          if (!prev || !manifest) return null
+          if (prev.viewer !== 'markdown') return null
+          const still = manifest.entries.some(
+            (e) => e.kind === 'file' && (e.id === prev.id || e.path === prev.path),
+          )
+          return still ? prev : null
+        })
+        return
+      }
+      if (
+        isTskJsonPath(entry.path) ||
+        isTaskFilePath(entry.path) ||
+        isDrawioPath(entry.path)
+      ) {
+        setFileView(null)
+        return
+      }
+      let viewer: FileViewerKind
+      if (isE2JsonPath(entry.path)) viewer = 'e2-board'
+      else if (isEt2JsonPath(entry.path)) viewer = 'et2-board'
+      else if (isRBaseIndexedPath(entry.path)) viewer = 'r-base'
+      else viewer = defaultViewerForFile(entry.path, entry.extension)
+
+      if (viewer === 'link') {
+        openViewer(viewer, entry.path, entry.name, entry.id, entry.size)
+        return
+      }
+      applyOpenViewer(viewer, entry.path, entry.name, entry.id, entry.size)
+    },
+    [metadataTarget, manifest, applyOpenViewer, openViewer],
+  )
+
+  useEffect(() => {
+    if (!viewerPinned || metadataTarget) return
+    syncPreviewToSelection(selectedNode)
+  }, [viewerPinned, selectedNode, metadataTarget, syncPreviewToSelection])
+
+  const handleTreeSelectPath = useCallback(
+    (path: string, nodeId: string) => {
+      const isSameSelection = nodeId === selectedId
+      navigateToPath(path, nodeId)
+      if (!manifest || isSameSelection) return
+      const entry = manifest.entries.find((e) => e.id === nodeId)
+      if (entry?.kind === 'file') syncPreviewToSelection(entry)
+    },
+    [manifest, selectedId, navigateToPath, syncPreviewToSelection],
+  )
+
+  const handleSelectEntry = useCallback(
+    (id: string, event?: React.MouseEvent, orderedIds?: string[]) => {
+      const toggle = Boolean(event && (event.ctrlKey || event.metaKey))
+      const shift = Boolean(event?.shiftKey)
+      const isSamePrimary = !toggle && !shift && selectedId === id
+      if (toggle && manifest) {
+        setSelectedIds((prev) => {
+          const next = new Set<string>(
+            prev.size > 0 ? [...prev] : selectedId ? [selectedId] : [],
+          )
+          if (next.has(id)) next.delete(id)
+          else next.add(id)
+          setSelectedIdRaw(id)
+          selectionAnchorRef.current = id
+          return next
+        })
+        return
+      }
+      if (shift && selectionAnchorRef.current && orderedIds?.length) {
+        applyListSelection(rangeSelectIds(orderedIds, selectionAnchorRef.current, id), id)
+        return
+      }
+      if (!manifest) {
+        setSelectedId(id)
+        return
+      }
+      const fromSearch = searchResults.find((e) => e.id === id)
+      const entry =
+        fromSearch ?? manifest.entries.find((e) => e.id === id) ?? null
+      if (!entry) {
+        setSelectedId(id)
+        return
+      }
+      const ref = taskRefFromPath(entry.path)
+      if (ref) {
+        const bundleEntry = manifest.entries.find((e) => e.path === ref.bundlePath)
+        const dirPath = ref.bundlePath.includes('/')
+          ? ref.bundlePath.slice(0, ref.bundlePath.lastIndexOf('/'))
+          : ''
+        navigateToPath(dirPath, bundleEntry?.id ?? null)
+        setSelectedTskTaskRef(makeBundledTaskRef(ref.bundlePath, ref.taskId))
+        setSearchQuery('')
+        return
+      }
+      if (isSamePrimary && entry.kind === 'file') {
+        bumpFileDetailsReselect(entry)
+      } else {
+        if (!isSamePrimary) {
+          setPreferFileDetails(false)
+          if (entry.kind === 'file') {
+            setSelectionRevision((r) => r + 1)
+          }
+        }
+        if (!isSamePrimary && entry.kind === 'file') {
+          syncPreviewToSelection(entry)
+        }
+      }
+      setSelectedId(id)
+    },
+    [
+      manifest,
+      searchResults,
+      setSelectedId,
+      setSelectedIdRaw,
+      applyListSelection,
+      selectedId,
+      setSearchQuery,
+      navigateToPath,
+      bumpFileDetailsReselect,
+      syncPreviewToSelection,
+    ],
+  )
+
+  const handleBookmarkActivate = useCallback(
+    (bookmark: WorkspaceBookmark) => {
+      if (!manifest) return
+      if (bookmark.kind === 'file') {
+        const parent = bookmark.path.includes('/')
+          ? bookmark.path.slice(0, bookmark.path.lastIndexOf('/'))
+          : ''
+        const entry = manifest.entries.find((e) => e.path === bookmark.path)
+        navigateToPath(parent, entry?.id ?? null)
+        if (entry) handleSelectEntry(entry.id)
+        return
+      }
+      navigateToPath(bookmark.path, null)
+    },
+    [manifest, navigateToPath, handleSelectEntry],
   )
 
   const markdownEditorProps = useMemo(
@@ -2839,7 +2798,7 @@ function App() {
               currentPath={currentPath}
               selectedId={selectedId}
               showEt2DotFiles={showEt2DotFiles}
-              onSelectPath={(path, nodeId) => navigateToPath(path, nodeId)}
+              onSelectPath={handleTreeSelectPath}
               et2TaskCountByDir={et2TaskCountByDir}
               onContextMenu={setContextMenu}
               canWrite={canWrite}

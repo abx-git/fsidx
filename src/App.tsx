@@ -127,7 +127,9 @@ import { useViewerPanelPinned } from './hooks/useViewerPanelPinned'
 import { useDetailMetadataVisible } from './hooks/useDetailMetadataVisible'
 import { useViewerSidebarLayout } from './hooks/useViewerSidebarLayout'
 import { useWorkspaceBookmarks } from './hooks/useWorkspaceBookmarks'
+import { useFolderBookmarks } from './hooks/useFolderBookmarks'
 import type { WorkspaceBookmark } from './lib/bookmarks'
+import type { FolderBookmark } from './lib/folder-bookmarks'
 import {
   clampSidebarWidthForGrid,
   maxSidebarWidthForGrid,
@@ -229,6 +231,7 @@ function App() {
     registerTaskSearchTitles,
     searchResults,
     indexFromPicker,
+    indexFromDirectoryHandle,
     indexFromFileList,
     loadManifestJson,
     clearIndex,
@@ -367,6 +370,13 @@ function App() {
     isBookmarked,
     removeBookmark,
   } = useWorkspaceBookmarks(manifest?.rootName)
+
+  const {
+    folderBookmarks,
+    addFolderBookmark,
+    removeFolderBookmarkById,
+    resolveFolderBookmarkHandle,
+  } = useFolderBookmarks()
 
   const selectedEntryPath =
     selectedNode?.kind === 'file' ? selectedNode.path : null
@@ -900,6 +910,20 @@ function App() {
       bumpFileDetailsReselect,
       syncPreviewToSelection,
     ],
+  )
+
+  const handleSaveFolderBookmark = useCallback(async () => {
+    if (fileSources?.kind !== 'handles' || !supportsFsPicker) return
+    await addFolderBookmark(fileSources.root)
+  }, [addFolderBookmark, fileSources, supportsFsPicker])
+
+  const handleOpenFolderBookmark = useCallback(
+    async (bookmark: FolderBookmark) => {
+      const handle = await resolveFolderBookmarkHandle(bookmark)
+      if (!handle) return
+      await indexFromDirectoryHandle(handle)
+    },
+    [indexFromDirectoryHandle, resolveFolderBookmarkHandle],
   )
 
   const handleBookmarkActivate = useCallback(
@@ -2699,6 +2723,12 @@ function App() {
       onToggleScopeBookmark={handleToggleScopeBookmark}
       onBookmarkActivate={handleBookmarkActivate}
       onBookmarkRemove={removeBookmark}
+      folderBookmarks={folderBookmarks}
+      activeFolderName={manifest?.rootName ?? null}
+      canSaveFolderBookmark={supportsFsPicker && fileSources?.kind === 'handles'}
+      onSaveFolderBookmark={() => void handleSaveFolderBookmark()}
+      onOpenFolderBookmark={(b) => void handleOpenFolderBookmark(b)}
+      onRemoveFolderBookmark={(id) => void removeFolderBookmarkById(id)}
       gitClient={manifest ? gitClient : null}
     />
   )
@@ -2743,6 +2773,12 @@ function App() {
         hasLegacyEt2={hasLegacyEt2}
         onEt2Migrate={() => setEt2MigrateOpen(true)}
         vaultRoots={fileSources?.vaultRoots}
+        folderBookmarks={folderBookmarks}
+        activeFolderName={manifest?.rootName ?? null}
+        canSaveFolderBookmark={supportsFsPicker && fileSources?.kind === 'handles'}
+        onSaveFolderBookmark={() => void handleSaveFolderBookmark()}
+        onOpenFolderBookmark={(b) => void handleOpenFolderBookmark(b)}
+        onRemoveFolderBookmark={(id) => void removeFolderBookmarkById(id)}
       />
       </div>
 
@@ -2779,6 +2815,9 @@ function App() {
           loading={indexing || !sessionReady}
           error={progress.phase === 'error' ? progress.message : undefined}
           className="min-h-0 flex-1 overflow-auto"
+          folderBookmarks={folderBookmarks}
+          onOpenFolderBookmark={(b) => void handleOpenFolderBookmark(b)}
+          onRemoveFolderBookmark={(id) => void removeFolderBookmarkById(id)}
         />
       ) : (
         <div

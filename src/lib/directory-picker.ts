@@ -148,8 +148,7 @@ export async function listDirectoryRowsAtHandle(
   return rows
 }
 
-/** Ordnerpicker + nur erste Ebene (schnelles UI), Vollindex danach im Hintergrund. */
-export async function pickDirectoryForProgressiveIndex(): Promise<{
+export type ProgressiveIndexBootstrap = {
   rootName: string
   rootHandle: FileSystemDirectoryHandle
   shallowRows: RawFileRow[]
@@ -157,12 +156,13 @@ export async function pickDirectoryForProgressiveIndex(): Promise<{
     vaultRoots: string[]
     rbaseRoots: string[]
   }
-}> {
+}
+
+/** Erste Index-Ebene für einen bekannten Ordner-Handle (Lesezeichen / Reconnect). */
+export async function beginProgressiveIndexFromHandle(
+  handle: FileSystemDirectoryHandle,
+): Promise<ProgressiveIndexBootstrap> {
   resetIdCounter()
-  const handle = await window.showDirectoryPicker({
-    mode: 'readwrite',
-    id: DIRECTORY_PICKER_ID,
-  })
   const shallowRows: RawFileRow[] = []
   const handles = new Map<string, FileSystemFileHandle>()
   const vaultRoots: string[] = []
@@ -183,6 +183,15 @@ export async function pickDirectoryForProgressiveIndex(): Promise<{
       rbaseRoots,
     },
   }
+}
+
+/** Ordnerpicker + nur erste Ebene (schnelles UI), Vollindex danach im Hintergrund. */
+export async function pickDirectoryForProgressiveIndex(): Promise<ProgressiveIndexBootstrap> {
+  const handle = await window.showDirectoryPicker({
+    mode: 'readwrite',
+    id: DIRECTORY_PICKER_ID,
+  })
+  return beginProgressiveIndexFromHandle(handle)
 }
 
 export async function walkDirectoryIndexInBackground(

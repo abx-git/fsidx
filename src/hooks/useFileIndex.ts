@@ -2,7 +2,8 @@ import { startTransition, useCallback, useEffect, useMemo, useRef, useState } fr
 import { buildManifestFromRows } from '../lib/build-manifest'
 import {
   fileSourcesFromRootHandle,
-  pickDirectoryForProgressiveIndex,
+  beginProgressiveIndexFromHandle,
+  DIRECTORY_PICKER_ID,
   requestDirectoryPermission,
   rowsFromFileList,
   supportsDirectoryPicker,
@@ -496,14 +497,19 @@ export function useFileIndex() {
     }
   }, [manifest, sourceKind, currentPath, selectedId, fileSources, persistNow, progress.phase])
 
-  const indexFromPicker = useCallback(async () => {
-    backgroundIndexGen.current += 1
-    const runId = backgroundIndexGen.current
-    setProgress({ phase: 'reading', scanned: 0, message: 'Ordner wird gewählt…' })
-    setNeedsFolderReconnect(false)
-    try {
+  const runProgressiveIndexFromHandle = useCallback(
+    async (directoryHandle: FileSystemDirectoryHandle, progressMessage?: string) => {
+      backgroundIndexGen.current += 1
+      const runId = backgroundIndexGen.current
+      setProgress({
+        phase: 'reading',
+        scanned: 0,
+        message: progressMessage ?? 'Ordner wird geöffnet…',
+      })
+      setNeedsFolderReconnect(false)
+      try {
       const { rootName, rootHandle, shallowRows, fileSources: sources } =
-        await pickDirectoryForProgressiveIndex()
+        await beginProgressiveIndexFromHandle(directoryHandle)
 
       lockAllVaults()
       let vaultRoots = mergeVaultRootLists(
@@ -626,7 +632,45 @@ export function useFileIndex() {
         message: err instanceof Error ? err.message : 'Folder could not be indexed',
       })
     }
-  }, [persistNow])
+    },
+    [persistNow],
+  )
+
+  const indexFromPicker = useCallback(async () => {
+    try {
+      setProgress({ phase: 'reading', scanned: 0, message: 'Ordner wird gewählt…' })
+      const handle = await window.showDirectoryPicker({
+        mode: 'readwrite',
+        id: DIRECTORY_PICKER_ID,
+      })
+      await runProgressiveIndexFromHandle(handle)
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        setProgress((p) => (p.phase === 'reading' ? { phase: 'idle', scanned: 0 } : p))
+        return
+      }
+      setProgress({
+        phase: 'error',
+        scanned: 0,
+        message: err instanceof Error ? err.message : 'Folder could not be indexed',
+      })
+    }
+  }, [runProgressiveIndexFromHandle])
+
+  const indexFromDirectoryHandle = useCallback(
+    async (handle: FileSystemDirectoryHandle) => {
+      if (!(await requestDirectoryPermission(handle))) {
+        setProgress({
+          phase: 'error',
+          scanned: 0,
+          message: 'Kein Zugriff auf den Ordner — Berechtigung verweigert.',
+        })
+        return
+      }
+      await runProgressiveIndexFromHandle(handle)
+    },
+    [runProgressiveIndexFromHandle],
+  )
 
   const indexFromFileList = useCallback(
     (fileList: FileList, rootName: string) => {
@@ -762,6 +806,7 @@ export function useFileIndex() {
     registerTaskSearchTitles,
     searchResults,
     indexFromPicker,
+    indexFromDirectoryHandle,
     indexFromFileList,
     loadManifestJson,
     clearIndex,

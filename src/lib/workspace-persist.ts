@@ -6,6 +6,7 @@ const STORE = 'meta'
 
 export const SESSION_KEY = 'session'
 export const DIRECTORY_HANDLE_KEY = 'directoryHandle'
+export const FOLDER_BOOKMARK_HANDLE_PREFIX = 'folderBookmark:'
 
 export type WorkspaceSourceKind = 'handles' | 'files' | 'import'
 
@@ -111,6 +112,38 @@ export async function loadDirectoryHandle(): Promise<FileSystemDirectoryHandle |
 export async function clearWorkspaceStorage(): Promise<void> {
   try {
     await Promise.all([idbDelete(SESSION_KEY), idbDelete(DIRECTORY_HANDLE_KEY)])
+  } catch {
+    /* ignore */
+  }
+}
+
+export async function saveFolderBookmarkHandle(
+  bookmarkId: string,
+  handle: FileSystemDirectoryHandle,
+): Promise<void> {
+  try {
+    await idbSet(`${FOLDER_BOOKMARK_HANDLE_PREFIX}${bookmarkId}`, handle)
+  } catch {
+    /* ignore */
+  }
+}
+
+export async function loadFolderBookmarkHandle(
+  bookmarkId: string,
+): Promise<FileSystemDirectoryHandle | null> {
+  try {
+    const handle = await idbGet<FileSystemDirectoryHandle>(
+      `${FOLDER_BOOKMARK_HANDLE_PREFIX}${bookmarkId}`,
+    )
+    return handle ?? null
+  } catch {
+    return null
+  }
+}
+
+export async function deleteFolderBookmarkHandle(bookmarkId: string): Promise<void> {
+  try {
+    await idbDelete(`${FOLDER_BOOKMARK_HANDLE_PREFIX}${bookmarkId}`)
   } catch {
     /* ignore */
   }

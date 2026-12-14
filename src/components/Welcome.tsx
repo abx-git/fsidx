@@ -1,4 +1,6 @@
 import { FolderTree, Search, FileJson } from 'lucide-react'
+import { FolderBookmarksStrip } from './FolderBookmarksStrip'
+import type { FolderBookmark } from '../lib/folder-bookmarks'
 
 interface WelcomeProps {
   onOpenFolder: () => void
@@ -7,6 +9,9 @@ interface WelcomeProps {
   error?: string
   loading?: boolean
   className?: string
+  folderBookmarks?: FolderBookmark[]
+  onOpenFolderBookmark?: (bookmark: FolderBookmark) => void
+  onRemoveFolderBookmark?: (id: string) => void
 }
 
 export function Welcome({
@@ -16,6 +21,9 @@ export function Welcome({
   error,
   loading,
   className,
+  folderBookmarks = [],
+  onOpenFolderBookmark,
+  onRemoveFolderBookmark,
 }: WelcomeProps) {
   return (
     <main
@@ -47,6 +55,13 @@ export function Welcome({
           <p className="mt-1 text-xs text-zinc-500">Export or re-import the manifest anywhere.</p>
         </li>
       </ul>
+      {supportsFsPicker && onOpenFolderBookmark && onRemoveFolderBookmark && folderBookmarks.length > 0 && (
+        <FolderBookmarksStrip
+          bookmarks={folderBookmarks}
+          onOpen={onOpenFolderBookmark}
+          onRemove={onRemoveFolderBookmark}
+        />
+      )}
       <div className="flex flex-wrap gap-3">
         <button
           type="button"

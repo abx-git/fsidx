@@ -62,12 +62,6 @@ projekt/phase/
 - **Bearbeiten:** „In ET2 bearbeiten…“ → `et2-edit.html` mit `hostJsonPushMode=session` und Autosave in die eine Datei.
 - **Hinweis:** Die ET2-App braucht die `/embed/`-Route (Patch liegt unter `vendor/et2-embed-upstream/` für [abx-git/ET2](https://github.com/abx-git/ET2)).
 
-### Darkmark-Workspace
-
-- Ordner-Typ wie R-Base: Marker `.fsidx-darkmark.json` / `darkmark.project.json` / `.darkmark/project.json`.
-- Scope auf den Workspace-Stamm → eingebetteter **Darkmark-Arbeitsbereich** (`darkmark-embed.html`, Markdown-Liste + Vorschau). Anlegen: Toolbar → Darkmark-Symbol.
-- Optional: `VITE_DARKMARK_EMBED_ORIGIN` (Default: fsidx-eigene `darkmark-embed.html`).
-
 ### R-Base (Ordner-Typ & Datensatz-Metadaten)
 
 - **[R-Base](https://github.com/abx-git/r-base)** — lokale Datensätze mit `meta.json`, WebDAV-Sync, Excel.

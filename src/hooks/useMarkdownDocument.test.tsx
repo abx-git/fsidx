@@ -73,18 +73,14 @@ describe('useMarkdownDocument', () => {
     )
 
     await waitFor(() => {
-      expect(readTextFromStoreMock).toHaveBeenCalledWith(
-        store,
-        'a.md',
-        expect.objectContaining({ signal: expect.any(AbortSignal) }),
-      )
+      expect(readTextFromStoreMock).toHaveBeenCalledWith(store, 'a.md', undefined)
     })
 
     await act(async () => {
       rerender({ path: 'b.md' })
     })
 
-    expect(result.current.loadedPath).not.toBe('a.md')
+    expect(result.current.contentPath).not.toBe('a.md')
     expect(result.current.content).not.toBe('alpha')
 
     await act(async () => {
@@ -99,7 +95,7 @@ describe('useMarkdownDocument', () => {
     })
 
     await waitFor(() => {
-      expect(result.current.loadedPath).toBe('b.md')
+      expect(result.current.contentPath).toBe('b.md')
       expect(result.current.content).toBe('beta')
       expect(result.current.loading).toBe(false)
     })
@@ -120,7 +116,7 @@ describe('useMarkdownDocument', () => {
     )
 
     await waitFor(() => {
-      expect(result.current.loadedPath).toBe('a.md')
+      expect(result.current.contentPath).toBe('a.md')
       expect(result.current.content).toBe('alpha')
     })
 
@@ -128,7 +124,7 @@ describe('useMarkdownDocument', () => {
       rerender({ path: 'b.md' })
     })
 
-    expect(result.current.loadedPath).not.toBe('a.md')
+    expect(result.current.contentPath).not.toBe('a.md')
     expect(result.current.content).toBe('')
     expect(result.current.loading).toBe(true)
 
@@ -138,7 +134,7 @@ describe('useMarkdownDocument', () => {
     })
 
     await waitFor(() => {
-      expect(result.current.loadedPath).toBe('b.md')
+      expect(result.current.contentPath).toBe('b.md')
       expect(result.current.content).toBe('beta')
     })
   })
@@ -160,7 +156,7 @@ describe('useMarkdownDocument', () => {
     })
 
     await waitFor(() => {
-      expect(result.current.loadedPath).toBe('note.md')
+      expect(result.current.contentPath).toBe('note.md')
       expect(result.current.content).toBe('# Hello')
       expect(result.current.loading).toBe(false)
     })

@@ -67,7 +67,6 @@ interface CsvSlice {
 
 interface MarkdownSlice {
   content: string
-  loadedPath?: string | null
   updateContent: (v: string) => void
   viewMode: MarkdownViewMode
   setViewMode: (m: MarkdownViewMode) => void
@@ -259,7 +258,6 @@ export function FileViewerRouter({
         fileName={target.name}
         filePath={target.path}
         content={markdown.content}
-        loadedPath={markdown.loadedPath}
         onChange={markdown.updateContent}
         viewMode={markdown.viewMode}
         onViewModeChange={markdown.setViewMode}

@@ -30,22 +30,41 @@ export type FileSourceStore =
       rbaseEmbedDisabledRoots?: string[]
     }
 
+export type ReadTextFromStoreOptions = {
+  signal?: AbortSignal
+}
+
+function throwIfAborted(signal?: AbortSignal): void {
+  if (signal?.aborted) {
+    throw new DOMException('Aborted', 'AbortError')
+  }
+}
+
 export async function readTextFromStore(
   store: FileSourceStore,
   relativePath: string,
+  options?: ReadTextFromStoreOptions,
 ): Promise<string> {
+  const { signal } = options ?? {}
+  throwIfAborted(signal)
   assertVaultReadableForPath(store, relativePath)
   if (vaultIoApplies(store, relativePath)) {
-    return readTextFromVaultStore(store, relativePath)
+    const text = await readTextFromVaultStore(store, relativePath)
+    throwIfAborted(signal)
+    return text
   }
   if (store.kind === 'files') {
     const file = store.files.get(relativePath)
     if (!file) throw new Error('Datei nicht im Ordner-Snapshot gefunden.')
-    return file.text()
+    const text = await file.text()
+    throwIfAborted(signal)
+    return text
   }
 
   const handle = await resolveFileHandle(store, relativePath)
+  throwIfAborted(signal)
   const file = await handle.getFile()
+  throwIfAborted(signal)
   return file.text()
 }
 

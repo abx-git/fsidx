@@ -23,6 +23,8 @@ interface MarkdownEditorProps {
   fileName: string
   filePath: string
   content: string
+  /** Pfad, zu dem `content` gehört; Vorschau nur bei Übereinstimmung mit `filePath`. */
+  loadedPath?: string | null
   onChange: (value: string) => void
   viewMode: MarkdownViewMode
   onViewModeChange: (mode: MarkdownViewMode) => void
@@ -46,6 +48,7 @@ export function MarkdownEditor({
   fileName,
   filePath,
   content,
+  loadedPath = null,
   onChange,
   viewMode,
   onViewModeChange,
@@ -71,6 +74,7 @@ export function MarkdownEditor({
 
   const editingMode = canWrite
   const exitPresentationMode = (): MarkdownViewMode => (editingMode ? 'rich' : 'view')
+  const contentForPath = loadedPath === filePath ? content : ''
 
   useEffect(() => {
     if (canWrite && viewMode === 'view') onViewModeChange('rich')
@@ -133,7 +137,7 @@ export function MarkdownEditor({
   }, [])
 
   const downloadEdited = () => {
-    const blob = new Blob([content], { type: 'text/markdown' })
+    const blob = new Blob([contentForPath], { type: 'text/markdown' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
@@ -144,7 +148,7 @@ export function MarkdownEditor({
 
   const runPdfExport = useCallback(
     async (settings: MarkdownPdfExportSettings) => {
-      if (!content.trim() || pdfExporting) return
+      if (!contentForPath.trim() || pdfExporting) return
       setPdfExportError(null)
       setPdfExporting(true)
       try {
@@ -154,7 +158,7 @@ export function MarkdownEditor({
             : (mdxPaneRef.current?.querySelector('.note-mdx-content') as HTMLElement | null)
         const { exportMarkdownPreviewToPdf } = await loadMarkdownPdfExportModule()
         await exportMarkdownPreviewToPdf({
-          content,
+          content: contentForPath,
           fileName,
           docPath: filePath,
           fileSources,
@@ -171,14 +175,14 @@ export function MarkdownEditor({
         setPdfExporting(false)
       }
     },
-    [content, pdfExporting, fileName, filePath, fileSources, viewMode],
+    [contentForPath, pdfExporting, fileName, filePath, fileSources, viewMode],
   )
 
   const openPdfExportDialog = useCallback(() => {
-    if (!content.trim()) return
+    if (!contentForPath.trim()) return
     setPdfExportError(null)
     setPdfDialogOpen(true)
-  }, [content])
+  }, [contentForPath])
 
   const showReadOnlyPreview = !canWrite && viewMode === 'view'
 
@@ -193,9 +197,9 @@ export function MarkdownEditor({
           className="markdown-preview w-full px-4 py-6 text-[15px] leading-relaxed text-zinc-900 dark:text-zinc-100"
           onClick={handlePreviewClick}
         >
-          {content.trim() ? (
+          {contentForPath.trim() ? (
             <MarkdownContent
-              content={content}
+              content={contentForPath}
               docPath={filePath}
               fileSources={fileSources}
               highlightSourceLine={viewHighlightLine}
@@ -260,7 +264,7 @@ export function MarkdownEditor({
               setViewHighlightLine(null)
               onViewModeChange('presentation')
             }}
-            disabled={!content.trim()}
+            disabled={!contentForPath.trim()}
             title="Folien (Trenner: Zeile mit nur ---)"
             aria-pressed={viewMode === 'presentation'}
             className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-xs disabled:opacity-50 dark:border-zinc-600 ${
@@ -275,7 +279,7 @@ export function MarkdownEditor({
           <button
             type="button"
             onClick={openPdfExportDialog}
-            disabled={!content.trim() || pdfExporting}
+            disabled={!contentForPath.trim() || pdfExporting}
             title="Gerenderte Vorschau als PDF (A4)"
             className="inline-flex items-center gap-1 rounded-lg border border-zinc-300 px-2 py-1 text-xs disabled:opacity-50 dark:border-zinc-600"
           >
@@ -289,7 +293,7 @@ export function MarkdownEditor({
           <button
             type="button"
             onClick={downloadEdited}
-            disabled={!content}
+            disabled={!contentForPath}
             title="Markdown-Quelltext herunterladen"
             className="inline-flex items-center gap-1 rounded-lg border border-zinc-300 px-2 py-1 text-xs disabled:opacity-50 dark:border-zinc-600"
           >
@@ -337,7 +341,7 @@ export function MarkdownEditor({
           >
             <NoteMarkdownEditor
               key={`${filePath}#${selectionRevision}`}
-              markdown={loading && !content ? '' : content}
+              markdown={contentForPath}
               onChange={onChange}
               className="note-mdx-editor et2-detail-mdx-editor min-h-0 w-full flex-1"
               contentEditableClassName="note-mdx-content min-h-[16rem] w-full px-3 py-2 text-[15px] leading-relaxed outline-none"
@@ -346,7 +350,7 @@ export function MarkdownEditor({
         )}
         {viewMode === 'presentation' && !error && (
           <MarkdownPresentation
-            content={content}
+            content={contentForPath}
             docPath={filePath}
             fileSources={fileSources}
             onExit={() => onViewModeChange(exitPresentationMode())}

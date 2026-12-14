@@ -75,6 +75,8 @@ export function MarkdownEditor({
   const editingMode = canWrite
   const exitPresentationMode = (): MarkdownViewMode => (editingMode ? 'rich' : 'view')
   const contentForPath = loadedPath === filePath ? content : ''
+  const awaitingPathContent = loadedPath !== filePath
+  const showLoading = loading || awaitingPathContent
 
   useEffect(() => {
     if (canWrite && viewMode === 'view') onViewModeChange('rich')
@@ -309,14 +311,14 @@ export function MarkdownEditor({
             {saveError}
           </p>
         )}
-        {loading && (
+        {showLoading && (
           <p
             className="mx-4 mt-2 shrink-0 text-center text-[11px] text-zinc-500"
             role="status"
             aria-live="polite"
           >
             <Loader2 className="mr-1 inline h-3 w-3 animate-spin" aria-hidden />
-            Datei wird von der Platte gelesen — kein Zeitlimit; Inhalt und Entwurf bleiben sichtbar.
+            Datei wird von der Platte gelesen…
           </p>
         )}
         {error && (

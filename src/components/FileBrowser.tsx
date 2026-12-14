@@ -43,7 +43,7 @@ interface FileBrowserProps {
   rootName: string
   entries: IndexEntry[]
   entriesByParent?: Map<string, IndexEntry[]>
-  onNavigate: (path: string) => void
+  onNavigate: (path: string, selectId?: string | null) => void
   onSelectEntry: (id: string, event?: React.MouseEvent, orderedIds?: string[]) => void
   selectedId: string | null
   selectedIds?: ReadonlySet<string>
@@ -351,7 +351,7 @@ export function FileBrowser({
             const ordered = listing.map((r) => r.id)
             onSelectEntry(row.id, e, ordered)
             if (row.kind === 'directory' && !inSearch && !e.shiftKey && !e.ctrlKey && !e.metaKey) {
-              onNavigate(row.path)
+              onNavigate(row.path, row.id)
             }
           }}
           onDoubleClick={() => {

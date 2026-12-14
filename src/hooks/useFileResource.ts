@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { FileSourceStore } from '../lib/file-sources'
 import { readBlobFromStore, readTextFromStore } from '../lib/file-sources'
 import { PREVIEW_LOAD_TIMEOUT_MS, PREVIEW_LOAD_TIMEOUT_MESSAGE } from '../lib/preview-load-timeout'
@@ -61,8 +61,25 @@ export function useFileBlob(path: string | null, fileSources: FileSourceStore | 
 
 export function useFileText(path: string | null, fileSources: FileSourceStore | null) {
   const [text, setText] = useState('')
+  const [loadedPath, setLoadedPath] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const layoutPathRef = useRef<string | null>(path)
+
+  useLayoutEffect(() => {
+    const prev = layoutPathRef.current
+    layoutPathRef.current = path
+    if (path === prev) return
+    if (!path) {
+      setLoadedPath(null)
+      setText('')
+      return
+    }
+    setText('')
+    setLoadedPath(null)
+    setLoading(true)
+    setError(null)
+  }, [path])
 
   useEffect(() => {
     if (!path || !fileSources) {
@@ -85,12 +102,16 @@ export function useFileText(path: string | null, fileSources: FileSourceStore | 
 
     readTextFromStore(fileSources, path)
       .then((t) => {
-        if (!cancelled) setText(t)
+        if (!cancelled) {
+          setText(t)
+          setLoadedPath(path)
+        }
       })
       .catch((err) => {
         if (!cancelled) {
           setError(err instanceof Error ? err.message : 'Lesen fehlgeschlagen')
           setText('')
+          setLoadedPath(null)
         }
       })
       .finally(() => {
@@ -104,5 +125,7 @@ export function useFileText(path: string | null, fileSources: FileSourceStore | 
     }
   }, [path, fileSources])
 
-  return { text, loading, error }
+  const displayText = path && loadedPath === path ? text : ''
+
+  return { text: displayText, loading: loading || (Boolean(path) && loadedPath !== path), error }
 }

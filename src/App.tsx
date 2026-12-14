@@ -924,6 +924,7 @@ function App() {
       fileView?.viewer === 'markdown'
         ? {
             content: markdown.content,
+            contentPath: markdown.contentPath,
             updateContent: markdown.updateContent,
             viewMode: markdown.viewMode,
             setViewMode: markdown.setViewMode,

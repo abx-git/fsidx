@@ -68,6 +68,20 @@ export function useMarkdownDocument(
     setLoading(true)
   }, [])
 
+  const applyCachedDraftSync = useCallback(
+    (targetPath: string): boolean => {
+      const cached = draftCache.get(targetPath)
+      if (!cached) return false
+      markLoaded(targetPath)
+      setContent(cached.text)
+      setDirty(cached.dirty)
+      setError(null)
+      setLoading(false)
+      return true
+    },
+    [markLoaded],
+  )
+
   useLayoutEffect(() => {
     const prev = layoutPathRef.current
     layoutPathRef.current = path
@@ -77,28 +91,39 @@ export function useMarkdownDocument(
       setLoadedPath(null)
       return
     }
-    if (loadedPathRef.current !== path) {
-      invalidateForPath()
+    if (loadedPathRef.current === path) return
+    const cached = draftCache.get(path)
+    if (cached?.dirty) {
+      applyCachedDraftSync(path)
+      return
     }
-  }, [path, invalidateForPath])
+    if (cached && !cached.dirty) {
+      markLoaded(path)
+      setContent(cached.text)
+      setDirty(false)
+      setError(null)
+      setLoading(true)
+      return
+    }
+    invalidateForPath()
+  }, [path, invalidateForPath, markLoaded, applyCachedDraftSync])
 
   const restoreDraft = useCallback(
-    (targetPath: string) => {
-      const cached = draftCache.get(targetPath)
-      if (!cached) return false
-      markLoaded(targetPath)
-      setContent((prev) => (prev === cached.text ? prev : cached.text))
-      setDirty(cached.dirty)
-      setError(null)
-      setLoading(false)
-      return true
-    },
-    [markLoaded],
+    (targetPath: string) => applyCachedDraftSync(targetPath),
+    [applyCachedDraftSync],
   )
 
   const selectionRevision = options?.selectionRevision ?? 0
   const lastLoadRevisionRef = useRef(selectionRevision)
   const loadSeqRef = useRef(0)
+
+  useEffect(() => {
+    if (lastLoadRevisionRef.current === selectionRevision) return
+    lastLoadRevisionRef.current = selectionRevision
+    if (!path) return
+    loadedPathRef.current = null
+    setLoadedPath(null)
+  }, [selectionRevision, path])
 
   useEffect(() => {
     if (!path) {
@@ -120,22 +145,16 @@ export function useMarkdownDocument(
     const fsJustConnected = Boolean(fileSources) && !hadFileSourcesRef.current
     hadFileSourcesRef.current = Boolean(fileSources)
 
-    const selectionChanged = lastLoadRevisionRef.current !== selectionRevision
-    lastLoadRevisionRef.current = selectionRevision
-
-    const mustReload =
-      selectionChanged ||
-      fsJustConnected ||
-      loadedPathRef.current !== targetPath
+    const mustReload = fsJustConnected || loadedPathRef.current !== targetPath
 
     if (!mustReload) {
+      if (loadedPathRef.current === targetPath) {
+        setLoadedPath(targetPath)
+      }
       setLoading(false)
       setError(null)
       return
     }
-
-    loadedPathRef.current = null
-    setLoadedPath(null)
 
     const cached = draftCache.get(targetPath)
     if (cached?.dirty) {
@@ -152,6 +171,9 @@ export function useMarkdownDocument(
     setError(null)
     if (cached && !cached.dirty) {
       markLoaded(targetPath)
+    } else {
+      loadedPathRef.current = null
+      setLoadedPath(null)
     }
 
     const fs = fileSourcesRef.current

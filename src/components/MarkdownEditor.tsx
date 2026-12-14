@@ -339,14 +339,14 @@ export function MarkdownEditor({
         {canWrite && viewMode === 'rich' && documentBodyReady && (
           <div
             ref={mdxPaneRef}
-            className="flex min-h-0 w-full flex-1 flex-col overflow-hidden px-2 py-2"
+            className="md-editor-render-pane flex min-h-0 w-full flex-1 flex-col overflow-y-auto overscroll-contain px-2 py-2"
             style={{ colorScheme: 'light' }}
           >
             <NoteMarkdownEditor
               key={`${filePath}#${selectionRevision}#${contentPath}`}
               markdown={content}
               onChange={onChange}
-              className="note-mdx-editor et2-detail-mdx-editor min-h-0 w-full flex-1"
+              className="note-mdx-editor et2-detail-mdx-editor w-full"
               contentEditableClassName="note-mdx-content min-h-[16rem] w-full px-3 py-2 text-[15px] leading-relaxed outline-none"
             />
           </div>

@@ -659,6 +659,21 @@ div.mdxeditor-popup-container {
   flex-shrink: 0;
 }
 
+/* MarkdownEditor WYSIWYG: Pane scrollt (wie ET2-Notiz), nicht inneres overflow:hidden. */
+.md-editor-render-pane .note-mdx-editor-host,
+.md-editor-render-pane .note-mdx-editor,
+.md-editor-render-pane .note-mdx-editor .mdxeditor,
+.md-editor-render-pane .note-mdx-editor .mdxeditor-diff-source-wrapper,
+.md-editor-render-pane .note-mdx-editor .mdxeditor-rich-text-editor,
+.md-editor-render-pane .note-mdx-editor .mdxeditor-contenteditable-wrapper {
+  flex: none;
+  min-height: auto;
+}
+
+.md-editor-render-pane .note-mdx-editor .mdxeditor-root-contenteditable {
+  overflow: visible !important;
+}
+
 .note-mdx-codeblock-fallback-input {
   display: block;
   width: 100%;

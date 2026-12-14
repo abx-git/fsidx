@@ -152,6 +152,31 @@ import {
 import { shouldConfirmHeavyPreview } from './lib/heavy-preview'
 import { formatScopeLabel, getWorkspaceConnectionState } from './lib/workspace-connection'
 
+type FileViewState = {
+  viewer: FileViewerKind
+  path: string
+  name: string
+  id: string
+  size?: number
+}
+
+function filePreviewMatchesEntry(
+  fileView: FileViewState | null,
+  entry: { id: string; path: string; extension?: string },
+): boolean {
+  if (!fileView || fileView.id !== entry.id || fileView.path !== entry.path) return false
+  if (isTskJsonPath(entry.path) || isTaskFilePath(entry.path) || isDrawioPath(entry.path)) {
+    return false
+  }
+  let expected: FileViewerKind
+  if (isE2JsonPath(entry.path)) expected = 'e2-board'
+  else if (isEt2JsonPath(entry.path)) expected = 'et2-board'
+  else if (isRBaseIndexedPath(entry.path)) expected = 'r-base'
+  else expected = defaultViewerForFile(entry.path, entry.extension)
+  if (expected === 'link') return fileView.viewer === 'link'
+  return fileView.viewer === expected
+}
+
 function App() {
   const fallbackInputRef = useRef<HTMLInputElement>(null)
   const importInputRef = useRef<HTMLInputElement>(null)
@@ -577,7 +602,7 @@ function App() {
     if (
       fileView.viewer === 'markdown' &&
       looksLikeOpaqueId(fileView.name) &&
-      markdown.loadedPath === fileView.path
+      markdown.contentPath === fileView.path
     ) {
       return { ...fileView, name: markdown.content.slice(0, 40) || 'Markdown' }
     }
@@ -851,14 +876,13 @@ function App() {
         setSearchQuery('')
         return
       }
-      if (isSamePrimary && entry.kind === 'file') {
-        bumpFileDetailsReselect(entry)
-      } else {
-        if (!isSamePrimary) {
-          setPreferFileDetails(false)
-          if (entry.kind === 'file') {
-            syncPreviewToSelection(entry)
-          }
+      if (entry.kind === 'file' && !toggle && !shift) {
+        if (!isSamePrimary) setPreferFileDetails(false)
+        const previewAligned = filePreviewMatchesEntry(fileView, entry)
+        if (!previewAligned) {
+          syncPreviewToSelection(entry)
+        } else if (isSamePrimary) {
+          bumpFileDetailsReselect(entry)
         }
       }
       setSelectedId(id)
@@ -870,6 +894,7 @@ function App() {
       setSelectedIdRaw,
       applyListSelection,
       selectedId,
+      fileView,
       setSearchQuery,
       navigateToPath,
       bumpFileDetailsReselect,
@@ -899,7 +924,6 @@ function App() {
       fileView?.viewer === 'markdown'
         ? {
             content: markdown.content,
-            loadedPath: markdown.loadedPath,
             updateContent: markdown.updateContent,
             viewMode: markdown.viewMode,
             setViewMode: markdown.setViewMode,

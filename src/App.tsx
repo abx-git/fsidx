@@ -574,7 +574,11 @@ function App() {
         return { ...fileView, name: 'Aufgabe' }
       }
     }
-    if (fileView.viewer === 'markdown' && looksLikeOpaqueId(fileView.name)) {
+    if (
+      fileView.viewer === 'markdown' &&
+      looksLikeOpaqueId(fileView.name) &&
+      markdown.loadedPath === fileView.path
+    ) {
       return { ...fileView, name: markdown.content.slice(0, 40) || 'Markdown' }
     }
     if (fileView.viewer === 'link' && linkDraft && fileView.path === activeLinkPath) {
@@ -851,11 +855,9 @@ function App() {
         if (!isSamePrimary) {
           setPreferFileDetails(false)
           if (entry.kind === 'file') {
+            syncPreviewToSelection(entry)
             setSelectionRevision((r) => r + 1)
           }
-        }
-        if (!isSamePrimary && entry.kind === 'file') {
-          syncPreviewToSelection(entry)
         }
       }
       setSelectedId(id)
@@ -896,6 +898,7 @@ function App() {
       fileView?.viewer === 'markdown'
         ? {
             content: markdown.content,
+            loadedPath: markdown.loadedPath,
             updateContent: markdown.updateContent,
             viewMode: markdown.viewMode,
             setViewMode: markdown.setViewMode,

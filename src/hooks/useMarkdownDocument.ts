@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { FileSourceStore } from '../lib/file-sources'
 import { readTextFromStore, writeTextToStore } from '../lib/file-sources'
 import { isTaskFilePath, taskIdFromPath } from '../lib/et2/paths'
@@ -43,8 +43,10 @@ export function useMarkdownDocument(
   const pathRef = useRef<string | null>(path)
   pathRef.current = path
   const hadFileSourcesRef = useRef(false)
+  const layoutPathRef = useRef<string | null>(path)
 
   const [content, setContent] = useState('')
+  const [loadedPath, setLoadedPath] = useState<string | null>(null)
   const [viewMode, setViewMode] = useState<MarkdownViewMode>('view')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -52,16 +54,47 @@ export function useMarkdownDocument(
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
 
-  const restoreDraft = useCallback((targetPath: string) => {
-    const cached = draftCache.get(targetPath)
-    if (!cached) return false
+  const markLoaded = useCallback((targetPath: string) => {
     loadedPathRef.current = targetPath
-    setContent((prev) => (prev === cached.text ? prev : cached.text))
-    setDirty(cached.dirty)
-    setError(null)
-    setLoading(false)
-    return true
+    setLoadedPath(targetPath)
   }, [])
+
+  const invalidateForPath = useCallback(() => {
+    loadedPathRef.current = null
+    setLoadedPath(null)
+    setContent('')
+    setDirty(false)
+    setError(null)
+    setLoading(true)
+  }, [])
+
+  useLayoutEffect(() => {
+    const prev = layoutPathRef.current
+    layoutPathRef.current = path
+    if (path === prev) return
+    if (!path) {
+      loadedPathRef.current = null
+      setLoadedPath(null)
+      return
+    }
+    if (loadedPathRef.current !== path) {
+      invalidateForPath()
+    }
+  }, [path, invalidateForPath])
+
+  const restoreDraft = useCallback(
+    (targetPath: string) => {
+      const cached = draftCache.get(targetPath)
+      if (!cached) return false
+      markLoaded(targetPath)
+      setContent((prev) => (prev === cached.text ? prev : cached.text))
+      setDirty(cached.dirty)
+      setError(null)
+      setLoading(false)
+      return true
+    },
+    [markLoaded],
+  )
 
   const selectionRevision = options?.selectionRevision ?? 0
   const lastLoadRevisionRef = useRef(selectionRevision)
@@ -71,6 +104,7 @@ export function useMarkdownDocument(
     if (!path) {
       loadedPathRef.current = null
       hadFileSourcesRef.current = false
+      setLoadedPath(null)
       setContent('')
       setError(null)
       setDirty(false)
@@ -101,10 +135,11 @@ export function useMarkdownDocument(
     }
 
     loadedPathRef.current = null
+    setLoadedPath(null)
 
     const cached = draftCache.get(targetPath)
     if (cached?.dirty) {
-      loadedPathRef.current = targetPath
+      markLoaded(targetPath)
       setContent(cached.text)
       setDirty(true)
       setError(null)
@@ -115,6 +150,9 @@ export function useMarkdownDocument(
     setContent(cached?.text ?? '')
     setDirty(false)
     setError(null)
+    if (cached && !cached.dirty) {
+      markLoaded(targetPath)
+    }
 
     const fs = fileSourcesRef.current
     if (!fs) {
@@ -126,9 +164,18 @@ export function useMarkdownDocument(
     setLoading(true)
     setSaveError(null)
 
-    void readTextFromStore(fs, targetPath)
+    const abortController = new AbortController()
+    let cancelled = false
+
+    void readTextFromStore(fs, targetPath, { signal: abortController.signal })
       .then((text) => {
-        if (loadSeqRef.current !== loadSeq || pathRef.current !== targetPath) return
+        if (
+          cancelled ||
+          loadSeqRef.current !== loadSeq ||
+          pathRef.current !== targetPath
+        ) {
+          return
+        }
         const draft = draftCache.get(targetPath)
         if (draft?.dirty) {
           setContent(draft.text)
@@ -144,10 +191,19 @@ export function useMarkdownDocument(
           setDirty(false)
           cacheDraft(targetPath, text, false)
         }
-        loadedPathRef.current = targetPath
+        markLoaded(targetPath)
       })
       .catch((err) => {
-        if (loadSeqRef.current !== loadSeq || pathRef.current !== targetPath) return
+        if (
+          cancelled ||
+          loadSeqRef.current !== loadSeq ||
+          pathRef.current !== targetPath
+        ) {
+          return
+        }
+        if (err instanceof DOMException && err.name === 'AbortError') {
+          return
+        }
         const draft = draftCache.get(targetPath)
         if (draft) {
           setContent(draft.text)
@@ -157,17 +213,26 @@ export function useMarkdownDocument(
               ? `${err.message} — Entwurf aus Zwischenspeicher.`
               : 'Lesen fehlgeschlagen — Entwurf aus Zwischenspeicher.',
           )
-          loadedPathRef.current = targetPath
+          markLoaded(targetPath)
           return
         }
         setError(err instanceof Error ? err.message : 'Could not read file')
       })
       .finally(() => {
-        if (loadSeqRef.current === loadSeq && pathRef.current === targetPath) {
+        if (
+          !cancelled &&
+          loadSeqRef.current === loadSeq &&
+          pathRef.current === targetPath
+        ) {
           setLoading(false)
         }
       })
-  }, [path, fileSources, selectionRevision])
+
+    return () => {
+      cancelled = true
+      abortController.abort()
+    }
+  }, [path, fileSources, selectionRevision, markLoaded])
 
   useEffect(() => {
     if (!path || fileSources) {
@@ -188,9 +253,10 @@ export function useMarkdownDocument(
       setContent(next)
       setDirty(true)
       cacheDraft(path, next, true)
+      markLoaded(path)
       setLoading(false)
     },
-    [path],
+    [path, markLoaded],
   )
 
   const save = useCallback(async (): Promise<{ size: number; lastModified: number } | null> => {
@@ -261,6 +327,7 @@ export function useMarkdownDocument(
 
   return {
     content,
+    loadedPath,
     updateContent,
     viewMode,
     setViewMode,

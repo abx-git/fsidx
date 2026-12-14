@@ -16,6 +16,7 @@ import { NoteMarkdownEditor } from './NoteMarkdownEditor'
 import { MarkdownPresentation } from './markdown/MarkdownPresentation'
 import type { MarkdownPdfExportSettings } from '../lib/markdown-pdf-export-settings'
 import { loadMarkdownPdfExportModule } from '../lib/load-markdown-pdf-export'
+import { richMarkdownEditorReady } from '../lib/markdown-editor-mount'
 
 const SCROLL_ANCHOR_PX = 96
 
@@ -23,6 +24,8 @@ interface MarkdownEditorProps {
   fileName: string
   filePath: string
   content: string
+  /** Pfad, zu dem `content` gehört (nach Lesen von der Platte). */
+  contentPath?: string | null
   onChange: (value: string) => void
   viewMode: MarkdownViewMode
   onViewModeChange: (mode: MarkdownViewMode) => void
@@ -46,6 +49,7 @@ export function MarkdownEditor({
   fileName,
   filePath,
   content,
+  contentPath = null,
   onChange,
   viewMode,
   onViewModeChange,
@@ -72,6 +76,7 @@ export function MarkdownEditor({
   const editingMode = canWrite
   const exitPresentationMode = (): MarkdownViewMode => (editingMode ? 'rich' : 'view')
   const showLoading = loading
+  const documentBodyReady = richMarkdownEditorReady(filePath, contentPath, loading)
 
   useEffect(() => {
     if (canWrite && viewMode === 'view') onViewModeChange('rich')
@@ -181,7 +186,8 @@ export function MarkdownEditor({
     setPdfDialogOpen(true)
   }, [content])
 
-  const showReadOnlyPreview = !canWrite && viewMode === 'view'
+  const showReadOnlyPreview =
+    !canWrite && viewMode === 'view' && documentBodyReady
 
   const previewPane = (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
@@ -330,14 +336,14 @@ export function MarkdownEditor({
           </p>
         )}
         {showReadOnlyPreview && previewPane}
-        {canWrite && viewMode === 'rich' && (
+        {canWrite && viewMode === 'rich' && documentBodyReady && (
           <div
             ref={mdxPaneRef}
             className="flex min-h-0 w-full flex-1 flex-col overflow-hidden px-2 py-2"
             style={{ colorScheme: 'light' }}
           >
             <NoteMarkdownEditor
-              key={`${filePath}#${selectionRevision}`}
+              key={`${filePath}#${selectionRevision}#${contentPath}`}
               markdown={content}
               onChange={onChange}
               className="note-mdx-editor et2-detail-mdx-editor min-h-0 w-full flex-1"

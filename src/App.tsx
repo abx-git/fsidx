@@ -755,6 +755,9 @@ function App() {
   const syncPreviewToSelection = useCallback(
     (entry: PreviewSyncEntry | null) => {
       if (metadataTarget) return
+      if (entry?.kind === 'file') {
+        setPreferFileDetails(false)
+      }
       if (!entry || entry.kind !== 'file') {
         setFileView((prev) => {
           if (!prev || !manifest) return null
@@ -786,7 +789,7 @@ function App() {
       }
       applyOpenViewer(viewer, entry.path, entry.name, entry.id, entry.size)
     },
-    [metadataTarget, manifest, applyOpenViewer, openViewer],
+    [metadataTarget, manifest, applyOpenViewer, openViewer, setPreferFileDetails],
   )
 
   useEffect(() => {
@@ -796,13 +799,12 @@ function App() {
 
   const handleTreeSelectPath = useCallback(
     (path: string, nodeId: string) => {
-      const isSameSelection = nodeId === selectedId
       navigateToPath(path, nodeId)
-      if (!manifest || isSameSelection) return
+      if (!manifest) return
       const entry = manifest.entries.find((e) => e.id === nodeId)
       if (entry?.kind === 'file') syncPreviewToSelection(entry)
     },
-    [manifest, selectedId, navigateToPath, syncPreviewToSelection],
+    [manifest, navigateToPath, syncPreviewToSelection],
   )
 
   const handleSelectEntry = useCallback(
@@ -2633,7 +2635,7 @@ function App() {
       rootName={manifest.rootName}
       entries={browserEntries}
       entriesByParent={manifestIndexes?.byParent}
-      onNavigate={(path) => navigateToPath(path, null)}
+      onNavigate={(path, selectId) => navigateToPath(path, selectId ?? null)}
       onSelectEntry={handleSelectEntry}
       selectedId={selectedId}
       selectedIds={selectedIds}

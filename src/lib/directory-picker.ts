@@ -6,6 +6,8 @@ import { VAULT_MARKER_FILENAME } from './vault/marker'
 import { inferRBaseRootsFromMarkerEntries } from './r-base/rbase-roots'
 import { inferVaultRootsFromMarkerEntries } from './vault/vault-paths'
 import { setVaultOpaqueOnDiskCount } from './vault/vault-session'
+import { isFsidxIndexPath, shouldIndexDirectoryName } from './fsidx-on-disk/ignore'
+import { LEGACY_FILE_LIST_MAX_FILES } from './fsidx-on-disk/constants'
 
 export const DIRECTORY_PICKER_ID = 'fsidx-root'
 
@@ -38,7 +40,7 @@ async function absorbVaultFolder(
   relativePath: string,
   dirHandle: FileSystemDirectoryHandle,
   rows: RawFileRow[],
-  handles: Map<string, FileSystemFileHandle>,
+  _handles: Map<string, FileSystemFileHandle>,
   vaultRoots: string[],
 ): Promise<void> {
   if (!vaultRoots.includes(relativePath)) vaultRoots.push(relativePath)
@@ -60,7 +62,6 @@ async function absorbVaultFolder(
   try {
     const marker = await dirHandle.getFileHandle(VAULT_MARKER_FILENAME)
     const markerPath = relativePath ? `${relativePath}/${VAULT_MARKER_FILENAME}` : VAULT_MARKER_FILENAME
-    handles.set(markerPath, marker)
     const file = await marker.getFile()
     rows.push({
       relativePath: markerPath,
@@ -276,6 +277,7 @@ async function listDirectoryShallow(
   }
 
   for await (const [name, child] of dirHandle.entries()) {
+    if (child.kind === 'directory' && !shouldIndexDirectoryName(name)) continue
     const relativePath = prefix ? `${prefix}/${name}` : name
 
     if (child.kind === 'directory') {
@@ -289,7 +291,6 @@ async function listDirectoryShallow(
         kind: 'directory',
       })
     } else {
-      handles.set(relativePath, child)
       rows.push({
         relativePath,
         name,
@@ -339,6 +340,7 @@ async function walkDirectoryHandle(
 
   for await (const [name, child] of dirHandle.entries()) {
     abortIfNeeded()
+    if (child.kind === 'directory' && !shouldIndexDirectoryName(name)) continue
     const relativePath = prefix ? `${prefix}/${name}` : name
 
     if (child.kind === 'directory') {
@@ -372,7 +374,6 @@ async function walkDirectoryHandle(
         walkOptions,
       )
     } else {
-      handles.set(relativePath, child)
       rows.push({
         relativePath,
         name,
@@ -399,9 +400,14 @@ export function rowsFromFileList(
   const rows: RawFileRow[] = []
   const files = new Map<string, File>()
 
-  for (const file of Array.from(fileList)) {
+  const allFiles = Array.from(fileList)
+  const capped = allFiles.length > LEGACY_FILE_LIST_MAX_FILES
+  const fileIter = capped ? allFiles.slice(0, LEGACY_FILE_LIST_MAX_FILES) : allFiles
+
+  for (const file of fileIter) {
     const rel = (file as File & { webkitRelativePath?: string }).webkitRelativePath
     if (!rel) continue
+    if (isFsidxIndexPath(rel) || rel.split('/').includes('.fsidx')) continue
 
     const parts = rel.split('/')
     parts.pop()

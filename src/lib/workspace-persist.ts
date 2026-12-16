@@ -1,4 +1,5 @@
 import type { FileIndexManifest } from '../types'
+import type { SlimWorkspaceIndex } from './fsidx-on-disk/persist-session'
 
 const DB_NAME = 'fsidx-workspace'
 const DB_VERSION = 1
@@ -11,7 +12,10 @@ export const FOLDER_BOOKMARK_HANDLE_PREFIX = 'folderBookmark:'
 export type WorkspaceSourceKind = 'handles' | 'files' | 'import'
 
 export interface PersistedWorkspaceSession {
+  /** Full or stub manifest. Empty entries when `slim.onDisk`. */
   manifest: FileIndexManifest
+  /** IndexedDB cache only — source of truth is `{workspace}/.fsidx/` when set. */
+  slim?: SlimWorkspaceIndex
   sourceKind: WorkspaceSourceKind
   currentPath: string
   selectedId: string | null

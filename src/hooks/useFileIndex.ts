@@ -49,6 +49,37 @@ import {
   saveWorkspaceSession,
   type WorkspaceSourceKind,
 } from '../lib/workspace-persist'
+import {
+  FSIDX_WRITE_DENIED_MESSAGE,
+  LEGACY_FILE_LIST_CAP_MESSAGE,
+  LEGACY_FILE_LIST_MAX_FILES,
+  createFsidxSearchClient,
+  dirsNeededForPath,
+  emptyWorkingManifest,
+  entriesToDirChildren,
+  et2CountsToMap,
+  handleFsidxIO,
+  hydrateManifestFromDirShards,
+  hydratePathsFromDirShards,
+  listDirectoryChildrenShallow,
+  mergeDirShardIntoWorkingSet,
+  probeFsidxWritable,
+  readAllTokenShards,
+  readDirShard,
+  readEt2Index,
+  readMeta,
+  restoreManifestFromSession,
+  shouldUseMemoryIndex,
+  slimFromMeta,
+  stripTreeForPersist,
+  stubManifestFromSlim,
+  syncFsidxIncrementally,
+  walkDirectoryToFsidx,
+  writeDirShard,
+  writeManifestToFsidx,
+  type FsidxFileIO,
+  type FsidxMeta,
+} from '../lib/fsidx-on-disk'
 
 function applySessionUi(
   session: {
@@ -90,6 +121,19 @@ export function useFileIndex() {
   const incrementalSyncGen = useRef(0)
   const pendingIndexRows = useRef<RawFileRow[]>([])
   const indexFlushTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const [indexMode, setIndexMode] = useState<'memory' | 'paged'>('memory')
+  const [onDiskWarning, setOnDiskWarning] = useState<string | null>(null)
+  const [et2TaskCountByDirState, setEt2TaskCountByDirState] = useState<Map<string, number>>(
+    () => new Map(),
+  )
+  const [et2TaskPaths, setEt2TaskPaths] = useState<string[]>([])
+  const [pagedSearchResults, setPagedSearchResults] = useState<IndexEntry[]>([])
+  const ioRef = useRef<FsidxFileIO | null>(null)
+  const lastMetaRef = useRef<FsidxMeta | null>(null)
+  const searchClientRef = useRef(createFsidxSearchClient())
+  const loadedDirsRef = useRef(new Set<string>())
+  const indexModeRef = useRef<'memory' | 'paged'>('memory')
+  indexModeRef.current = indexMode
 
   const manifestIndexes = useMemo(
     () =>
@@ -116,16 +160,30 @@ export function useFileIndex() {
   }, [manifest, manifestIndexes, currentPath])
 
   const et2TaskHits = useMemo(() => {
+    if (indexMode === 'paged') {
+      return listEt2TaskPathsFromEntries(
+        et2TaskPaths.map((p) => ({
+          id: p,
+          kind: 'file' as const,
+          name: p.split('/').pop() ?? p,
+          path: p,
+          parentPath: p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '',
+          depth: p.split('/').filter(Boolean).length,
+          searchText: p.toLowerCase(),
+        })),
+      )
+    }
     if (!manifest) return []
     return listEt2TaskPathsFromEntries(manifest.entries)
-  }, [manifest])
+  }, [manifest, indexMode, et2TaskPaths])
 
   const registerTaskSearchTitles = useCallback((titles: Map<string, string>) => {
     taskTitlesRef.current = titles
     setTaskTitleGeneration((g) => g + 1)
   }, [])
 
-  const searchResults = useMemo(() => {
+  const searchResultsMemory = useMemo(() => {
+    if (indexMode === 'paged') return [] as IndexEntry[]
     if (!manifest || !searchQuery.trim()) return []
     const scopedEntries = manifestIndexes
       ? collectEntriesInScope(manifestIndexes.byParent, currentPath)
@@ -188,6 +246,7 @@ export function useFileIndex() {
     }
     return merged
   }, [
+    indexMode,
     manifest,
     manifestIndexes,
     searchQuery,
@@ -196,6 +255,50 @@ export function useFileIndex() {
     searchTasksOnly,
     taskTitleGeneration,
   ])
+
+  useEffect(() => {
+    if (indexMode !== 'paged' || !searchQuery.trim()) {
+      setPagedSearchResults([])
+      return
+    }
+    let cancelled = false
+    const scopedEt2Hits = et2TaskHits.filter((h) =>
+      isEntryInScope(h.relativePath.split('#')[0], currentPath),
+    )
+    const et2Hits = searchEt2Tasks(scopedEt2Hits, searchQuery, taskTitlesRef.current)
+    const fromTasks = et2Hits.map(et2SearchHitToIndexEntry)
+    void searchClientRef.current
+      .query({ query: searchQuery, scopePath: currentPath, limit: 200 })
+      .then(async (paths) => {
+        const io = ioRef.current
+        const fileHits = io ? await hydratePathsFromDirShards(io, paths) : []
+        const filtered = searchTasksOnly
+          ? fileHits.filter(
+              (e) =>
+                e.kind === 'file' &&
+                (isTskJsonPath(e.path) || isTasksBundlePath(e.path) || isTaskFilePath(e.path)),
+            )
+          : fileHits.filter(
+              (e) =>
+                !isTaskFilePath(e.path) &&
+                !isTasksBundlePath(e.path) &&
+                !isTskJsonPath(e.path),
+            )
+        const seen = new Set<string>()
+        const merged: IndexEntry[] = []
+        for (const e of [...fromTasks, ...filtered]) {
+          if (seen.has(e.path)) continue
+          seen.add(e.path)
+          merged.push(e)
+        }
+        if (!cancelled) setPagedSearchResults(merged)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [indexMode, searchQuery, currentPath, searchTasksOnly, et2TaskHits, taskTitleGeneration])
+
+  const searchResults = indexMode === 'paged' ? pagedSearchResults : searchResultsMemory
 
   const indexedFilePaths = useMemo(
     () => manifestIndexes?.filePaths ?? new Set<string>(),
@@ -222,6 +325,10 @@ export function useFileIndex() {
       if (!m) return m
       const updated = appendFileToManifest(m, row)
       newId = updated.entries.find((e) => e.path === row.relativePath)?.id ?? null
+      const parent = row.relativePath.includes('/')
+        ? row.relativePath.slice(0, row.relativePath.lastIndexOf('/'))
+        : ''
+      if (ioRef.current) void persistWorkingDirToDisk(parent, updated)
       return updated
     })
     return newId
@@ -317,10 +424,13 @@ export function useFileIndex() {
       vaultRoots?: string[],
       rbaseRoots?: string[],
       rbaseEmbedDisabledRoots?: string[],
+      onDiskMeta?: FsidxMeta | null,
     ) => {
       if (!kind) return
+      const slim = onDiskMeta ? slimFromMeta(onDiskMeta) : undefined
       void saveWorkspaceSession({
-        manifest: m,
+        manifest: slim ? stubManifestFromSlim(slim) : stripTreeForPersist(m),
+        slim,
         sourceKind: kind,
         currentPath: path,
         selectedId: sel,
@@ -332,6 +442,70 @@ export function useFileIndex() {
     },
     [],
   )
+
+  const applyEt2FromDisk = useCallback(async (io: FsidxFileIO) => {
+    const et2 = await readEt2Index(io)
+    setEt2TaskCountByDirState(et2CountsToMap(et2.counts))
+    setEt2TaskPaths(et2.taskPaths)
+  }, [])
+
+  const loadSearchShards = useCallback(async (io: FsidxFileIO) => {
+    const shards = await readAllTokenShards(io)
+    await searchClientRef.current.setShards(shards)
+  }, [])
+
+  const mergeLoadedShard = useCallback((shardPath: string, shard: { path: string; children: Parameters<typeof mergeDirShardIntoWorkingSet>[1]['children'] }) => {
+    loadedDirsRef.current.add(shardPath)
+    setManifest((m) => (m ? mergeDirShardIntoWorkingSet(m, shard) : m))
+  }, [])
+
+  const ensureDirLoaded = useCallback(
+    (path: string) => {
+      if (indexModeRef.current !== 'paged') return
+      const io = ioRef.current
+      if (!io || loadedDirsRef.current.has(path)) return
+      void (async () => {
+        const shard = await readDirShard(io, path)
+        if (!shard) return
+        mergeLoadedShard(path, shard)
+      })()
+    },
+    [mergeLoadedShard],
+  )
+
+  const loadWorkingSetDirs = useCallback(
+    async (io: FsidxFileIO, rootName: string, indexedAt: string, current: string) => {
+      loadedDirsRef.current = new Set()
+      let working = emptyWorkingManifest(rootName, indexedAt)
+      for (const dir of dirsNeededForPath(current)) {
+        const shard = await readDirShard(io, dir)
+        if (!shard) continue
+        loadedDirsRef.current.add(dir)
+        working = mergeDirShardIntoWorkingSet(working, shard)
+      }
+      return working
+    },
+    [],
+  )
+
+  const persistWorkingDirToDisk = useCallback(async (parentPath: string, manifestSnapshot: FileIndexManifest) => {
+    const io = ioRef.current
+    if (!io) return
+    await writeDirShard(io, {
+      path: parentPath,
+      children: entriesToDirChildren(manifestSnapshot.entries, parentPath),
+    })
+  }, [])
+
+  useEffect(() => {
+    const client = searchClientRef.current
+    return () => client.dispose()
+  }, [])
+
+  useEffect(() => {
+    if (indexMode !== 'paged') return
+    for (const dir of dirsNeededForPath(currentPath)) ensureDirLoaded(dir)
+  }, [currentPath, indexMode, ensureDirLoaded])
 
   useEffect(() => {
     let cancelled = false
@@ -347,27 +521,133 @@ export function useFileIndex() {
         }
 
         setSourceKind(session.sourceKind)
-        applySessionUi(session, setters)
+        const restored = restoreManifestFromSession(session)
+        applySessionUi({ ...session, manifest: restored }, setters)
 
         if (session.sourceKind === 'handles') {
           const handle = await loadDirectoryHandle()
-          if (
-            handle &&
-            handle.name === session.manifest.rootName &&
-            (await requestDirectoryPermission(handle))
-          ) {
+          const sessionRootName = session.slim?.rootName ?? session.manifest.rootName
+          if (handle && handle.name === sessionRootName && (await requestDirectoryPermission(handle))) {
+            const io = handleFsidxIO(handle)
+            ioRef.current = io
+            let meta = await readMeta(io)
+            if (!meta && session.manifest.entries.length > 0) {
+              await writeManifestToFsidx(io, session.manifest, {
+                vaultRoots: session.vaultRoots,
+                rbaseRoots: session.rbaseRoots,
+              })
+              meta = await readMeta(io)
+            }
+
             const vaultRoots = mergeVaultRootLists(
-              session.vaultRoots,
+              session.vaultRoots ?? meta?.vaultRoots,
               inferVaultRootsFromMarkerEntries(session.manifest.entries.map((e) => e.path)),
             )
             const rbaseRoots = mergeRBaseRootLists(
-              session.rbaseRoots,
+              session.rbaseRoots ?? meta?.rbaseRoots,
               inferRBaseRootsFromMarkerEntries(session.manifest.entries.map((e) => e.path)),
             )
             const sources = {
               ...fileSourcesFromRootHandle(handle, vaultRoots, rbaseRoots),
               rbaseEmbedDisabledRoots: session.rbaseEmbedDisabledRoots ?? [],
             }
+
+            if (meta && !cancelled) {
+              lastMetaRef.current = meta
+              lockAllVaults()
+              const entryCount = meta.stats.files + meta.stats.directories
+              const paged = !shouldUseMemoryIndex(entryCount)
+              setIndexMode(paged ? 'paged' : 'memory')
+              if (paged) {
+                const working = await loadWorkingSetDirs(
+                  io,
+                  meta.rootName,
+                  meta.indexedAt,
+                  session.currentPath ?? '',
+                )
+                setManifest({ ...working, stats: meta.stats })
+              } else {
+                const hydrated = await hydrateManifestFromDirShards(io, meta)
+                setManifest(
+                  rebuildManifestTreeFromEntries(
+                    reconcileLockedVaultsInManifest(hydrated, vaultRoots),
+                  ),
+                )
+              }
+              await applyEt2FromDisk(io)
+              await loadSearchShards(io)
+              setFileSources(sources)
+              setNeedsFolderReconnect(false)
+              persistNow(
+                restored,
+                'handles',
+                session.currentPath ?? '',
+                session.selectedId,
+                vaultRoots,
+                rbaseRoots,
+                session.rbaseEmbedDisabledRoots,
+                meta,
+              )
+              incrementalSyncGen.current += 1
+              const syncId = incrementalSyncGen.current
+              setProgress({
+                phase: 'indexing',
+                scanned: meta.stats.files + meta.stats.directories,
+                message: 'Inkrementelle Aktualisierung…',
+              })
+              void syncFsidxIncrementally(handle, io, meta, {
+                onProgress: (scanned) => {
+                  if (cancelled || syncId !== incrementalSyncGen.current) return
+                  setProgress({
+                    phase: 'indexing',
+                    scanned,
+                    message: 'Inkrementelle Aktualisierung…',
+                  })
+                },
+                shouldAbort: () => cancelled || syncId !== incrementalSyncGen.current,
+              })
+                .then(async (result) => {
+                  if (cancelled || syncId !== incrementalSyncGen.current) return
+                  lastMetaRef.current = result.meta
+                  await applyEt2FromDisk(io)
+                  await loadSearchShards(io)
+                  if (result.changed && indexModeRef.current === 'memory') {
+                    const hydrated = await hydrateManifestFromDirShards(io, result.meta)
+                    setManifest(hydrated)
+                  } else if (result.changed) {
+                    const working = await loadWorkingSetDirs(
+                      io,
+                      result.meta.rootName,
+                      result.meta.indexedAt,
+                      session.currentPath ?? '',
+                    )
+                    setManifest({ ...working, stats: result.meta.stats })
+                  }
+                  persistNow(
+                    restored,
+                    'handles',
+                    session.currentPath ?? '',
+                    session.selectedId,
+                    result.vaultRoots,
+                    rbaseRoots,
+                    session.rbaseEmbedDisabledRoots,
+                    result.meta,
+                  )
+                  setProgress({
+                    phase: 'ready',
+                    scanned: result.meta.stats.files + result.meta.stats.directories,
+                  })
+                })
+                .catch(() => {
+                  if (cancelled || syncId !== incrementalSyncGen.current) return
+                  setProgress({
+                    phase: 'ready',
+                    scanned: meta.stats.files + meta.stats.directories,
+                  })
+                })
+              return
+            }
+
             if (!cancelled) {
               lockAllVaults()
               const reconciled = rebuildManifestTreeFromEntries(
@@ -375,6 +655,7 @@ export function useFileIndex() {
               )
               setManifest(reconciled)
               setFileSources(sources)
+              setIndexMode('memory')
               setNeedsFolderReconnect(false)
               incrementalSyncGen.current += 1
               const syncId = incrementalSyncGen.current
@@ -390,12 +671,7 @@ export function useFileIndex() {
                 vaultRoots: string[]
                 rbaseRoots: string[]
               }
-              const sourcesForSync = {
-                ...handleSources,
-                vaultRoots,
-                rbaseRoots,
-              }
-              void syncManifestIncrementally(reconciled, sourcesForSync, {
+              void syncManifestIncrementally(reconciled, { ...handleSources, vaultRoots, rbaseRoots }, {
                 onProgress: (scanned) => {
                   if (cancelled || syncId !== incrementalSyncGen.current) return
                   setProgress({
@@ -490,6 +766,7 @@ export function useFileIndex() {
         vaultRoots,
         rbaseRoots,
         rbaseEmbedDisabledRoots,
+        lastMetaRef.current,
       )
     }, 400)
     return () => {
@@ -507,6 +784,8 @@ export function useFileIndex() {
         message: progressMessage ?? 'Ordner wird geöffnet…',
       })
       setNeedsFolderReconnect(false)
+      setOnDiskWarning(null)
+      loadedDirsRef.current = new Set()
       try {
       const { rootName, rootHandle, shallowRows, fileSources: sources } =
         await beginProgressiveIndexFromHandle(directoryHandle)
@@ -541,6 +820,84 @@ export function useFileIndex() {
         message: 'Hintergrund-Index für Suche und Baum…',
       })
       await saveDirectoryHandle(rootHandle)
+
+      const canWriteIndex = await probeFsidxWritable(rootHandle)
+      if (canWriteIndex) {
+        const io = handleFsidxIO(rootHandle)
+        ioRef.current = io
+        setIndexMode('paged')
+        void walkDirectoryToFsidx(rootHandle, io, {
+          onProgress: (p) => {
+            if (runId !== backgroundIndexGen.current) return
+            setProgress({
+              phase: 'indexing',
+              scanned: p.scanned,
+              message: 'Hintergrund-Index (.fsidx)…',
+            })
+            setManifest((m) => (m ? { ...m, stats: p.stats } : m))
+          },
+          onDirWritten: (shard) => {
+            if (runId !== backgroundIndexGen.current) return
+            if (shard.path === '' || loadedDirsRef.current.has(shard.path)) {
+              startTransition(() => mergeLoadedShard(shard.path, shard))
+            }
+          },
+          shouldAbort: () => runId !== backgroundIndexGen.current,
+        })
+          .then(async ({ meta, vaultRoots: walkVaults, rbaseRoots: walkRbase }) => {
+            if (runId !== backgroundIndexGen.current) return
+            lastMetaRef.current = meta
+            const mergedVaults = mergeVaultRootLists(walkVaults, vaultRoots)
+            const mergedRbase = mergeRBaseRootLists(walkRbase, rbaseRoots)
+            await applyEt2FromDisk(io)
+            await loadSearchShards(io)
+            const entryCount = meta.stats.files + meta.stats.directories
+            if (shouldUseMemoryIndex(entryCount)) {
+              const hydrated = await hydrateManifestFromDirShards(io, meta)
+              setIndexMode('memory')
+              setManifest(reconcileLockedVaultsInManifest(hydrated, mergedVaults))
+            } else {
+              setIndexMode('paged')
+              const working = await loadWorkingSetDirs(io, meta.rootName, meta.indexedAt, '')
+              setManifest({ ...working, stats: meta.stats })
+            }
+            setFileSources((fs) =>
+              fs?.kind === 'handles'
+                ? { ...fs, vaultRoots: mergedVaults, rbaseRoots: mergedRbase }
+                : fs,
+            )
+            persistNow(
+              initial,
+              'handles',
+              '',
+              null,
+              mergedVaults,
+              mergedRbase,
+              undefined,
+              meta,
+            )
+            setProgress({
+              phase: 'ready',
+              scanned: entryCount,
+              message: undefined,
+            })
+          })
+          .catch((err) => {
+            if (runId !== backgroundIndexGen.current) return
+            if (err instanceof DOMException && err.name === 'AbortError') return
+            setProgress({
+              phase: 'error',
+              scanned: 0,
+              message:
+                err instanceof Error ? err.message : 'Hintergrund-Index fehlgeschlagen',
+            })
+          })
+        return
+      }
+
+      setOnDiskWarning(FSIDX_WRITE_DENIED_MESSAGE)
+      setIndexMode('memory')
+      ioRef.current = null
 
       void walkDirectoryIndexInBackground(rootHandle, sourcesWithVaults, {
         onProgress: (scanned) => {
@@ -633,7 +990,7 @@ export function useFileIndex() {
       })
     }
     },
-    [persistNow],
+    [persistNow, applyEt2FromDisk, loadSearchShards, loadWorkingSetDirs, mergeLoadedShard],
   )
 
   const indexFromPicker = useCallback(async () => {
@@ -677,15 +1034,23 @@ export function useFileIndex() {
       setProgress({ phase: 'building', scanned: fileList.length })
       setNeedsFolderReconnect(false)
       resetIdCounter()
+      const truncated = fileList.length > LEGACY_FILE_LIST_MAX_FILES
       const { rows, fileSources: sources } = rowsFromFileList(fileList, rootName)
       const built = buildManifestFromRows(rootName, rows)
       setManifest(built)
       setFileSources(sources)
       setSourceKind('files')
+      setIndexMode('memory')
+      ioRef.current = null
       setCurrentPath('')
       setSelectedId(null)
       setSearchQuery('')
-      setProgress({ phase: 'ready', scanned: rows.length })
+      setOnDiskWarning(truncated ? LEGACY_FILE_LIST_CAP_MESSAGE : null)
+      setProgress({
+        phase: 'ready',
+        scanned: rows.length,
+        message: truncated ? LEGACY_FILE_LIST_CAP_MESSAGE : undefined,
+      })
       void clearWorkspaceStorage().then(() => persistNow(built, 'files', '', null))
     },
     [persistNow],
@@ -771,6 +1136,10 @@ export function useFileIndex() {
     setSelectedId(null)
     setSearchQuery('')
     setProgress({ phase: 'idle', scanned: 0 })
+    setIndexMode('memory')
+    setOnDiskWarning(null)
+    ioRef.current = null
+    loadedDirsRef.current = new Set()
     void clearWorkspaceStorage()
   }, [])
 
@@ -780,11 +1149,35 @@ export function useFileIndex() {
 
   const refreshCurrentScope = useCallback(async (): Promise<boolean> => {
     if (!manifest || !fileSources) return false
+    if (fileSources.kind === 'handles' && ioRef.current && indexModeRef.current === 'paged') {
+      const vaultRoots = [...(fileSources.vaultRoots ?? [])]
+      const rows = await listDirectoryChildrenShallow(
+        fileSources.root,
+        currentPath,
+        vaultRoots,
+      )
+      const shard = {
+        path: currentPath,
+        children: rows.map((r) => ({
+          name: r.name,
+          kind: r.kind,
+          extension: r.kind === 'file' ? r.name.includes('.') ? r.name.slice(r.name.lastIndexOf('.') + 1) : undefined : undefined,
+          size: r.size,
+          lastModified: r.lastModified,
+        })),
+      }
+      await writeDirShard(ioRef.current, shard)
+      mergeLoadedShard(currentPath, shard)
+      return true
+    }
     const next = await refreshScopeFromDisk(manifest, currentPath, fileSources)
     if (!next) return false
     setManifest(next)
+    if (ioRef.current) {
+      await persistWorkingDirToDisk(currentPath, next)
+    }
     return true
-  }, [manifest, fileSources, currentPath])
+  }, [manifest, fileSources, currentPath, mergeLoadedShard, persistWorkingDirToDisk])
 
   return {
     manifest,
@@ -821,5 +1214,10 @@ export function useFileIndex() {
     needsFolderReconnect,
     reconnectLastFolder,
     refreshCurrentScope,
+    indexMode,
+    ensureDirLoaded,
+    onDiskWarning,
+    et2TaskCountByDir: et2TaskCountByDirState,
+    et2TaskPaths,
   }
 }

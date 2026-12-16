@@ -51,6 +51,7 @@ export function entryToShallowNode(entry: IndexEntry): IndexNode {
     extension: entry.extension,
     size: entry.size,
     lastModified: entry.lastModified,
+    hasSubdirs: entry.hasSubdirs,
     children: entry.kind === 'directory' ? [] : undefined,
   }
 }

@@ -15,19 +15,31 @@ A **browser-only** single-page app that indexes every file in a folder you choos
 6. **Metadaten-JSON** weiterhin im Kontextmenü: Sidecar `datei.json` mit Schema-Editor (`file-metadata.v1`).
 7. **Aufgaben als Dateien** (`*.tsk.json`, Format `et2-tasks-v1`): beliebig viele Dateien pro Ordner, **ohne** `.et2/`. Links Baum, Mitte Dateiliste, rechts ET2-ähnliche Aufgabenliste + Detailfelder. Legacy `.et2/` bleibt lesbar.
 
-Nothing is uploaded; metadata stays in memory unless you export it.
+Nothing is uploaded. File contents stay on disk until opened; the workspace index is stored in `.fsidx/` plus a small IndexedDB session cache.
 
 ### Große Ordner
 
-- Beim **ersten Öffnen** erscheint die Oberfläche nach der **ersten Verzeichnisebene**; der **vollständige Index für Suche und Baum** läuft **parallel im Hintergrund** (Batch-Updates, Hinweis in der Kopfzeile).
-- Der Hintergrund-Scan liest **ohne** Größe/Zeit pro Datei vorab — Metadaten folgen beim Öffnen einer Datei.
-- Fortschritt und UI-Yields verhindern lange Blockaden.
-- Nach einem Reload wird der gespeicherte Manifest aus dem Browser-Speicher genutzt — **kein erneuter Vollscan**; Datei-Handles werden **bei Bedarf** vom Root-Handle aufgelöst. Danach läuft eine **inkrementelle Aktualisierung** (nur neue/entfernte Pfade und geänderte Datei-Fingerprints, kein kompletter Neuaufbau).
-- Aufgaben-Badges im Baum nutzen einen **vorberechneten Index** statt pro Ordner alle Pfade erneut zu scannen.
-- **Anzeige = Index:** Baum und Dateiliste kommen aus dem Manifest (`entries`), nicht aus Live-Verzeichnislisten bei jedem Render. Inhalt einer Datei wird beim Öffnen vom Datenträger gelesen. Abweichungen (extern angelegte/gelöschte Dateien) gleicht **Scope → Aktualisieren** mit der Platte ab.
-- Sehr lange Dateilisten nutzen **Virtualisierung**; der Hintergrund-Indexer schreibt in größeren Batches mit gedrosselten UI-Updates.
+Der Index liegt **nicht** als komplette Liste im Browser. Quelle der Wahrheit ist `{Ordner}/.fsidx/` auf der Platte (Dir-Shards, Suchindex, Journal). IndexedDB hält nur Session-Cache (Root-Handle, Generation, UI-Pfad).
 
-Echtes Lazy Loading nur beim Expandieren einzelner Unterbäume (Phase B) ist noch nicht umgesetzt — bei sehr tiefen Strukturen dominiert weiterhin der erste Voll-Durchlauf.
+- Beim **ersten Öffnen** erscheint die Oberfläche nach der **ersten Verzeichnisebene**; der Hintergrund-Walk schreibt **`.fsidx/`** (nicht ein wachsendes RAM-Array).
+- **Kleine Ordner** (≤ 5000 Einträge): nach dem Walk wird der Index zusätzlich im Speicher gehalten (schnelle Suche). Persistenz bleibt `.fsidx/` + schlankes IndexedDB.
+- **Große Ordner:** UI lädt nur den **aktuellen Ordner**, Vorfahren und aufgeklappte Baumzweige. Suche läuft gegen Search-Shards (Web Worker, max. 200 Treffer).
+- Datei-Handles werden **nicht** während des Walks gecacht — Auflösung lazy vom Root-Handle.
+- Nach Reload: `.fsidx/meta.json` + Dir-Shards, danach **inkrementelle Shard-Aktualisierung**.
+- **`.fsidx/`** nicht mitindexieren. In Git typischerweise ignorieren:
+
+```
+.fsidx/
+```
+
+(Der Ordner darf committed werden, muss aber nicht.)
+
+- **Chrome / Edge** (File System Access API, Schreibrecht) sind nötig für den plattenbasierten Index. Der Legacy-Picker (`webkitdirectory`) lädt `File`-Objekte in den RAM und ist auf **5000 Dateien** begrenzt.
+- Fehlt Schreibrecht für `.fsidx/`: Index bleibt flüchtig; Banner in der Kopfzeile.
+- Aufgaben-Badges kommen aus `.fsidx/et2-counts.json`.
+- Lange Dateilisten sind virtualisiert; der Baum lädt Kinder beim Aufklappen.
+
+Nothing is uploaded; file **contents** stay on disk until you open a file. Index metadata lives in `.fsidx/` (and a small browser cache).
 
 ## ET2 on disk
 

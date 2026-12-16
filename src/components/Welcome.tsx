@@ -34,8 +34,10 @@ export function Welcome({
           Index a folder entirely in your browser
         </h2>
         <p className="mt-2 text-zinc-600 dark:text-zinc-400">
-          Pick a directory on disk. The app walks every file, builds a hierarchical JSON manifest (tree + flat search
-          index), and lets you browse and search without uploading anything or calling a backend.
+          Pick a directory on disk. The app indexes it locally into <code>.fsidx/</code> in that folder
+          (plus a small browser session cache), and lets you browse and search without uploading anything
+          or calling a backend. Chrome/Edge can handle arbitrarily large folders; other browsers cap the
+          legacy file picker.
         </p>
       </div>
       <ul className="grid gap-4 sm:grid-cols-3">
@@ -47,7 +49,7 @@ export function Welcome({
         <li className="rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
           <Search className="mb-2 h-5 w-5 text-emerald-600" />
           <p className="text-sm font-medium text-zinc-900 dark:text-zinc-100">Instant search</p>
-          <p className="mt-1 text-xs text-zinc-500">Query the flat `entries` list client-side.</p>
+          <p className="mt-1 text-xs text-zinc-500">Search names and paths from on-disk shards (200 hits).</p>
         </li>
         <li className="rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
           <FileJson className="mb-2 h-5 w-5 text-emerald-600" />

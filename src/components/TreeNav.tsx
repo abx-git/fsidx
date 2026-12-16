@@ -55,6 +55,8 @@ interface TreeNavProps {
     kind: 'file' | 'directory',
   ) => void | Promise<void>
   vaultRoots?: string[]
+  /** Paged index: load dir shard when a folder is expanded. */
+  onEnsureDirLoaded?: (path: string) => void
 }
 
 interface TreeNodeProps {
@@ -136,7 +138,7 @@ function TreeNode({
     node.path,
     showEt2DotFiles,
   ).map(entryToShallowNode)
-  const hasChildren = visibleChildren.length > 0
+  const hasChildren = visibleChildren.length > 0 || Boolean(node.hasSubdirs)
   const isRoot = node.path === ''
   const isVaultDir = vaultRoots.includes(node.path)
   const vaultLocked = isVaultDir && !isVaultUnlocked(node.path)
@@ -326,6 +328,7 @@ export function TreeNav({
   canWrite = false,
   onDropFileToDir,
   vaultRoots = [],
+  onEnsureDirLoaded,
 }: TreeNavProps) {
   const [expandedPaths, setExpandedPaths] = useState(() => readExpandedPaths(rootName))
   const [dropTargetPath, setDropTargetPath] = useState<string | null>(null)
@@ -338,13 +341,21 @@ export function TreeNav({
       setExpandedPaths((prev) => {
         const next = new Set(prev)
         if (next.has(path)) next.delete(path)
-        else next.add(path)
+        else {
+          next.add(path)
+          onEnsureDirLoaded?.(path)
+        }
         persistExpandedPaths(rootName, next)
         return next
       })
     },
-    [rootName],
+    [rootName, onEnsureDirLoaded],
   )
+
+  useEffect(() => {
+    if (!onEnsureDirLoaded) return
+    for (const p of expandedPaths) onEnsureDirLoaded(p)
+  }, [expandedPaths, onEnsureDirLoaded])
 
   const entriesByParentFallback = useMemo(() => groupEntriesByParent(entries), [entries])
   const entriesByParent = entriesByParentProp ?? entriesByParentFallback

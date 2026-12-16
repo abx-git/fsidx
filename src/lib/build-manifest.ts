@@ -19,7 +19,7 @@ function joinPath(parent: string, segment: string): string {
   return parent ? `${parent}/${segment}` : segment
 }
 
-function buildSearchText(parts: {
+export function buildSearchText(parts: {
   name: string
   path: string
   extension?: string

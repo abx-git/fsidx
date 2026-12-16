@@ -18,6 +18,7 @@ import {
   et2EmbedOrigin,
   parseEt2EmbedMessage,
 } from '../../lib/et2/et2-embed'
+import { useEmbedIframeRecovery } from '../../hooks/useEmbedIframeRecovery'
 import { shouldPushHostJsonToEmbed, type Et2HostJsonPushMode } from '../../lib/et2/et2-embed-host'
 import { ET2_MIN_HOST_PROTOCOL_VERSION } from '../../lib/et2/et2-schema-constants'
 import { isEt2BoardSnapshotText } from '../../lib/et2/et2-board-paths'
@@ -62,6 +63,7 @@ export const Et2Embed = forwardRef<Et2EmbedHandle, Et2EmbedProps>(function Et2Em
   const embedSrc = useMemo(() => buildEt2EmbedUrl(canWrite), [canWrite])
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
   const [error, setError] = useState<string | null>(null)
+  const [iframeGeneration, setIframeGeneration] = useState(0)
   const flushWaiterRef = useRef<(() => void) | null>(null)
   const onJsonChangeRef = useRef(onJsonChange)
   onJsonChangeRef.current = onJsonChange
@@ -126,6 +128,18 @@ export const Et2Embed = forwardRef<Et2EmbedHandle, Et2EmbedProps>(function Et2Em
 
   const sendLoadRef = useRef(sendLoad)
   sendLoadRef.current = sendLoad
+
+  const remountIframe = useCallback(() => {
+    readyRef.current = false
+    lastPushedParentJsonRef.current = null
+    sessionBootstrappedRef.current = false
+    embedDirtyRef.current = false
+    setStatus('loading')
+    setError(null)
+    setIframeGeneration((g) => g + 1)
+  }, [])
+
+  useEmbedIframeRecovery(remountIframe)
 
   const maybePushParentJson = useCallback(() => {
     if (
@@ -274,6 +288,7 @@ export const Et2Embed = forwardRef<Et2EmbedHandle, Et2EmbedProps>(function Et2Em
         </p>
       )}
       <iframe
+        key={iframeGeneration}
         ref={iframeRef}
         src={embedSrc}
         title="ET2 Aufgaben-Board"

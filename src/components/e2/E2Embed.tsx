@@ -18,6 +18,7 @@ import {
   e2EmbedOrigin,
   parseE2EmbedMessage,
 } from '../../lib/e2/e2-embed'
+import { useEmbedIframeRecovery } from '../../hooks/useEmbedIframeRecovery'
 import { shouldPushHostJsonToEmbed, type E2HostJsonPushMode } from '../../lib/e2/e2-embed-host'
 import { E2_MIN_HOST_PROTOCOL_VERSION } from '../../lib/e2/e2-schema-constants'
 import { isE2BoardSnapshotText } from '../../lib/e2/e2-board-paths'
@@ -62,6 +63,7 @@ export const E2Embed = forwardRef<E2EmbedHandle, E2EmbedProps>(function E2Embed(
   const embedSrc = useMemo(() => buildE2EmbedUrl(canWrite), [canWrite])
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
   const [error, setError] = useState<string | null>(null)
+  const [iframeGeneration, setIframeGeneration] = useState(0)
   const flushWaiterRef = useRef<(() => void) | null>(null)
   const onJsonChangeRef = useRef(onJsonChange)
   onJsonChangeRef.current = onJsonChange
@@ -124,6 +126,18 @@ export const E2Embed = forwardRef<E2EmbedHandle, E2EmbedProps>(function E2Embed(
 
   const sendLoadRef = useRef(sendLoad)
   sendLoadRef.current = sendLoad
+
+  const remountIframe = useCallback(() => {
+    readyRef.current = false
+    lastPushedParentJsonRef.current = null
+    sessionBootstrappedRef.current = false
+    embedDirtyRef.current = false
+    setStatus('loading')
+    setError(null)
+    setIframeGeneration((g) => g + 1)
+  }, [])
+
+  useEmbedIframeRecovery(remountIframe)
 
   const maybePushParentJson = useCallback(() => {
     if (
@@ -272,6 +286,7 @@ export const E2Embed = forwardRef<E2EmbedHandle, E2EmbedProps>(function E2Embed(
         </p>
       )}
       <iframe
+        key={iframeGeneration}
         ref={iframeRef}
         src={embedSrc}
         title="E2 Domänenmodell"

@@ -64,7 +64,13 @@ export function Et2BoardViewer({
               : 'flex min-h-[min(50vh,600px)] flex-1 flex-col overflow-auto'
           }
         >
-          <Et2Embed hostFileId={filePath} json={et2.json} canWrite={false} className="min-h-0 flex-1" />
+          <Et2Embed
+            hostFileId={filePath}
+            json={et2.json}
+            canWrite={false}
+            hostJsonPushMode="session"
+            className="min-h-0 flex-1"
+          />
         </div>
       )}
     </ViewerShell>

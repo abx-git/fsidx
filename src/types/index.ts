@@ -29,6 +29,8 @@ export interface IndexNode {
   size?: number
   lastModified?: number
   children?: IndexNode[]
+  /** Directory: has subdirectory children (tree chevron without loading the shard). */
+  hasSubdirs?: boolean
 }
 
 /** Flat search index derived from the tree */
@@ -44,6 +46,8 @@ export interface IndexEntry {
   lastModified?: number
   /** Lowercased fields concatenated for client-side search */
   searchText: string
+  /** Directory: has subdirectory children (tree chevron without loading the shard). */
+  hasSubdirs?: boolean
 }
 
 export type IndexingPhase = 'idle' | 'reading' | 'building' | 'indexing' | 'ready' | 'error'

@@ -22,7 +22,6 @@ async function fileRowWithStat(
       : ''
     const dir = await resolveDirectoryHandleAtPath(store.root, parent)
     const handle = await dir.getFileHandle(name)
-    store.handles.set(relativePath, handle)
     const file = await handle.getFile()
     return {
       relativePath,

@@ -248,6 +248,11 @@ function App() {
     setFileSources,
     replaceManifest,
     refreshCurrentScope,
+    indexMode,
+    ensureDirLoaded,
+    onDiskWarning,
+    et2TaskCountByDir: et2TaskCountByDirFromDisk,
+    et2TaskPaths,
   } = useFileIndex()
 
   const gitClient = useGitClient(fileSources, manifest?.rootName ?? 'Workspace')
@@ -447,19 +452,29 @@ function App() {
     selectionRevision,
   })
 
-  const indexedPathList = useMemo(
-    () => (manifest ? manifest.entries.filter((e) => e.kind === 'file').map((e) => e.path) : []),
-    [manifest],
-  )
+  const indexedPathList = useMemo(() => {
+    const fromManifest = manifest
+      ? manifest.entries.filter((e) => e.kind === 'file').map((e) => e.path)
+      : []
+    if (indexMode === 'paged') {
+      return [...new Set([...fromManifest, ...et2TaskPaths])]
+    }
+    return fromManifest
+  }, [manifest, indexMode, et2TaskPaths])
 
-  const et2TaskCountByDir = useMemo(
-    () => buildEt2TaskCountIndex(indexedPathList),
-    [indexedPathList],
-  )
+  const et2TaskCountByDir = useMemo(() => {
+    if (indexMode === 'paged' && et2TaskCountByDirFromDisk.size > 0) {
+      return et2TaskCountByDirFromDisk
+    }
+    return buildEt2TaskCountIndex(indexedPathList)
+  }, [indexMode, et2TaskCountByDirFromDisk, indexedPathList])
 
   const hasLegacyEt2 = useMemo(
-    () => (manifest ? workspaceHasLegacyEt2(manifest.entries.map((e) => e.path)) : false),
-    [manifest],
+    () =>
+      workspaceHasLegacyEt2(
+        indexMode === 'paged' ? et2TaskPaths : (manifest?.entries.map((e) => e.path) ?? []),
+      ),
+    [manifest, indexMode, et2TaskPaths],
   )
 
   useEffect(() => {
@@ -2779,6 +2794,7 @@ function App() {
         onSaveFolderBookmark={() => void handleSaveFolderBookmark()}
         onOpenFolderBookmark={(b) => void handleOpenFolderBookmark(b)}
         onRemoveFolderBookmark={(id) => void removeFolderBookmarkById(id)}
+        indexWarning={onDiskWarning}
       />
       </div>
 
@@ -2872,6 +2888,7 @@ function App() {
               canWrite={canWrite}
               onDropFileToDir={(path, dir, kind) => void handleMoveEntryToDirectory(path, dir, kind)}
               vaultRoots={fileSources?.vaultRoots}
+              onEnsureDirLoaded={ensureDirLoaded}
                 />
               </div>
               <TreeResizeHandle

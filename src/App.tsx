@@ -115,6 +115,7 @@ import { FileBrowser } from './components/FileBrowser'
 import { useGitClient } from './hooks/useGitClient'
 import { GitDiffViewer } from './components/git/GitDiffViewer'
 import { DetailPanel } from './components/DetailPanel'
+import { MobileDetailBar } from './components/MobileDetailBar'
 import { Welcome } from './components/Welcome'
 import { MetadataEditor } from './components/MetadataEditor'
 import { FileViewerRouter } from './components/viewers/FileViewerRouter'
@@ -368,6 +369,7 @@ function App() {
   const [et2DetailFullscreen, setEt2DetailFullscreen] = useState(false)
   const [heavyPreviewConfirm, setHeavyPreviewConfirm] =
     useState<HeavyPreviewConfirmRequest | null>(null)
+  const [mobileDetailOpen, setMobileDetailOpen] = useState(false)
 
   const {
     bookmarks,
@@ -648,6 +650,9 @@ function App() {
       if (!entry || entry.kind !== 'file') return
       setSelectionRevision((r) => r + 1)
       if (detailMetadataVisible) setPreferFileDetails(true)
+      if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+        setMobileDetailOpen(true)
+      }
       if (fileView?.id === entry.id && !viewerPinned) {
         setFileView(null)
       }
@@ -722,6 +727,16 @@ function App() {
     }
     prevSelectedIdForDetailsRef.current = selectedId
   }, [selectedId])
+
+  const isMobileLayout = viewportWidth < 1024
+
+  useEffect(() => {
+    if (!isMobileLayout) setMobileDetailOpen(false)
+  }, [isMobileLayout])
+
+  useEffect(() => {
+    if (isMobileLayout && preferFileDetails) setMobileDetailOpen(true)
+  }, [isMobileLayout, preferFileDetails])
 
   const handleOpenTaskFromAggregate = useCallback(
     (taskRef: string, bundlePath: string) => {
@@ -2641,6 +2656,9 @@ function App() {
 
   const indexing = progress.phase === 'reading'
 
+  const mobileDetailBarLabel =
+    selectedNode?.name ?? (inspectNode && inspectNode !== manifest?.tree ? inspectNode.name : '')
+
   const centerPane = !manifest ? null : metadataTarget ? (
     <MetadataEditor
       targetPath={metadataTarget.path}
@@ -2841,6 +2859,7 @@ function App() {
             'fsidx-main-grid relative min-h-0 flex-1',
             treeCollapsed ? 'fsidx-main-grid--tree-hidden' : '',
             sidebarCollapsed ? 'fsidx-main-grid--sidebar-hidden' : '',
+            isMobileLayout ? 'pb-[4.5rem]' : '',
           ]
             .filter(Boolean)
             .join(' ')}
@@ -2901,15 +2920,34 @@ function App() {
             </div>
           )}
           <div className="fsidx-pane min-h-0">{centerPane}</div>
-          {!sidebarCollapsed && (
-          <div className="relative hidden min-h-0 min-w-0 overflow-hidden lg:flex">
-            <SidePanelToggle
-              side="right"
-              mode="collapse"
-              onClick={toggleSidebarCollapsed}
-              title="Detailbereich ausblenden"
-            />
-            <div className="fsidx-pane min-h-0 flex-1">
+          {((!sidebarCollapsed && !isMobileLayout) || (isMobileLayout && mobileDetailOpen)) && (
+          <div
+            className={
+              isMobileLayout
+                ? 'fixed inset-0 z-50 flex min-h-0 flex-col bg-zinc-50 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100'
+                : 'relative hidden min-h-0 min-w-0 overflow-hidden lg:flex'
+            }
+          >
+            {isMobileLayout ? (
+              <header className="flex shrink-0 items-center gap-2 border-b border-zinc-200 px-3 py-2 dark:border-zinc-700">
+                <button
+                  type="button"
+                  onClick={() => setMobileDetailOpen(false)}
+                  className="rounded-md px-2 py-1 text-sm font-medium text-zinc-700 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                >
+                  Zurück
+                </button>
+                <span className="min-w-0 truncate text-sm font-medium">{mobileDetailBarLabel || 'Details'}</span>
+              </header>
+            ) : (
+              <SidePanelToggle
+                side="right"
+                mode="collapse"
+                onClick={toggleSidebarCollapsed}
+                title="Detailbereich ausblenden"
+              />
+            )}
+            <div className="fsidx-pane min-h-0 min-w-0 flex-1">
           <DetailPanel
             manifest={manifest}
             node={inspectNode}
@@ -3163,6 +3201,12 @@ function App() {
           />
             </div>
           </div>
+          )}
+          {isMobileLayout && manifest && !mobileDetailOpen && (
+            <MobileDetailBar
+              label={mobileDetailBarLabel}
+              onOpen={() => setMobileDetailOpen(true)}
+            />
           )}
         </div>
       )}

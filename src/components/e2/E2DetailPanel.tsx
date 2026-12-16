@@ -99,7 +99,13 @@ export function E2DetailPanel({
           )}
         </div>
       ) : (
-        <E2Embed hostFileId={filePath} json={json} canWrite={false} className="min-h-0 flex-1" />
+        <E2Embed
+          hostFileId={filePath}
+          json={json}
+          canWrite={false}
+          hostJsonPushMode="session"
+          className="min-h-0 flex-1"
+        />
       )}
     </div>
   )

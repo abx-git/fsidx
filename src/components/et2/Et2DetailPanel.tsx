@@ -80,7 +80,13 @@ export function Et2DetailPanel({
           </p>
         )}
         {!loading && !loadError && (
-          <Et2Embed hostFileId={filePath} json={json} canWrite={false} className="min-h-0 flex-1" />
+          <Et2Embed
+            hostFileId={filePath}
+            json={json}
+            canWrite={false}
+            hostJsonPushMode="session"
+            className="min-h-0 flex-1"
+          />
         )}
       </div>
     </div>

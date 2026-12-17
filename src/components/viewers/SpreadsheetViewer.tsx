@@ -7,6 +7,8 @@ interface SpreadsheetViewerProps {
   fileName: string
   filePath: string
   fileSources: FileSourceStore | null
+  /** Index-lastModified — triggert Neu-Lesen nach Speichern außerhalb der App. */
+  fileStamp?: number
   onClose: () => void
   showBackButton?: boolean
 }
@@ -15,10 +17,11 @@ export function SpreadsheetViewer({
   fileName,
   filePath,
   fileSources,
+  fileStamp,
   onClose,
   showBackButton,
 }: SpreadsheetViewerProps) {
-  const { data, loading, error } = useSpreadsheetPreview(filePath, fileSources)
+  const { data, loading, error } = useSpreadsheetPreview(filePath, fileSources, fileStamp)
   const [activeSheet, setActiveSheet] = useState<string | null>(null)
   const sheetName = activeSheet ?? data?.sheetNames[0] ?? null
 

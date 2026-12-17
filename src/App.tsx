@@ -641,8 +641,14 @@ function App() {
     if (fileView.viewer === 'link' && linkDraft && fileView.path === activeLinkPath) {
       return { ...fileView, name: linkDraft.title }
     }
-    return fileView
-  }, [fileView, et2Tasks.tasks, markdown.content, linkDraft, activeLinkPath])
+    const entry = manifest?.entries.find((e) => e.id === fileView.id)
+    return {
+      viewer: fileView.viewer,
+      path: fileView.path,
+      name: fileView.name,
+      lastModified: entry?.lastModified,
+    }
+  }, [fileView, et2Tasks.tasks, markdown.content, linkDraft, activeLinkPath, manifest?.entries])
 
 
   const inspectNode = useMemo(() => {

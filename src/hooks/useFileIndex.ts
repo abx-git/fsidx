@@ -576,6 +576,184 @@ export function useFileIndex() {
     [],
   )
 
+  const applyFsidxSyncResult = useCallback(
+    async (
+      result: { meta: FsidxMeta; changed: boolean; vaultRoots: string[] },
+      io: FsidxFileIO,
+      sources: Extract<FileSourceStore, { kind: 'handles' }> & {
+        vaultRoots: string[]
+        rbaseRoots: string[]
+      },
+      ui: { currentPath: string },
+      persistCtx: {
+        manifestStub: FileIndexManifest
+        selectedId: string | null
+        rbaseRoots: string[]
+        rbaseEmbedDisabledRoots?: string[]
+      },
+      shouldAbort: () => boolean,
+    ) => {
+      lastMetaRef.current = result.meta
+      await applyEt2FromDisk(io)
+      let nextManifest: FileIndexManifest | null = null
+      if (result.changed) {
+        if (indexModeRef.current === 'memory') {
+          nextManifest = await hydrateManifestFromDirShards(io, result.meta)
+        } else {
+          nextManifest = {
+            ...(await loadWorkingSetDirs(
+              io,
+              result.meta.rootName,
+              result.meta.indexedAt,
+              ui.currentPath,
+            )),
+            stats: result.meta.stats,
+          }
+        }
+        await loadSearchShards(io)
+        const backfill = await applyFullTextBackfill(io, result.meta, sources, {
+          shouldAbort,
+          onProgress: (done, total) => {
+            if (shouldAbort()) return
+            setProgress({
+              phase: 'indexing',
+              scanned: done,
+              total,
+              message: 'Volltext-Index…',
+            })
+          },
+        })
+        await loadSearchShards(io)
+        if (backfill.searchBlobByPath.size > 0) {
+          nextManifest = mergeFulltextSearchBlobsIntoManifest(
+            nextManifest,
+            backfill.searchBlobByPath,
+          )
+        }
+        if (nextManifest) {
+          setManifest(
+            indexModeRef.current === 'memory'
+              ? rebuildManifestTreeFromEntries(nextManifest)
+              : nextManifest,
+          )
+        }
+      } else {
+        await loadSearchShards(io)
+      }
+      persistNow(
+        persistCtx.manifestStub,
+        'handles',
+        ui.currentPath,
+        persistCtx.selectedId,
+        result.vaultRoots,
+        persistCtx.rbaseRoots,
+        persistCtx.rbaseEmbedDisabledRoots,
+        result.meta,
+      )
+      setProgress({
+        phase: 'ready',
+        scanned: result.meta.stats.files + result.meta.stats.directories,
+      })
+    },
+    [applyEt2FromDisk, loadWorkingSetDirs, loadSearchShards, applyFullTextBackfill, persistNow],
+  )
+
+  const attachWorkspaceFromFsidxHandle = useCallback(
+    async (
+      handle: FileSystemDirectoryHandle,
+      sources: Extract<FileSourceStore, { kind: 'handles' }> & {
+        vaultRoots: string[]
+        rbaseRoots: string[]
+        rbaseEmbedDisabledRoots?: string[]
+      },
+      ui: { currentPath: string; selectedId: string | null },
+      persistManifestStub: FileIndexManifest,
+    ): Promise<boolean> => {
+      const io = handleFsidxIO(handle)
+      const meta = await readMeta(io)
+      if (!meta || meta.rootName !== handle.name) return false
+
+      ioRef.current = io
+      lastMetaRef.current = meta
+      lockAllVaults()
+
+      const entryCount = meta.stats.files + meta.stats.directories
+      const paged = !shouldUseMemoryIndex(entryCount)
+      setIndexMode(paged ? 'paged' : 'memory')
+
+      if (paged) {
+        const working = await loadWorkingSetDirs(
+          io,
+          meta.rootName,
+          meta.indexedAt,
+          ui.currentPath,
+        )
+        setManifest({ ...working, stats: meta.stats })
+      } else {
+        const hydrated = await hydrateManifestFromDirShards(io, meta)
+        setManifest(
+          rebuildManifestTreeFromEntries(
+            reconcileLockedVaultsInManifest(hydrated, sources.vaultRoots),
+          ),
+        )
+      }
+
+      setFileSources(sources)
+      setSourceKind('handles')
+      setCurrentPath(ui.currentPath)
+      setSelectedId(ui.selectedId)
+      setNeedsFolderReconnect(false)
+      await applyEt2FromDisk(io)
+      await loadSearchShards(io)
+
+      incrementalSyncGen.current += 1
+      const syncId = incrementalSyncGen.current
+      setProgress({
+        phase: 'indexing',
+        scanned: entryCount,
+        message: 'Inkrementelle Aktualisierung…',
+      })
+
+      void syncFsidxIncrementally(handle, io, meta, {
+        onProgress: (scanned) => {
+          if (syncId !== incrementalSyncGen.current) return
+          setProgress({
+            phase: 'indexing',
+            scanned,
+            message: 'Inkrementelle Aktualisierung…',
+          })
+        },
+        shouldAbort: () => syncId !== incrementalSyncGen.current,
+      })
+        .then(async (result) => {
+          if (syncId !== incrementalSyncGen.current) return
+          await applyFsidxSyncResult(
+            result,
+            io,
+            sources,
+            ui,
+            {
+              manifestStub: persistManifestStub,
+              selectedId: ui.selectedId,
+              rbaseRoots: sources.rbaseRoots,
+              rbaseEmbedDisabledRoots: sources.rbaseEmbedDisabledRoots,
+            },
+            () => syncId !== incrementalSyncGen.current,
+          )
+        })
+        .catch(() => {
+          if (syncId !== incrementalSyncGen.current) return
+          setProgress({
+            phase: 'ready',
+            scanned: meta.stats.files + meta.stats.directories,
+          })
+        })
+
+      return true
+    },
+    [loadWorkingSetDirs, loadSearchShards, applyEt2FromDisk, applyFsidxSyncResult],
+  )
+
   const persistWorkingDirToDisk = useCallback(async (parentPath: string, manifestSnapshot: FileIndexManifest) => {
     const io = ioRef.current
     if (!io) return
@@ -956,6 +1134,36 @@ export function useFileIndex() {
         vaultRoots,
       )
 
+      await saveDirectoryHandle(rootHandle)
+
+      const session = await loadWorkspaceSession()
+      const reuseNavigation = session?.manifest.rootName === rootName
+      const ui = {
+        currentPath: reuseNavigation ? (session?.currentPath ?? '') : '',
+        selectedId: reuseNavigation ? (session?.selectedId ?? null) : null,
+      }
+      const persistStub = reuseNavigation && session
+        ? restoreManifestFromSession(session)
+        : initial
+
+      const canWriteIndex = await probeFsidxWritable(rootHandle)
+      if (canWriteIndex) {
+        const reattached = await attachWorkspaceFromFsidxHandle(
+          rootHandle,
+          sourcesWithVaults,
+          ui,
+          persistStub,
+        )
+        if (reattached) {
+          if (!reuseNavigation) {
+            setCurrentPath('')
+            setSelectedId(null)
+            setSearchQuery('')
+          }
+          return
+        }
+      }
+
       setManifest(initial)
       setFileSources(sourcesWithVaults)
       setSourceKind('handles')
@@ -967,9 +1175,7 @@ export function useFileIndex() {
         scanned: shallowRows.length,
         message: 'Hintergrund-Index für Suche und Baum…',
       })
-      await saveDirectoryHandle(rootHandle)
 
-      const canWriteIndex = await probeFsidxWritable(rootHandle)
       if (canWriteIndex) {
         const io = handleFsidxIO(rootHandle)
         ioRef.current = io
@@ -1172,7 +1378,14 @@ export function useFileIndex() {
       })
     }
     },
-    [persistNow, applyEt2FromDisk, loadSearchShards, loadWorkingSetDirs, mergeLoadedShard],
+    [
+      persistNow,
+      applyEt2FromDisk,
+      loadSearchShards,
+      loadWorkingSetDirs,
+      mergeLoadedShard,
+      attachWorkspaceFromFsidxHandle,
+    ],
   )
 
   const indexFromPicker = useCallback(async () => {
@@ -1259,45 +1472,120 @@ export function useFileIndex() {
   )
 
   const reconnectLastFolder = useCallback(async () => {
-    setNeedsFolderReconnect(false)
-    setProgress({ phase: 'reading', scanned: 0 })
+    setProgress({
+      phase: 'reading',
+      scanned: 0,
+      message: 'Ordner wird wieder verbunden…',
+    })
     try {
+      const session = await loadWorkspaceSession()
       const handle = await loadDirectoryHandle()
-      if (
-        handle &&
-        manifest &&
-        handle.name === manifest.rootName &&
-        (await requestDirectoryPermission(handle))
-      ) {
-        lockAllVaults()
-        if (manifest) {
-          const vaultRoots = mergeVaultRootLists(
-            inferVaultRootsFromMarkerEntries(manifest.entries.map((e) => e.path)),
-          )
-          const rbaseRoots = mergeRBaseRootLists(
-            undefined,
-            inferRBaseRootsFromMarkerEntries(manifest.entries.map((e) => e.path)),
-          )
-          const sources = fileSourcesFromRootHandle(handle, vaultRoots, rbaseRoots)
-          const reconciled = rebuildManifestTreeFromEntries(
-            reconcileLockedVaultsInManifest(manifest, vaultRoots),
-          )
-          setManifest(reconciled)
+      const rootName =
+        manifest?.rootName ?? session?.slim?.rootName ?? session?.manifest.rootName
+      const entriesForRoots =
+        manifest?.entries ?? session?.manifest.entries ?? []
+      if (!handle || !rootName || handle.name !== rootName) {
+        setNeedsFolderReconnect(true)
+        setProgress({
+          phase: 'ready',
+          scanned: manifest?.entries.length ?? session?.manifest.entries.length ?? 0,
+        })
+        return
+      }
+      if (!(await requestDirectoryPermission(handle))) {
+        setNeedsFolderReconnect(true)
+        setProgress({
+          phase: 'ready',
+          scanned: manifest?.entries.length ?? session?.manifest.entries.length ?? 0,
+        })
+        return
+      }
+      await saveDirectoryHandle(handle)
+      lockAllVaults()
+
+      const vaultRoots = mergeVaultRootLists(
+        session?.vaultRoots,
+        inferVaultRootsFromMarkerEntries(entriesForRoots.map((e) => e.path)),
+      )
+      const rbaseRoots = mergeRBaseRootLists(
+        session?.rbaseRoots,
+        inferRBaseRootsFromMarkerEntries(entriesForRoots.map((e) => e.path)),
+      )
+      const handleSources = {
+        ...fileSourcesFromRootHandle(handle, vaultRoots, rbaseRoots),
+        rbaseEmbedDisabledRoots: session?.rbaseEmbedDisabledRoots ?? [],
+      } as Extract<FileSourceStore, { kind: 'handles' }> & {
+        vaultRoots: string[]
+        rbaseRoots: string[]
+        rbaseEmbedDisabledRoots?: string[]
+      }
+      const ui = {
+        currentPath: session?.currentPath ?? currentPath,
+        selectedId: session?.selectedId ?? selectedId,
+      }
+      const persistStub =
+        manifest ??
+        (session ? restoreManifestFromSession(session) : buildManifestFromRows(rootName, []))
+
+      const attached = await attachWorkspaceFromFsidxHandle(
+        handle,
+        handleSources,
+        ui,
+        persistStub,
+      )
+      if (attached) return
+
+      const reconciled = rebuildManifestTreeFromEntries(
+        reconcileLockedVaultsInManifest(persistStub, vaultRoots),
+      )
+      setManifest(reconciled)
+      setFileSources(handleSources)
+      setSourceKind('handles')
+      setCurrentPath(ui.currentPath)
+      setSelectedId(ui.selectedId)
+      setNeedsFolderReconnect(false)
+      setProgress({ phase: 'ready', scanned: reconciled.entries.length })
+
+      incrementalSyncGen.current += 1
+      const syncId = incrementalSyncGen.current
+      void syncManifestIncrementally(
+        reconciled,
+        { ...handleSources, vaultRoots, rbaseRoots },
+        {
+          onProgress: (scanned) => {
+            if (syncId !== incrementalSyncGen.current) return
+            setProgress({
+              phase: 'indexing',
+              scanned,
+              message: 'Inkrementelle Aktualisierung…',
+            })
+          },
+          shouldAbort: () => syncId !== incrementalSyncGen.current,
+        },
+      )
+        .then((next) => {
+          if (syncId !== incrementalSyncGen.current) return
+          if (next) {
+            setManifest(next)
+            persistNow(
+              next,
+              'handles',
+              ui.currentPath,
+              ui.selectedId,
+              vaultRoots,
+              rbaseRoots,
+              session?.rbaseEmbedDisabledRoots,
+            )
+          }
+          setProgress({
+            phase: 'ready',
+            scanned: (next ?? reconciled).entries.length,
+          })
+        })
+        .catch(() => {
+          if (syncId !== incrementalSyncGen.current) return
           setProgress({ phase: 'ready', scanned: reconciled.entries.length })
-          setFileSources(sources)
-        } else {
-          setProgress({ phase: 'ready', scanned: 0 })
-          setFileSources(fileSourcesFromRootHandle(handle, [], []))
-        }
-        setSourceKind('handles')
-        return
-      }
-      if (supportsDirectoryPicker()) {
-        await indexFromPicker()
-        return
-      }
-      setNeedsFolderReconnect(true)
-      setProgress({ phase: 'ready', scanned: manifest?.entries.length ?? 0 })
+        })
     } catch (err) {
       setNeedsFolderReconnect(true)
       setProgress({
@@ -1306,7 +1594,13 @@ export function useFileIndex() {
         message: err instanceof Error ? err.message : 'Verbindung zum Ordner fehlgeschlagen',
       })
     }
-  }, [indexFromPicker, manifest])
+  }, [
+    attachWorkspaceFromFsidxHandle,
+    manifest,
+    currentPath,
+    selectedId,
+    persistNow,
+  ])
 
   const clearIndex = useCallback(() => {
     backgroundIndexGen.current += 1

@@ -12,10 +12,26 @@ import {
 } from '../lib/open-document-preview'
 import { parseSpreadsheetBufferWithTimeout } from '../lib/spreadsheet-preview-client'
 
-export function useSpreadsheetPreview(path: string | null, fileSources: FileSourceStore | null) {
+export function useSpreadsheetPreview(
+  path: string | null,
+  fileSources: FileSourceStore | null,
+  /** z. B. lastModified aus dem Index — Vorschau nach externer Bearbeitung neu lesen. */
+  fileStamp?: number,
+) {
   const [data, setData] = useState<SpreadsheetPreview | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [visibilityReload, setVisibilityReload] = useState(0)
+
+  useEffect(() => {
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        setVisibilityReload((n) => n + 1)
+      }
+    }
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => document.removeEventListener('visibilitychange', onVisibility)
+  }, [])
 
   useEffect(() => {
     if (!path || !fileSources) {
@@ -64,7 +80,7 @@ export function useSpreadsheetPreview(path: string | null, fileSources: FileSour
       cancelled = true
       parseJob?.cancel()
     }
-  }, [path, fileSources])
+  }, [path, fileSources, fileStamp, visibilityReload])
 
   return { data, loading, error }
 }

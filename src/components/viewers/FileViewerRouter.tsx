@@ -28,6 +28,7 @@ export interface FileViewTarget {
   viewer: FileViewerKind
   path: string
   name: string
+  lastModified?: number
 }
 
 interface HtmlSlice {
@@ -399,6 +400,7 @@ export function FileViewerRouter({
           fileName={target.name}
           filePath={target.path}
           fileSources={fileSources}
+          fileStamp={target.lastModified}
           onClose={onClose}
           showBackButton={showBackButton}
         />

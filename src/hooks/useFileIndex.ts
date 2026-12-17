@@ -1031,7 +1031,7 @@ export function useFileIndex() {
 
   const indexFromFileList = useCallback(
     (fileList: FileList, rootName: string) => {
-      setProgress({ phase: 'building', scanned: fileList.length })
+      setProgress({ phase: 'building', scanned: 0, total: fileList.length })
       setNeedsFolderReconnect(false)
       resetIdCounter()
       const truncated = fileList.length > LEGACY_FILE_LIST_MAX_FILES
@@ -1049,6 +1049,7 @@ export function useFileIndex() {
       setProgress({
         phase: 'ready',
         scanned: rows.length,
+        total: fileList.length,
         message: truncated ? LEGACY_FILE_LIST_CAP_MESSAGE : undefined,
       })
       void clearWorkspaceStorage().then(() => persistNow(built, 'files', '', null))
@@ -1219,5 +1220,6 @@ export function useFileIndex() {
     onDiskWarning,
     et2TaskCountByDir: et2TaskCountByDirState,
     et2TaskPaths,
+    sourceKind,
   }
 }

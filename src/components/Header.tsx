@@ -202,15 +202,6 @@ export function Header({
           onRemove={onRemoveFolderBookmark}
         />
       )}
-      {indexProgress?.phase === 'indexing' && (
-        <p
-          className="rounded-md border border-amber-200/80 bg-amber-50 px-3 py-1.5 text-xs text-amber-950 dark:border-amber-900/40 dark:bg-amber-950/30 dark:text-amber-100"
-          role="status"
-        >
-          Hintergrund-Index: {indexProgress.scanned.toLocaleString('de-DE')} Einträge — App nutzbar,
-          Suche und Baum werden fortlaufend ergänzt. Index wird nach {`.fsidx/`} auf die Platte geschrieben.
-        </p>
-      )}
       {indexWarning && (
         <p
           className="rounded-md border border-amber-200/80 bg-amber-50 px-3 py-1.5 text-xs text-amber-950 dark:border-amber-900/40 dark:bg-amber-950/30 dark:text-amber-100"

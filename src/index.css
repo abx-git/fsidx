@@ -689,3 +689,16 @@ div.mdxeditor-popup-container {
   color: #0f172a;
   outline: none;
 }
+
+@keyframes fsidx-index-status-slide {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(400%);
+  }
+}
+
+.fsidx-index-status-indeterminate {
+  animation: fsidx-index-status-slide 1.4s ease-in-out infinite;
+}

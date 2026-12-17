@@ -116,6 +116,7 @@ import { useGitClient } from './hooks/useGitClient'
 import { GitDiffViewer } from './components/git/GitDiffViewer'
 import { DetailPanel } from './components/DetailPanel'
 import { MobileDetailBar } from './components/MobileDetailBar'
+import { IndexStatusBar } from './components/IndexStatusBar'
 import { Welcome } from './components/Welcome'
 import { MetadataEditor } from './components/MetadataEditor'
 import { FileViewerRouter } from './components/viewers/FileViewerRouter'
@@ -254,6 +255,7 @@ function App() {
     onDiskWarning,
     et2TaskCountByDir: et2TaskCountByDirFromDisk,
     et2TaskPaths,
+    sourceKind,
   } = useFileIndex()
 
   const gitClient = useGitClient(fileSources, manifest?.rootName ?? 'Workspace')
@@ -2655,6 +2657,14 @@ function App() {
   }, [sidecar, manifest, metadataTarget, registerSidecarFile])
 
   const indexing = progress.phase === 'reading'
+  const indexStatusBarVisible =
+    Boolean(manifest) ||
+    !sessionReady ||
+    progress.phase === 'reading' ||
+    progress.phase === 'building' ||
+    progress.phase === 'indexing' ||
+    progress.phase === 'error'
+  const indexStatusBarStackPx = indexStatusBarVisible ? 52 : 0
 
   const mobileDetailBarLabel =
     selectedNode?.name ?? (inspectNode && inspectNode !== manifest?.tree ? inspectNode.name : '')
@@ -2859,7 +2869,11 @@ function App() {
             'fsidx-main-grid relative min-h-0 flex-1',
             treeCollapsed ? 'fsidx-main-grid--tree-hidden' : '',
             sidebarCollapsed ? 'fsidx-main-grid--sidebar-hidden' : '',
-            isMobileLayout ? 'pb-[4.5rem]' : '',
+            isMobileLayout
+              ? indexStatusBarVisible
+                ? 'pb-[calc(4.5rem+3.25rem)]'
+                : 'pb-[4.5rem]'
+              : '',
           ]
             .filter(Boolean)
             .join(' ')}
@@ -3206,10 +3220,20 @@ function App() {
             <MobileDetailBar
               label={mobileDetailBarLabel}
               onOpen={() => setMobileDetailOpen(true)}
+              stackAbovePx={indexStatusBarStackPx}
             />
           )}
         </div>
       )}
+
+      <IndexStatusBar
+        progress={progress}
+        indexMode={indexMode}
+        sourceKind={sourceKind}
+        manifest={manifest}
+        onDiskWarning={onDiskWarning}
+        sessionReady={sessionReady}
+      />
 
       <HeavyPreviewConfirmDialog
         request={heavyPreviewConfirm}

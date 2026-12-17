@@ -55,5 +55,7 @@ export type IndexingPhase = 'idle' | 'reading' | 'building' | 'indexing' | 'read
 export interface IndexingProgress {
   phase: IndexingPhase
   scanned: number
+  /** Bekannte Gesamtzahl (z. B. Dateiliste-Fallback), sonst unbekannt. */
+  total?: number
   message?: string
 }

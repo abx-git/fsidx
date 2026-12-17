@@ -31,6 +31,19 @@ export function tokenizeMetadataBlob(blob: string): string[] {
   return tokens
 }
 
+export function entryMetadataSearchBlob(
+  entry: IndexEntry,
+  options: MetadataSearchIndexOptions = {},
+): string {
+  const rbaseRoots = new Set((options.rbaseRoots ?? []).map(normPath))
+  const vaultRoots = new Set((options.vaultRoots ?? []).map(normPath))
+  const path = normPath(entry.path)
+  return metadataSearchBlob(entry, {
+    isRBaseRoot: rbaseRoots.has(path),
+    isVaultRoot: vaultRoots.has(path),
+  })
+}
+
 function metadataSearchBlob(
   entry: IndexEntry,
   flags: { isRBaseRoot: boolean; isVaultRoot: boolean },
@@ -65,10 +78,12 @@ export function buildMetadataSearchIndex(
 
   for (const entry of entries) {
     const path = normPath(entry.path)
-    const blob = metadataSearchBlob(entry, {
+    const meta = metadataSearchBlob(entry, {
       isRBaseRoot: rbaseRoots.has(path),
       isVaultRoot: vaultRoots.has(path),
     })
+    const stored = entry.searchText?.trim()
+    const blob = stored && stored.length > meta.length ? stored : meta
     pathToSearchBlob.set(path, blob)
 
     const seenTokens = new Set<string>()

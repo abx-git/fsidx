@@ -142,6 +142,35 @@ function slidesFromContentXml(contentXml: string): PresentationSlidePreview[] {
   })
 }
 
+/** Fließtext für Suche (Writer / Folien), ohne Layout. */
+export async function plainTextFromOpenDocumentBlob(
+  blob: Blob,
+  extension: string,
+): Promise<string> {
+  const ext = extension.toLowerCase()
+  const contentXml = await readZipEntryText(blob, 'content.xml')
+
+  if (ext === 'odp' || ext === 'fodp') {
+    const slides = slidesFromContentXml(contentXml)
+    return slides
+      .flatMap((s) => s.lines)
+      .join(' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+  }
+
+  if (ext === 'odb' || ext === 'fodb' || ext === 'odg') return ''
+
+  const doc = new DOMParser().parseFromString(contentXml, 'application/xml')
+  const body = [...doc.getElementsByTagName('*')].find((el) => el.localName === 'body')
+  const blocks = body ? textBlocksFromContainer(body) : textBlocksFromContainer(doc.documentElement)
+  return blocks
+    .map((b) => b.text)
+    .join(' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
 export async function parseOpenDocumentBlob(blob: Blob, extension: string): Promise<OpenDocumentPreview> {
   const ext = extension.toLowerCase()
   const contentXml = await readZipEntryText(blob, 'content.xml')

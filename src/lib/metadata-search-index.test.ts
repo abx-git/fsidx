@@ -49,6 +49,21 @@ describe('metadata-search-index', () => {
     expect(scoped).toHaveLength(0)
   })
 
+  it('uses enriched searchText from incremental fulltext', () => {
+    const entries: IndexEntry[] = [
+      entry({
+        id: '1',
+        path: 'docs/guide.md',
+        kind: 'file',
+        name: 'guide.md',
+        searchText: 'guide.md docs/guide.md file supersecretphrase',
+      }),
+    ]
+    const index = buildMetadataSearchIndex(entries)
+    const byPath = new Map(entries.map((e) => [e.path, e]))
+    expect(searchMetadataIndex(index, byPath, { query: 'supersecretphrase' })).toHaveLength(1)
+  })
+
   it('requires all query terms (AND)', () => {
     const entries: IndexEntry[] = [
       entry({ id: '1', path: 'a/b.md', kind: 'file', name: 'b.md' }),

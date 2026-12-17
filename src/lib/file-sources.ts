@@ -1,3 +1,4 @@
+import { notifyFullTextIndexAfterWrite } from './fulltext-index/registry'
 import {
   assertVaultReadableForPath,
   isVaultEncryptedPath,
@@ -128,6 +129,7 @@ export async function writeBlobToStore(
 
   if (vaultIoApplies(store, relativePath)) {
     await writeBlobToVaultStore(store, relativePath, data)
+    notifyFullTextIndexAfterWrite(relativePath, { blob: data })
     return
   }
 
@@ -141,6 +143,7 @@ export async function writeBlobToStore(
   await writable.write(data)
   await writable.close()
   store.handles.set(relativePath, handle)
+  notifyFullTextIndexAfterWrite(relativePath, { blob: data })
 }
 
 export async function writeTextToStore(
@@ -150,6 +153,7 @@ export async function writeTextToStore(
 ): Promise<void> {
   if (vaultIoApplies(store, relativePath)) {
     await writeTextToVaultStore(store, relativePath, text)
+    notifyFullTextIndexAfterWrite(relativePath, { text })
     return
   }
   if (store.kind === 'files') {
@@ -168,6 +172,7 @@ export async function writeTextToStore(
   await writable.write(text)
   await writable.close()
   store.handles.set(relativePath, handle)
+  notifyFullTextIndexAfterWrite(relativePath, { text })
 }
 
 export function isMarkdownPath(path: string): boolean {

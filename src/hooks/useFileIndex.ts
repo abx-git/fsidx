@@ -49,6 +49,8 @@ import {
   saveWorkspaceSession,
   type WorkspaceSourceKind,
 } from '../lib/workspace-persist'
+import { indexFullTextAfterSave } from '../lib/fulltext-index/index-on-save'
+import { setFullTextIndexHandler } from '../lib/fulltext-index/registry'
 import {
   FSIDX_WRITE_DENIED_MESSAGE,
   LEGACY_FILE_LIST_CAP_MESSAGE,
@@ -134,6 +136,10 @@ export function useFileIndex() {
   const loadedDirsRef = useRef(new Set<string>())
   const indexModeRef = useRef<'memory' | 'paged'>('memory')
   indexModeRef.current = indexMode
+  const manifestRef = useRef(manifest)
+  manifestRef.current = manifest
+  const fileSourcesRef = useRef(fileSources)
+  fileSourcesRef.current = fileSources
 
   const manifestIndexes = useMemo(
     () =>
@@ -501,6 +507,30 @@ export function useFileIndex() {
     const client = searchClientRef.current
     return () => client.dispose()
   }, [])
+
+  useEffect(() => {
+    setFullTextIndexHandler(async (event) => {
+      const m = manifestRef.current
+      if (!m) return
+      const entry = m.entries.find((e) => e.path === event.relativePath)
+      const fs = fileSourcesRef.current
+      await indexFullTextAfterSave({
+        relativePath: event.relativePath,
+        text: event.text,
+        blob: event.blob,
+        io: ioRef.current,
+        indexMode: indexModeRef.current,
+        entry,
+        searchOptions: {
+          rbaseRoots: fs?.rbaseRoots,
+          vaultRoots: fs?.vaultRoots,
+        },
+        setManifest,
+        reloadSearchShards: loadSearchShards,
+      })
+    })
+    return () => setFullTextIndexHandler(null)
+  }, [loadSearchShards])
 
   useEffect(() => {
     if (indexMode !== 'paged') return

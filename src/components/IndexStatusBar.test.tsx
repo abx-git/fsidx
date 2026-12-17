@@ -14,7 +14,7 @@ describe('IndexStatusBar', () => {
           indexedAt: '',
           rootName: 'demo',
           stats: { files: 80, directories: 10, totalBytes: 0, maxDepth: 2 },
-          tree: { id: 'r', kind: 'directory', name: 'demo', path: '', children: [] },
+          tree: { id: 'r', kind: 'directory', name: 'demo', path: '', depth: 0, children: [] },
           entries: [],
         }}
         onDiskWarning={null}

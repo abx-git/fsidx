@@ -2,13 +2,10 @@ import type { Dispatch, SetStateAction } from 'react'
 import type { FileIndexManifest, IndexEntry } from '../../types'
 import type { FsidxFileIO } from '../fsidx-on-disk/io'
 import { upsertPathSearchBlob } from '../fsidx-on-disk/incremental-fulltext-index'
-import { entryMetadataSearchBlob, type MetadataSearchIndexOptions } from '../metadata-search-index'
+import type { MetadataSearchIndexOptions } from '../metadata-search-index'
 import { isFullTextIndexCandidate } from './candidates'
-import {
-  combineMetadataAndContentBlob,
-  extractFullTextFromBlob,
-  extractFullTextFromString,
-} from './extract'
+import { extractFullTextFromBlob, extractFullTextFromString } from './extract'
+import { buildFulltextSearchBlobForEntry } from './search-blob'
 
 export async function indexFullTextAfterSave(input: {
   relativePath: string
@@ -33,8 +30,7 @@ export async function indexFullTextAfterSave(input: {
   }
   if (content == null) return
 
-  const meta = entryMetadataSearchBlob(entry, searchOptions)
-  const searchBlob = combineMetadataAndContentBlob(meta, content)
+  const searchBlob = buildFulltextSearchBlobForEntry(entry, searchOptions, content)
 
   if (io) {
     await upsertPathSearchBlob(io, relativePath, searchBlob)

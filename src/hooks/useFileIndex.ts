@@ -49,6 +49,10 @@ import {
   saveWorkspaceSession,
   type WorkspaceSourceKind,
 } from '../lib/workspace-persist'
+import {
+  backfillFullTextFromFsidxShards,
+  mergeFulltextSearchBlobsIntoManifest,
+} from '../lib/fulltext-index/backfill'
 import { indexFullTextAfterSave } from '../lib/fulltext-index/index-on-save'
 import { setFullTextIndexHandler } from '../lib/fulltext-index/registry'
 import {
@@ -121,6 +125,7 @@ export function useFileIndex() {
   const persistTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const backgroundIndexGen = useRef(0)
   const incrementalSyncGen = useRef(0)
+  const fullTextBackfillGen = useRef(0)
   const pendingIndexRows = useRef<RawFileRow[]>([])
   const indexFlushTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [indexMode, setIndexMode] = useState<'memory' | 'paged'>('memory')
@@ -460,6 +465,83 @@ export function useFileIndex() {
     await searchClientRef.current.setShards(shards)
   }, [])
 
+  const applyFullTextBackfill = useCallback(
+    async (
+      io: FsidxFileIO,
+      meta: FsidxMeta,
+      store: Extract<FileSourceStore, { kind: 'handles' }>,
+      options?: {
+        shouldAbort?: () => boolean
+        onProgress?: (done: number, total: number) => void
+      },
+    ) => {
+      const vaultRoots = store.vaultRoots ?? []
+      const rbaseRoots = store.rbaseRoots ?? []
+      return backfillFullTextFromFsidxShards({
+        store,
+        io,
+        meta,
+        searchOptions: { vaultRoots, rbaseRoots },
+        onProgress: ({ done, total }) => options?.onProgress?.(done, total),
+        shouldAbort: options?.shouldAbort,
+      })
+    },
+    [],
+  )
+
+  const runFullTextBackfill = useCallback(async (): Promise<boolean> => {
+    const io = ioRef.current
+    const meta = lastMetaRef.current
+    const store = fileSourcesRef.current
+    if (!io || !meta || !store || store.kind !== 'handles') return false
+    fullTextBackfillGen.current += 1
+    const jobId = fullTextBackfillGen.current
+    setProgress({ phase: 'indexing', scanned: 0, message: 'Volltext-Index…' })
+    try {
+      const backfill = await applyFullTextBackfill(io, meta, store, {
+        shouldAbort: () => jobId !== fullTextBackfillGen.current,
+        onProgress: (done, total) => {
+          if (jobId !== fullTextBackfillGen.current) return
+          setProgress({
+            phase: 'indexing',
+            scanned: done,
+            total,
+            message: 'Volltext-Index…',
+          })
+        },
+      })
+      if (jobId !== fullTextBackfillGen.current) return false
+      await loadSearchShards(io)
+      if (backfill.searchBlobByPath.size > 0) {
+        setManifest((m) => {
+          if (!m) return m
+          const merged = mergeFulltextSearchBlobsIntoManifest(m, backfill.searchBlobByPath)
+          return indexModeRef.current === 'memory'
+            ? rebuildManifestTreeFromEntries(merged)
+            : merged
+        })
+      }
+      setProgress({
+        phase: 'ready',
+        scanned: backfill.indexed,
+        message: undefined,
+      })
+      return true
+    } catch (err) {
+      if (jobId !== fullTextBackfillGen.current) return false
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        setProgress({ phase: 'ready', scanned: 0 })
+        return false
+      }
+      setProgress({
+        phase: 'error',
+        scanned: 0,
+        message: err instanceof Error ? err.message : 'Volltext-Index fehlgeschlagen',
+      })
+      return false
+    }
+  }, [applyFullTextBackfill, loadSearchShards])
+
   const mergeLoadedShard = useCallback((shardPath: string, shard: { path: string; children: Parameters<typeof mergeDirShardIntoWorkingSet>[1]['children'] }) => {
     loadedDirsRef.current.add(shardPath)
     setManifest((m) => (m ? mergeDirShardIntoWorkingSet(m, shard) : m))
@@ -640,18 +722,54 @@ export function useFileIndex() {
                   if (cancelled || syncId !== incrementalSyncGen.current) return
                   lastMetaRef.current = result.meta
                   await applyEt2FromDisk(io)
-                  await loadSearchShards(io)
-                  if (result.changed && indexModeRef.current === 'memory') {
-                    const hydrated = await hydrateManifestFromDirShards(io, result.meta)
-                    setManifest(hydrated)
-                  } else if (result.changed) {
-                    const working = await loadWorkingSetDirs(
+                  let nextManifest: FileIndexManifest | null = null
+                  if (result.changed) {
+                    if (indexModeRef.current === 'memory') {
+                      nextManifest = await hydrateManifestFromDirShards(io, result.meta)
+                    } else {
+                      nextManifest = {
+                        ...(await loadWorkingSetDirs(
+                          io,
+                          result.meta.rootName,
+                          result.meta.indexedAt,
+                          session.currentPath ?? '',
+                        )),
+                        stats: result.meta.stats,
+                      }
+                    }
+                    await loadSearchShards(io)
+                    const backfill = await applyFullTextBackfill(
                       io,
-                      result.meta.rootName,
-                      result.meta.indexedAt,
-                      session.currentPath ?? '',
-                    )
-                    setManifest({ ...working, stats: result.meta.stats })
+                      result.meta,
+                      sources as Extract<FileSourceStore, { kind: 'handles' }>,
+                      {
+                      shouldAbort: () => cancelled || syncId !== incrementalSyncGen.current,
+                      onProgress: (done, total) => {
+                        if (cancelled || syncId !== incrementalSyncGen.current) return
+                        setProgress({
+                          phase: 'indexing',
+                          scanned: done,
+                          total,
+                          message: 'Volltext-Index…',
+                        })
+                      },
+                    })
+                    await loadSearchShards(io)
+                    if (backfill.searchBlobByPath.size > 0) {
+                      nextManifest = mergeFulltextSearchBlobsIntoManifest(
+                        nextManifest,
+                        backfill.searchBlobByPath,
+                      )
+                    }
+                    if (nextManifest) {
+                      setManifest(
+                        indexModeRef.current === 'memory'
+                          ? rebuildManifestTreeFromEntries(nextManifest)
+                          : nextManifest,
+                      )
+                    }
+                  } else {
+                    await loadSearchShards(io)
                   }
                   persistNow(
                     restored,
@@ -882,15 +1000,49 @@ export function useFileIndex() {
             await applyEt2FromDisk(io)
             await loadSearchShards(io)
             const entryCount = meta.stats.files + meta.stats.directories
+            const storeForBackfill = {
+              ...sourcesWithVaults,
+              vaultRoots: mergedVaults,
+              rbaseRoots: mergedRbase,
+            }
+            const backfill = await applyFullTextBackfill(io, meta, storeForBackfill, {
+              shouldAbort: () => runId !== backgroundIndexGen.current,
+              onProgress: (done, total) => {
+                if (runId !== backgroundIndexGen.current) return
+                setProgress({
+                  phase: 'indexing',
+                  scanned: done,
+                  total,
+                  message: 'Volltext-Index…',
+                })
+              },
+            })
+            await loadSearchShards(io)
+            let nextManifest: FileIndexManifest
             if (shouldUseMemoryIndex(entryCount)) {
-              const hydrated = await hydrateManifestFromDirShards(io, meta)
+              nextManifest = reconcileLockedVaultsInManifest(
+                await hydrateManifestFromDirShards(io, meta),
+                mergedVaults,
+              )
               setIndexMode('memory')
-              setManifest(reconcileLockedVaultsInManifest(hydrated, mergedVaults))
             } else {
               setIndexMode('paged')
-              const working = await loadWorkingSetDirs(io, meta.rootName, meta.indexedAt, '')
-              setManifest({ ...working, stats: meta.stats })
+              nextManifest = {
+                ...(await loadWorkingSetDirs(io, meta.rootName, meta.indexedAt, '')),
+                stats: meta.stats,
+              }
             }
+            if (backfill.searchBlobByPath.size > 0) {
+              nextManifest = mergeFulltextSearchBlobsIntoManifest(
+                nextManifest,
+                backfill.searchBlobByPath,
+              )
+            }
+            setManifest(
+              shouldUseMemoryIndex(entryCount)
+                ? rebuildManifestTreeFromEntries(nextManifest)
+                : nextManifest,
+            )
             setFileSources((fs) =>
               fs?.kind === 'handles'
                 ? { ...fs, vaultRoots: mergedVaults, rbaseRoots: mergedRbase }
@@ -1251,5 +1403,13 @@ export function useFileIndex() {
     et2TaskCountByDir: et2TaskCountByDirState,
     et2TaskPaths,
     sourceKind,
+    runFullTextBackfill,
+    canRunFullTextBackfill:
+      sourceKind === 'handles' &&
+      Boolean(manifest) &&
+      !onDiskWarning &&
+      progress.phase !== 'reading' &&
+      progress.phase !== 'building' &&
+      progress.phase !== 'indexing',
   }
 }

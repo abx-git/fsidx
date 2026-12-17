@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   removePathFromTokenShard,
+  upsertManyPathSearchBlobs,
   upsertPathSearchBlob,
 } from './incremental-fulltext-index'
 import { memoryFsidxIO, readAllTokenShards } from './io'
@@ -34,5 +35,21 @@ describe('incremental fulltext shards', () => {
         .flatMap(([, ps]) => ps),
     )
     expect(pathsForAlpha).not.toContain('notes/x.md')
+  })
+
+  it('upsertMany updates several paths in one pass', async () => {
+    const io = memoryFsidxIO()
+    await upsertPathSearchBlob(io, 'a.md', 'a md alpha')
+    await upsertManyPathSearchBlobs(io, [
+      { path: 'a.md', searchBlob: 'a md alpha body' },
+      { path: 'b.md', searchBlob: 'b md beta body' },
+    ])
+    const shards = await readAllTokenShards(io)
+    const pathsBody = shards.flatMap((s) =>
+      Object.entries(s.tokenToPaths)
+        .filter(([tok]) => tok.includes('body'))
+        .flatMap(([, ps]) => ps),
+    )
+    expect(pathsBody).toEqual(expect.arrayContaining(['a.md', 'b.md']))
   })
 })

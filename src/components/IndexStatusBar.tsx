@@ -17,6 +17,8 @@ interface IndexStatusBarProps {
   manifest: FileIndexManifest | null
   onDiskWarning: string | null
   sessionReady: boolean
+  canRunFullTextBackfill?: boolean
+  onRunFullTextBackfill?: () => void
 }
 
 export function IndexStatusBar({
@@ -26,6 +28,8 @@ export function IndexStatusBar({
   manifest,
   onDiskWarning,
   sessionReady,
+  canRunFullTextBackfill = false,
+  onRunFullTextBackfill,
 }: IndexStatusBarProps) {
   const heapLabel = useJsHeapUsage()
   const storageMode = resolveIndexStorageMode(indexMode, sourceKind, onDiskWarning)
@@ -60,6 +64,16 @@ export function IndexStatusBar({
           <span className="shrink-0 tabular-nums text-zinc-500 dark:text-zinc-400" title="JavaScript-Speicher (Chromium)">
             JS-Heap: {heapLabel}
           </span>
+        )}
+        {canRunFullTextBackfill && onRunFullTextBackfill && !busy && (
+          <button
+            type="button"
+            className="shrink-0 rounded border border-zinc-300 bg-white px-1.5 py-px text-[11px] font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-600 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
+            onClick={() => onRunFullTextBackfill()}
+            title="Liest alle Text-Dateien (Stufe 1/2) ein und aktualisiert die .fsidx-Such-Shards"
+          >
+            Volltext nachladen
+          </button>
         )}
         {progress.message && busy && (
           <span className="min-w-0 truncate text-zinc-500 dark:text-zinc-400">{progress.message}</span>

@@ -257,6 +257,8 @@ function App() {
     et2TaskCountByDir: et2TaskCountByDirFromDisk,
     et2TaskPaths,
     sourceKind,
+    runFullTextBackfill,
+    canRunFullTextBackfill,
   } = useFileIndex()
 
   const gitClient = useGitClient(fileSources, manifest?.rootName ?? 'Workspace')
@@ -3242,6 +3244,8 @@ function App() {
         manifest={manifest}
         onDiskWarning={onDiskWarning}
         sessionReady={sessionReady}
+        canRunFullTextBackfill={canRunFullTextBackfill}
+        onRunFullTextBackfill={() => void runFullTextBackfill()}
       />
 
       <HeavyPreviewConfirmDialog

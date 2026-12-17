@@ -14,9 +14,15 @@ export function isOpenDocumentTextExtension(ext: string): boolean {
   return OPENDOC_TEXT_EXTENSIONS.has(e) || OPENDOC_DATABASE_EXTENSIONS.has(e)
 }
 
+/** Max. Zeilen/Spalten pro Blatt in der Browser-Vorschau (Performance). */
+export const SPREADSHEET_PREVIEW_MAX_ROWS = 500
+export const SPREADSHEET_PREVIEW_MAX_COLS = 64
+
 export interface SpreadsheetPreview {
   sheetNames: string[]
   sheets: Record<string, string[][]>
+  /** Mindestens ein Blatt wurde wegen Größe beschnitten. */
+  truncated?: boolean
 }
 
 export interface OpenDocumentBlock {
@@ -38,9 +44,32 @@ export interface OpenDocumentPreview {
   note?: string
 }
 
+function cellToPreviewString(cell: unknown): string {
+  if (cell == null) return ''
+  if (cell instanceof Date) return cell.toISOString().slice(0, 10)
+  return String(cell)
+}
+
 export function parseSpreadsheetBuffer(data: ArrayBuffer): SpreadsheetPreview {
-  const wb = XLSX.read(data, { type: 'array', cellDates: true })
+  let wb: XLSX.WorkBook
+  try {
+    wb = XLSX.read(data, {
+      type: 'array',
+      cellDates: true,
+      cellNF: false,
+      cellStyles: false,
+      sheetStubs: true,
+    })
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : String(err)
+    throw new Error(
+      `Tabellendatei konnte nicht gelesen werden (${detail}). Für ältere .xls-Dateien ggf. in Excel oder LibreOffice öffnen.`,
+    )
+  }
+
   const sheets: Record<string, string[][]> = {}
+  let truncated = false
+
   for (const name of wb.SheetNames) {
     const sheet = wb.Sheets[name]
     if (!sheet) continue
@@ -49,15 +78,22 @@ export function parseSpreadsheetBuffer(data: ArrayBuffer): SpreadsheetPreview {
       defval: '',
       raw: false,
     }) as unknown[][]
-    sheets[name] = rows.map((row) =>
-      row.map((cell) => {
-        if (cell == null) return ''
-        if (cell instanceof Date) return cell.toISOString().slice(0, 10)
-        return String(cell)
-      }),
-    )
+
+    if (rows.length > SPREADSHEET_PREVIEW_MAX_ROWS) truncated = true
+
+    sheets[name] = rows.slice(0, SPREADSHEET_PREVIEW_MAX_ROWS).map((row) => {
+      if (row.length > SPREADSHEET_PREVIEW_MAX_COLS) truncated = true
+      return row
+        .slice(0, SPREADSHEET_PREVIEW_MAX_COLS)
+        .map((cell) => cellToPreviewString(cell))
+    })
   }
-  return { sheetNames: wb.SheetNames, sheets }
+
+  return {
+    sheetNames: wb.SheetNames,
+    sheets,
+    ...(truncated ? { truncated: true } : {}),
+  }
 }
 
 async function readZipEntryText(blob: Blob, entryPath: string): Promise<string> {

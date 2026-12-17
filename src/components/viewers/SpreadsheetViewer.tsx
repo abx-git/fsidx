@@ -60,6 +60,9 @@ export function SpreadsheetViewer({
         <div className="p-4">
           <p className="mb-3 text-xs text-zinc-500 dark:text-zinc-400">
             Tabellen-Vorschau (ODS / Excel). Layout und Formeln können von LibreOffice abweichen.
+            {data.truncated
+              ? ' Es werden höchstens 500 Zeilen und 64 Spalten pro Blatt angezeigt.'
+              : null}
           </p>
           <div className="overflow-x-auto rounded-lg border border-zinc-200 dark:border-zinc-700">
             <table className="office-preview-table w-full border-collapse text-sm">

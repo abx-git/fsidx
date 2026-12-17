@@ -67,8 +67,7 @@ export function DetailPanel({
   rBaseDetailSlot,
 }: DetailPanelProps) {
   const detailFullscreen = drawioFullscreen || e2Fullscreen || et2Fullscreen
-  const showViewer =
-    viewerPinned && viewerSlot && !detailFullscreen && !suppressPinnedViewer
+  const showViewer = Boolean(viewerSlot) && !detailFullscreen && !suppressPinnedViewer
   const showAggregateTasks = Boolean(aggregateTaskSlot) && !detailFullscreen
   const showTskDetail = Boolean(tskDetailSlot) && !showAggregateTasks
   const showLinkDetail = Boolean(linkDetailSlot) && !showAggregateTasks && !showTskDetail

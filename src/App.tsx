@@ -125,6 +125,7 @@ import {
   type ContextMenuTarget,
 } from './components/FileContextMenu'
 import { useFileIndex } from './hooks/useFileIndex'
+import { isActiveIndexSearch } from './lib/index-search-ui'
 import { useViewerPanelPinned } from './hooks/useViewerPanelPinned'
 import { useDetailMetadataVisible } from './hooks/useDetailMetadataVisible'
 import { useViewerSidebarLayout } from './hooks/useViewerSidebarLayout'
@@ -647,6 +648,9 @@ function App() {
     return selectedNode ?? currentNode ?? manifest.tree
   }, [manifest, selectedNode, currentNode])
 
+  const indexSearchActive = isActiveIndexSearch(searchQuery)
+  const previewInSidebar = viewerPinned || indexSearchActive
+
   const bumpFileDetailsReselect = useCallback(
     (entry: { id: string; path: string; kind: string } | null) => {
       if (!entry || entry.kind !== 'file') return
@@ -667,7 +671,7 @@ function App() {
   )
 
   const navigateToPath = useCallback(
-    (path: string, selectId?: string | null) => {
+    (path: string, selectId?: string | null, options?: { clearSearch?: boolean }) => {
       if (selectId != null && selectId === selectedId && manifest) {
         const entry = manifest.entries.find((e) => e.id === selectId) ?? null
         bumpFileDetailsReselect(entry)
@@ -675,7 +679,7 @@ function App() {
         setPreferFileDetails(false)
       }
       setCurrentPath(sanitizeScopePath(path, showEt2DotFiles))
-      setSearchQuery('')
+      if (options?.clearSearch !== false) setSearchQuery('')
       setMetadataTarget(null)
       setSaveError(null)
       setFileView(null)
@@ -779,9 +783,9 @@ function App() {
       }
       setHeavyPreviewConfirm(null)
       setFileView({ viewer, path, name, id, size: entrySize ?? size })
-      setSearchQuery('')
+      if (!isActiveIndexSearch(searchQuery)) setSearchQuery('')
     },
-    [manifest?.entries, setSelectedId, setSearchQuery],
+    [manifest?.entries, searchQuery, setSelectedId, setSearchQuery],
   )
 
   const openViewer = useCallback(
@@ -800,14 +804,14 @@ function App() {
             setSelectedId(id)
             setHeavyPreviewConfirm(null)
             setFileView((prev) => (prev?.viewer === 'link' ? null : prev))
-            setSearchQuery('')
+            if (!isActiveIndexSearch(searchQuery)) setSearchQuery('')
             return
           }
         }
         applyOpenViewer(viewer, path, name, id, size)
       })()
     },
-    [applyOpenViewer, fileSources, setSelectedId, setSearchQuery],
+    [applyOpenViewer, fileSources, searchQuery, setSelectedId, setSearchQuery],
   )
 
   type PreviewSyncEntry = {
@@ -913,9 +917,10 @@ function App() {
         const dirPath = ref.bundlePath.includes('/')
           ? ref.bundlePath.slice(0, ref.bundlePath.lastIndexOf('/'))
           : ''
-        navigateToPath(dirPath, bundleEntry?.id ?? null)
+        navigateToPath(dirPath, bundleEntry?.id ?? null, {
+          clearSearch: !fromSearch,
+        })
         setSelectedTskTaskRef(makeBundledTaskRef(ref.bundlePath, ref.taskId))
-        setSearchQuery('')
         return
       }
       if (entry.kind === 'file' && !toggle && !shift) {
@@ -926,11 +931,15 @@ function App() {
         } else if (isSamePrimary) {
           bumpFileDetailsReselect(entry)
         }
+        if (isActiveIndexSearch(searchQuery) && typeof window !== 'undefined' && window.innerWidth < 1024) {
+          setMobileDetailOpen(true)
+        }
       }
       setSelectedId(id)
     },
     [
       manifest,
+      searchQuery,
       searchResults,
       setSelectedId,
       setSelectedIdRaw,
@@ -2706,7 +2715,7 @@ function App() {
       repoCwd={gitClient.workspaceAbsPath}
       onClose={() => setGitDiffView(null)}
     />
-  ) : fileView && !viewerPinned ? (
+  ) : fileView && !previewInSidebar ? (
     <FileViewerRouter
       target={fileViewTarget ?? fileView}
       fileSources={fileSources}
@@ -3181,7 +3190,7 @@ function App() {
             viewerPinned={viewerPinned}
             onViewerPinnedChange={setViewerPinned}
             viewerSlot={
-              viewerPinned && fileView ? (
+              previewInSidebar && fileView ? (
                 <FileViewerRouter
                   target={fileViewTarget ?? fileView}
                   fileSources={fileSources}

@@ -60,7 +60,9 @@ export function Et2TaskListHelp({ canWrite }: { canWrite: boolean }) {
               <>
                 <HelpRow keys="Doppelklick" desc="Titel direkt auf der Karte bearbeiten" />
                 <HelpRow keys="Shift+Klick" desc="Detailansicht öffnen" />
-                <HelpRow keys="⋯ Menü" desc="Aktionen inkl. Detailansicht" />
+                <HelpRow keys="⋯ Menü" desc="Neue Aufgabe, Unteraufgabe, Detailansicht" />
+                <HelpRow keys="+ Aufgabe" desc="Geschwister (gleiche Ebene)" />
+                <HelpRow keys="+ Unteraufgabe" desc="Kind der gewählten Aufgabe" />
                 <HelpRow keys="Ziehen (⋮⋮)" desc="Verschieben oder umsortieren (Linien beim Ziehen)" />
               </>
             )}

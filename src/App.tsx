@@ -2055,13 +2055,18 @@ function App() {
         window.alert('Unteraufgabe: .tsk.json mit Schreibzugriff öffnen.')
         return
       }
-      let parentId: string | null = parentTaskId ?? null
-      if (!parentId && selectedTskTaskRef) {
-        const ref = taskRefFromPath(selectedTskTaskRef)
-        parentId = ref?.taskId ?? null
+      let parentId: string | null = null
+      if (parentTaskId !== undefined) {
+        parentId = parentTaskId
+      } else if (tskFile.tasks.length === 0) {
+        parentId = null
+      } else if (selectedTskTaskRef) {
+        parentId = taskRefFromPath(selectedTskTaskRef)?.taskId ?? null
       }
-      if (!parentId) {
-        window.alert('Zuerst eine übergeordnete Aufgabe wählen.')
+      if (tskFile.tasks.length > 0 && parentId === null) {
+        window.alert(
+          'Unteraufgabe: zuerst übergeordnete Aufgabe wählen, oder „+ Aufgabe“ für gleiche Ebene.',
+        )
         return
       }
       const parentDir = activeTskPath.includes('/')

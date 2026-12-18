@@ -209,8 +209,8 @@ export function Et2TaskList({
       if (menuRef.current?.contains(t)) return
       setMenuTaskId(null)
     }
-    document.addEventListener('pointerdown', onDoc, true)
-    return () => document.removeEventListener('pointerdown', onDoc, true)
+    document.addEventListener('click', onDoc, true)
+    return () => document.removeEventListener('click', onDoc, true)
   }, [menuTaskId])
 
   const visible = useMemo(
@@ -648,10 +648,23 @@ export function Et2TaskList({
               className="flex w-full justify-between gap-4 px-3 py-1.5 text-left hover:bg-zinc-100 dark:hover:bg-zinc-800"
               onClick={() => {
                 setMenuTaskId(null)
+                onAddSibling?.(menuTaskId)
+              }}
+            >
+              <span>Neue Aufgabe (gleiche Ebene)</span>
+              <span className="text-zinc-400">Shift+Enter</span>
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              className="flex w-full justify-between gap-4 px-3 py-1.5 text-left hover:bg-zinc-100 dark:hover:bg-zinc-800"
+              onClick={() => {
+                setMenuTaskId(null)
                 onAddSubtask(menuTaskId)
               }}
             >
               <span>Unteraufgabe anlegen</span>
+              <span className="text-zinc-400">Tab</span>
             </button>
             <button
               type="button"

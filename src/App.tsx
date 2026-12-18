@@ -70,6 +70,7 @@ import { useEt2Autosave } from './hooks/useEt2Autosave'
 import { useTskFile } from './hooks/useTskFile'
 import { useLinkFile } from './hooks/useLinkFile'
 import { LinkDetailPanel } from './components/link/LinkDetailPanel'
+import { LinkCreateDialog, type LinkCreateResult } from './components/link/LinkCreateDialog'
 import { DrawioDetailPanel } from './components/drawio/DrawioDetailPanel'
 import { E2DetailPanel } from './components/e2/E2DetailPanel'
 import { Et2DetailPanel } from './components/et2/Et2DetailPanel'
@@ -105,7 +106,6 @@ import { subscribeEt2Saved } from './lib/et2/et2-save-broadcast'
 import { useEt2File } from './hooks/useEt2File'
 import {
   createNewLinkFile,
-  normalizeLinkUrl,
   tryOpenLinkTabFromPath,
   writeLinkFileToStore,
 } from './lib/link/link-file'
@@ -603,6 +603,8 @@ function App() {
   const [linkDraft, setLinkDraft] = useState<FsidxLinkFile | null>(null)
   const [linkSaving, setLinkSaving] = useState(false)
   const [linkSaveError, setLinkSaveError] = useState<string | null>(null)
+  const [linkCreateParentPath, setLinkCreateParentPath] = useState<string | null>(null)
+  const [linkCreateBusy, setLinkCreateBusy] = useState(false)
   const et2TaskEditor = useEt2TaskEditor(selectedTskTaskRef, fileSources, selectionRevision)
 
   useEffect(() => {
@@ -1869,42 +1871,49 @@ function App() {
   )
 
   const handleNewLinkFile = useCallback(
-    async (parentPath: string) => {
+    (parentPath: string) => {
       if (!fileSources || !canWrite) {
         window.alert('Link anlegen: Chrome/Edge mit Schreibzugriff.')
         return
       }
-      const urlInput = window.prompt('Ziel-URL (https://…):')
-      if (urlInput === null || !urlInput.trim()) return
+      setLinkCreateParentPath(parentPath)
+    },
+    [fileSources, canWrite],
+  )
+
+  const handleConfirmNewLink = useCallback(
+    async (result: LinkCreateResult) => {
+      if (!fileSources || !canWrite || linkCreateParentPath === null) return
+      setLinkCreateBusy(true)
+      const parentPath = linkCreateParentPath
       try {
-        const url = normalizeLinkUrl(urlInput)
-        const defaultTitle = (() => {
-          try {
-            return new URL(url).hostname
-          } catch {
-            return 'Link'
-          }
-        })()
-        const titleInput = window.prompt('Titel:', defaultTitle)
-        if (titleInput === null) return
         const { linkPath, row } = await createNewLinkFile(fileSources, parentPath, {
-          url,
-          title: titleInput.trim() || defaultTitle,
+          url: result.url,
+          title: result.title,
+          note: result.note,
+          openIn: result.openIn,
           indexedPaths: indexedPathList,
         })
+        const openedTab = await tryOpenLinkTabFromPath(fileSources, linkPath)
         const newId = registerSidecarFile(row)
         navigateToPath(parentPath, null)
+        setLinkCreateParentPath(null)
         if (newId) {
           handleSelectEntry(newId)
-          openViewer('link', linkPath, row.name, newId, row.size)
+          if (!openedTab) {
+            openViewer('link', linkPath, row.name, newId, row.size)
+          }
         }
       } catch (err) {
         window.alert(err instanceof Error ? err.message : 'Link konnte nicht angelegt werden')
+      } finally {
+        setLinkCreateBusy(false)
       }
     },
     [
       fileSources,
       canWrite,
+      linkCreateParentPath,
       indexedPathList,
       registerSidecarFile,
       navigateToPath,
@@ -2862,6 +2871,15 @@ function App() {
         indexWarning={onDiskWarning}
       />
       </div>
+
+      <LinkCreateDialog
+        open={linkCreateParentPath !== null}
+        busy={linkCreateBusy}
+        onClose={() => {
+          if (!linkCreateBusy) setLinkCreateParentPath(null)
+        }}
+        onConfirm={handleConfirmNewLink}
+      />
 
       <Et2MigrateDialog
         open={et2MigrateOpen && Boolean(manifest)}

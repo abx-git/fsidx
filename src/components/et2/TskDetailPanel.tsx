@@ -1,5 +1,6 @@
-import { Loader2, ListTodo, Pencil } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { GitBranch, Loader2, ListPlus, ListTodo, Pencil, Plus } from 'lucide-react'
+import { taskRefFromPath } from '../../lib/et2/paths'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { Et2TaskSummary } from '../../types/et2-task'
 import type { FileSourceStore } from '../../lib/file-sources'
 import type { Et2EffortUnit, Et2TaskStatus } from '../../types/et2-tasks-bundle'
@@ -116,6 +117,38 @@ export function TskDetailPanel({
 }: TskDetailPanelProps) {
   const [detailExpanded, setDetailExpanded] = useState(false)
 
+  const siblingAnchorTaskId = useMemo(() => {
+    if (selectedTaskRef) return taskRefFromPath(selectedTaskRef)?.taskId ?? null
+    if (tasks.length === 0) return null
+    return tasks[tasks.length - 1]?.taskId ?? null
+  }, [selectedTaskRef, tasks])
+
+  const subtaskParentTaskId = useMemo(() => {
+    if (!selectedTaskRef) return null
+    return taskRefFromPath(selectedTaskRef)?.taskId ?? null
+  }, [selectedTaskRef])
+
+  const handleAddSiblingClick = () => {
+    if (tasks.length === 0) {
+      onNewSubtask()
+      return
+    }
+    if (!siblingAnchorTaskId) return
+    onNewSibling(siblingAnchorTaskId)
+  }
+
+  const handleAddSubtaskClick = () => {
+    if (tasks.length === 0) {
+      onNewSubtask()
+      return
+    }
+    if (!subtaskParentTaskId) {
+      window.alert('Zuerst eine Aufgabe in der Liste auswählen.')
+      return
+    }
+    onNewSubtask(subtaskParentTaskId)
+  }
+
   const handleExportTaskToCalendar = useCallback(
     async (task: Et2TaskSummary) => {
       const source = taskSummaryToCalendarSource(task, tskPath)
@@ -158,7 +191,30 @@ export function TskDetailPanel({
               Aufgaben · {fileName}
             </span>
           </p>
-          <div className="flex shrink-0 items-center gap-1">
+          <div className="flex shrink-0 flex-wrap items-center gap-1">
+            {canWrite && (
+              <>
+                <button
+                  type="button"
+                  title="Neue Aufgabe (gleiche Ebene wie Auswahl)"
+                  onClick={handleAddSiblingClick}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-md border border-blue-200 px-2 py-0.5 text-[10px] font-medium text-blue-800 hover:bg-blue-100 dark:border-blue-800 dark:text-blue-200 dark:hover:bg-blue-950/50"
+                >
+                  <Plus className="h-3 w-3" />
+                  Aufgabe
+                </button>
+                <button
+                  type="button"
+                  title="Unteraufgabe der gewählten Aufgabe"
+                  onClick={handleAddSubtaskClick}
+                  disabled={tasks.length > 0 && !subtaskParentTaskId}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-md border border-blue-200 px-2 py-0.5 text-[10px] font-medium text-blue-800 hover:bg-blue-100 disabled:opacity-40 dark:border-blue-800 dark:text-blue-200 dark:hover:bg-blue-950/50"
+                >
+                  <GitBranch className="h-3 w-3" />
+                  Unteraufgabe
+                </button>
+              </>
+            )}
             <Et2TaskListHelp canWrite={canWrite} />
             <Et2TaskCalendarExportControl
               mode="bulk"
@@ -196,7 +252,9 @@ export function TskDetailPanel({
 
       <div
         className={`flex min-h-0 flex-col overflow-y-auto border-b border-zinc-200 dark:border-zinc-800 ${
-          detailExpanded ? 'max-h-[30vh] shrink-0 flex-[0_0_auto]' : 'flex-[0_1_40%]'
+          detailExpanded
+            ? 'max-h-48 shrink-0'
+            : 'max-h-[min(36vh,40%)] min-h-[6rem] shrink-0'
         }`}
       >
         {loading ? (
@@ -204,7 +262,19 @@ export function TskDetailPanel({
             <Loader2 className="h-3 w-3 animate-spin" /> Laden…
           </p>
         ) : tasks.length === 0 ? (
-          <p className="px-3 py-4 text-xs text-zinc-500">Keine Einträge in dieser Datei.</p>
+          <div className="flex flex-col items-center gap-3 px-3 py-6 text-center">
+            <p className="text-xs text-zinc-500">Noch keine Aufgaben in dieser Datei.</p>
+            {canWrite && (
+              <button
+                type="button"
+                onClick={() => onNewSubtask()}
+                className="inline-flex items-center gap-1.5 rounded-md border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-medium text-blue-900 hover:bg-blue-100 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-100"
+              >
+                <ListPlus className="h-3.5 w-3.5" />
+                Erste Aufgabe anlegen
+              </button>
+            )}
+          </div>
         ) : (
           <Et2TaskList
             tskPath={tskPath}
@@ -253,7 +323,7 @@ export function TskDetailPanel({
             <Loader2 className="h-4 w-4 animate-spin" /> Aufgabe laden…
           </p>
         ) : (
-          <>
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
             <div className="flex shrink-0 items-center justify-between border-b border-zinc-200 px-2 py-0.5 dark:border-zinc-800">
               <span className="text-[10px] font-medium text-zinc-500">Detail</span>
               <button
@@ -299,7 +369,7 @@ export function TskDetailPanel({
               fileSources={fileSources}
               tskPath={tskPath}
             />
-          </>
+          </div>
         )}
       </div>
     </div>

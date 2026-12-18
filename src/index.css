@@ -659,6 +659,12 @@ div.mdxeditor-popup-container {
   flex-shrink: 0;
 }
 
+.et2-detail-mdx-editor.note-mdx-editor .mdxeditor-rich-text-editor,
+.et2-detail-mdx-editor.note-mdx-editor .mdxeditor-contenteditable-wrapper {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
 /* MarkdownEditor WYSIWYG: Pane scrollt (wie ET2-Notiz), nicht inneres overflow:hidden. */
 .md-editor-render-pane .note-mdx-editor-host,
 .md-editor-render-pane .note-mdx-editor,

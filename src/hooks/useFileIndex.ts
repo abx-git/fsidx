@@ -887,10 +887,22 @@ export function useFileIndex() {
       setCurrentPath(ui.currentPath)
       setSelectedId(ui.selectedId)
       setNeedsFolderReconnect(false)
-      await applyEt2FromDisk(io)
-      await loadSearchShards(io)
 
-      if (shouldResumeIncompleteWalk(meta)) {
+      const willResumeWalk = shouldResumeIncompleteWalk(meta)
+      const willIncrementalSync =
+        !willResumeWalk && shouldRunBackgroundIncrementalSync(meta)
+      if (!willResumeWalk && !willIncrementalSync) {
+        setProgress({
+          phase: 'ready',
+          scanned: entryCount,
+          message: undefined,
+        })
+      }
+
+      void applyEt2FromDisk(io)
+      void loadSearchShards(io)
+
+      if (willResumeWalk) {
         backgroundIndexGen.current += 1
         const runId = backgroundIndexGen.current
         void runFsidxWalkJob(
@@ -906,12 +918,7 @@ export function useFileIndex() {
         return true
       }
 
-      if (!shouldRunBackgroundIncrementalSync(meta)) {
-        setProgress({
-          phase: 'ready',
-          scanned: entryCount,
-          message: undefined,
-        })
+      if (!willIncrementalSync) {
         return true
       }
 

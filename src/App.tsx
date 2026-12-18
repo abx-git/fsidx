@@ -2782,12 +2782,6 @@ function App() {
       onLockVault={handleVaultLock}
       onRefreshScope={fileSources ? handleRefreshScope : undefined}
       refreshingScope={scopeRefreshing}
-      bookmarks={bookmarks}
-      selectedEntryPath={selectedEntryPath}
-      scopeBookmarked={scopeBookmarked}
-      onToggleScopeBookmark={handleToggleScopeBookmark}
-      onBookmarkActivate={handleBookmarkActivate}
-      onBookmarkRemove={removeBookmark}
       gitClient={manifest ? gitClient : null}
     />
   )
@@ -2838,6 +2832,13 @@ function App() {
         onSaveFolderBookmark={() => void handleSaveFolderBookmark()}
         onOpenFolderBookmark={(b) => void handleOpenFolderBookmark(b)}
         onRemoveFolderBookmark={(id) => void removeFolderBookmarkById(id)}
+        pathBookmarks={bookmarks}
+        scopePath={scopePathNorm}
+        selectedEntryPath={selectedEntryPath}
+        scopeBookmarked={scopeBookmarked}
+        onToggleScopeBookmark={handleToggleScopeBookmark}
+        onBookmarkActivate={handleBookmarkActivate}
+        onBookmarkRemove={removeBookmark}
         indexWarning={onDiskWarning}
       />
       </div>
@@ -2875,9 +2876,6 @@ function App() {
           loading={indexing || !sessionReady}
           error={progress.phase === 'error' ? progress.message : undefined}
           className="min-h-0 flex-1 overflow-auto"
-          folderBookmarks={folderBookmarks}
-          onOpenFolderBookmark={(b) => void handleOpenFolderBookmark(b)}
-          onRemoveFolderBookmark={(id) => void removeFolderBookmarkById(id)}
         />
       ) : (
         <div

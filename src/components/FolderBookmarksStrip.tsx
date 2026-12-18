@@ -10,6 +10,8 @@ interface FolderBookmarksStripProps {
   onOpen: (bookmark: FolderBookmark) => void
   onRemove: (id: string) => void
   compact?: boolean
+  /** Kein äußerer Rahmen — Abschnitt sitzt in {@link HeaderBookmarksBar}. */
+  embedded?: boolean
 }
 
 export function FolderBookmarksStrip({
@@ -21,31 +23,36 @@ export function FolderBookmarksStrip({
   onOpen,
   onRemove,
   compact = false,
+  embedded = false,
 }: FolderBookmarksStripProps) {
   if (bookmarks.length === 0 && !canSaveCurrent) return null
 
   return (
     <div
-      className={`flex flex-wrap items-center gap-1.5 border-zinc-200 text-xs dark:border-zinc-700 ${
-        compact
-          ? 'border-b px-2 py-1.5'
-          : 'rounded-lg border bg-zinc-50/80 px-2.5 py-2 dark:bg-zinc-900/50'
+      className={`flex flex-wrap items-center gap-1.5 text-xs ${
+        embedded
+          ? ''
+          : compact
+            ? 'border-b border-zinc-200 px-2 py-1.5 dark:border-zinc-700'
+            : 'rounded-lg border border-zinc-200 bg-zinc-50/80 px-2.5 py-2 dark:border-zinc-700 dark:bg-zinc-900/50'
       }`}
     >
-      <span className="inline-flex shrink-0 items-center gap-1 font-medium text-emerald-800 dark:text-emerald-200">
-        <FolderOpen className="h-3.5 w-3.5" aria-hidden />
-        Ordner
-      </span>
+      {!embedded && (
+        <span className="inline-flex shrink-0 items-center gap-1 font-medium text-emerald-800 dark:text-emerald-200">
+          <FolderOpen className="h-3.5 w-3.5" aria-hidden />
+          Workspaces
+        </span>
+      )}
       {canSaveCurrent && onSaveCurrent && (
         <button
           type="button"
           disabled={saving}
           onClick={onSaveCurrent}
           className="inline-flex items-center gap-1 rounded-md border border-emerald-300 bg-white px-2 py-0.5 text-[11px] font-medium text-emerald-900 hover:bg-emerald-50 disabled:opacity-50 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-100"
-          title="Aktuellen lokalen Workspace-Ordner als Lesezeichen speichern"
+          title="Den gerade geöffneten Ordner als Workspace-Lesezeichen speichern"
         >
           <FolderPlus className="h-3 w-3" aria-hidden />
-          Merken
+          Workspace merken
         </button>
       )}
       {bookmarks.map((b) => {
@@ -60,7 +67,7 @@ export function FolderBookmarksStrip({
                   ? 'border-emerald-500 bg-emerald-100 font-medium text-emerald-950 dark:border-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-50'
                   : 'border-zinc-300 bg-white text-zinc-800 hover:bg-zinc-100 dark:border-zinc-600 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800'
               }`}
-              title={`Ordner öffnen: ${b.label}`}
+              title={`Workspace öffnen: ${b.label}`}
             >
               {b.label}
             </button>

@@ -28,8 +28,6 @@ import { isEt2InternalPath } from '../lib/et2/is-et2-internal'
 import { shouldShowDirectoryInTree } from '../lib/tree-display-filter'
 import { isHiddenEt2Scope } from '../lib/scope-sanitize'
 import { ScopeBar } from './ScopeBar'
-import { BookmarksStrip } from './BookmarksStrip'
-import type { WorkspaceBookmark } from '../lib/bookmarks'
 import { ScopeCreateActions, type PluginCreateAction } from './ScopeCreateActions'
 import { VirtualList } from './ui/VirtualList'
 import { fsidxFileDragMime } from '../lib/move-workspace'
@@ -84,12 +82,6 @@ interface FileBrowserProps {
   onUploadFiles?: (files: File[]) => void
   onRefreshScope?: () => void
   refreshingScope?: boolean
-  bookmarks?: WorkspaceBookmark[]
-  selectedEntryPath?: string | null
-  scopeBookmarked?: boolean
-  onToggleScopeBookmark?: () => void
-  onBookmarkActivate?: (bookmark: WorkspaceBookmark) => void
-  onBookmarkRemove?: (id: string) => void
   gitClient?: GitClientState | null
 }
 
@@ -143,12 +135,6 @@ export function FileBrowser({
   onUploadFiles,
   onRefreshScope,
   refreshingScope = false,
-  bookmarks = [],
-  selectedEntryPath = null,
-  scopeBookmarked = false,
-  onToggleScopeBookmark,
-  onBookmarkActivate,
-  onBookmarkRemove,
   gitClient,
 }: FileBrowserProps) {
   const [gitToolsOpen, setGitToolsOpen] = useState(false)
@@ -465,17 +451,6 @@ export function FileBrowser({
           onRefreshScope={onRefreshScope}
           refreshingScope={refreshingScope}
           gitTools={gitToolsSlot}
-        />
-      )}
-      {!inSearch && onToggleScopeBookmark && onBookmarkActivate && onBookmarkRemove && (
-        <BookmarksStrip
-          bookmarks={bookmarks}
-          scopePath={scopePath}
-          selectedPath={selectedEntryPath}
-          scopeBookmarked={scopeBookmarked}
-          onToggleScopeBookmark={onToggleScopeBookmark}
-          onActivate={onBookmarkActivate}
-          onRemove={onBookmarkRemove}
         />
       )}
       <div className="shrink-0">

@@ -12,8 +12,9 @@ import { isVaultUnlocked } from '../lib/vault/vault-session'
 import type { FileIndexManifest, IndexingProgress } from '../types'
 import { downloadManifestJson } from '../lib/build-manifest'
 import { CollapsibleSection } from './ui/CollapsibleSection'
-import { FolderBookmarksStrip } from './FolderBookmarksStrip'
+import { HeaderBookmarksBar } from './HeaderBookmarksBar'
 import type { FolderBookmark } from '../lib/folder-bookmarks'
+import type { WorkspaceBookmark } from '../lib/bookmarks'
 
 interface HeaderProps {
   searchQuery: string
@@ -40,6 +41,13 @@ interface HeaderProps {
   onSaveFolderBookmark?: () => void
   onOpenFolderBookmark?: (bookmark: FolderBookmark) => void
   onRemoveFolderBookmark?: (id: string) => void
+  pathBookmarks?: WorkspaceBookmark[]
+  scopePath?: string
+  selectedEntryPath?: string | null
+  scopeBookmarked?: boolean
+  onToggleScopeBookmark?: () => void
+  onBookmarkActivate?: (bookmark: WorkspaceBookmark) => void
+  onBookmarkRemove?: (id: string) => void
   indexWarning?: string | null
 }
 
@@ -67,6 +75,13 @@ export function Header({
   onSaveFolderBookmark,
   onOpenFolderBookmark,
   onRemoveFolderBookmark,
+  pathBookmarks = [],
+  scopePath = '',
+  selectedEntryPath = null,
+  scopeBookmarked = false,
+  onToggleScopeBookmark,
+  onBookmarkActivate,
+  onBookmarkRemove,
   indexWarning = null,
 }: HeaderProps) {
   const vaultCount = vaultRoots.length
@@ -192,16 +207,23 @@ export function Header({
           </CollapsibleSection>
         </div>
       </div>
-      {supportsFsPicker && onOpenFolderBookmark && onRemoveFolderBookmark && (
-        <FolderBookmarksStrip
-          bookmarks={folderBookmarks}
-          activeFolderName={activeFolderName}
-          canSaveCurrent={canSaveFolderBookmark}
-          onSaveCurrent={onSaveFolderBookmark}
-          onOpen={onOpenFolderBookmark}
-          onRemove={onRemoveFolderBookmark}
-        />
-      )}
+      <HeaderBookmarksBar
+        supportsFsPicker={supportsFsPicker}
+        workspaceName={manifest?.rootName ?? null}
+        folderBookmarks={folderBookmarks}
+        activeFolderName={activeFolderName}
+        canSaveFolderBookmark={canSaveFolderBookmark}
+        onSaveFolderBookmark={onSaveFolderBookmark}
+        onOpenFolderBookmark={onOpenFolderBookmark}
+        onRemoveFolderBookmark={onRemoveFolderBookmark}
+        pathBookmarks={pathBookmarks}
+        scopePath={scopePath}
+        selectedEntryPath={selectedEntryPath}
+        scopeBookmarked={scopeBookmarked}
+        onToggleScopeBookmark={onToggleScopeBookmark}
+        onBookmarkActivate={onBookmarkActivate}
+        onBookmarkRemove={onBookmarkRemove}
+      />
       {indexWarning && (
         <p
           className="rounded-md border border-amber-200/80 bg-amber-50 px-3 py-1.5 text-xs text-amber-950 dark:border-amber-900/40 dark:bg-amber-950/30 dark:text-amber-100"

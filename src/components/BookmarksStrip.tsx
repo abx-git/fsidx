@@ -9,6 +9,7 @@ interface BookmarksStripProps {
   onToggleScopeBookmark: () => void
   onActivate: (bookmark: WorkspaceBookmark) => void
   onRemove: (id: string) => void
+  embedded?: boolean
 }
 
 function isActive(bookmark: WorkspaceBookmark, scopePath: string, selectedPath: string | null): boolean {
@@ -26,10 +27,15 @@ export function BookmarksStrip({
   onToggleScopeBookmark,
   onActivate,
   onRemove,
+  embedded = false,
 }: BookmarksStripProps) {
+  const shell = embedded
+    ? 'flex items-center gap-2 py-0.5'
+    : 'flex items-center gap-2 border-b border-zinc-100 px-3 py-1.5 dark:border-zinc-800/80'
+
   if (bookmarks.length === 0) {
     return (
-      <div className="flex items-center gap-2 border-b border-zinc-100 px-3 py-1.5 dark:border-zinc-800/80">
+      <div className={shell}>
         <button
           type="button"
           onClick={onToggleScopeBookmark}
@@ -38,19 +44,19 @@ export function BookmarksStrip({
               ? 'border-amber-300 bg-amber-50 text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100'
               : 'border-zinc-300 bg-white text-zinc-600 dark:border-zinc-600 dark:bg-zinc-900 dark:text-zinc-300'
           }`}
-          title="Aktuellen Scope als Lesezeichen speichern"
+          title="Aktuellen Ordnerpfad im Workspace als Lesezeichen speichern"
         >
           <Star className={`h-3 w-3 ${scopeBookmarked ? 'fill-current' : ''}`} aria-hidden />
-          Scope merken
+          Ort merken
         </button>
-        <span className="text-[10px] text-zinc-400">Noch keine Lesezeichen</span>
+        <span className="text-[10px] text-zinc-400">Noch keine Pfad-Lesezeichen</span>
       </div>
     )
   }
 
   return (
-    <div className="flex items-center gap-2 border-b border-zinc-100 px-3 py-1.5 dark:border-zinc-800/80">
-      <Bookmark className="h-3.5 w-3.5 shrink-0 text-amber-600" aria-hidden />
+    <div className={shell}>
+      {!embedded && <Bookmark className="h-3.5 w-3.5 shrink-0 text-amber-600" aria-hidden />}
       <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto overscroll-x-contain py-0.5">
         <button
           type="button"
@@ -60,8 +66,8 @@ export function BookmarksStrip({
               ? 'border-amber-300 bg-amber-50 text-amber-950 dark:border-amber-800 dark:bg-amber-950/40'
               : 'border-zinc-300 bg-white text-zinc-600 dark:border-zinc-600 dark:bg-zinc-900'
           }`}
-          title={scopeBookmarked ? 'Scope-Lesezeichen entfernen' : 'Aktuellen Scope merken'}
-          aria-label="Scope-Lesezeichen"
+          title={scopeBookmarked ? 'Pfad-Lesezeichen für diesen Ort entfernen' : 'Aktuellen Ordner im Workspace merken'}
+          aria-label="Pfad-Lesezeichen für aktuellen Ort"
         >
           <Star className={`h-3 w-3 ${scopeBookmarked ? 'fill-current' : ''}`} />
         </button>
@@ -74,10 +80,16 @@ export function BookmarksStrip({
                 onClick={() => onActivate(b)}
                 className={`max-w-[11rem] truncate rounded-md border px-2 py-0.5 text-[11px] font-medium ${
                   active
-                    ? 'border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-100'
+                    ? 'border-amber-400 bg-amber-50 text-amber-950 dark:border-amber-700 dark:bg-amber-950/50 dark:text-amber-100'
                     : 'border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200'
                 }`}
-                title={b.path ? `${b.kind}: ${b.path}` : `Scope: Stamm`}
+                title={
+                  b.kind === 'file'
+                    ? `Datei: ${b.path || b.label}`
+                    : b.path
+                      ? `Ordner: ${b.path}`
+                      : 'Workspace-Stamm'
+                }
               >
                 {b.label}
               </button>

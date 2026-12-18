@@ -34,8 +34,6 @@ import { fsidxFileDragMime } from '../lib/move-workspace'
 import type { ContextMenuTarget } from './FileContextMenu'
 import { scopeVaultRoot, shouldHideFromFileList } from '../lib/vault/vault-paths'
 import { getVaultOpaqueOnDiskCount, isVaultUnlocked } from '../lib/vault/vault-session'
-import type { GitClientState } from '../hooks/useGitClient'
-import { GitScopeToolsButton, GitScopeToolsDialog } from './git/GitScopeToolsDialog'
 
 interface FileBrowserProps {
   rootName: string
@@ -80,9 +78,6 @@ interface FileBrowserProps {
   onUnlockVault?: (vaultRoot: string) => void
   onLockVault?: (vaultRoot: string) => void
   onUploadFiles?: (files: File[]) => void
-  onRefreshScope?: () => void
-  refreshingScope?: boolean
-  gitClient?: GitClientState | null
 }
 
 const VIRTUAL_LIST_MIN = 80
@@ -133,11 +128,7 @@ export function FileBrowser({
   onUnlockVault,
   onLockVault,
   onUploadFiles,
-  onRefreshScope,
-  refreshingScope = false,
-  gitClient,
 }: FileBrowserProps) {
-  const [gitToolsOpen, setGitToolsOpen] = useState(false)
   const [fileDropActive, setFileDropActive] = useState(false)
   const fileDropDepth = useRef(0)
   const entriesByParentFallback = useMemo(() => groupEntriesByParent(entries), [entries])
@@ -163,18 +154,6 @@ export function FileBrowser({
     for (const r of rbaseRoots) set.add(normPosix(r))
     return set
   }, [rbaseRoots])
-
-  const gitToolsSlot = useMemo(() => {
-    if (!gitClient) return null
-    return (
-      <GitScopeToolsButton
-        workspaceRootName={rootName}
-        scopePath={scopePath}
-        gitClient={gitClient}
-        onOpen={() => setGitToolsOpen(true)}
-      />
-    )
-  }, [gitClient, rootName, scopePath])
 
   const isExternalFileDrag = useCallback((dt: DataTransfer) => {
     if (!dt.types.includes('Files')) return false
@@ -448,9 +427,6 @@ export function FileBrowser({
           rbaseRoots={rbaseRoots}
           rbaseEmbedDisabledRoots={rbaseEmbedDisabledRoots}
           onSetRBaseEmbedEnabled={onSetRBaseEmbedEnabled}
-          onRefreshScope={onRefreshScope}
-          refreshingScope={refreshingScope}
-          gitTools={gitToolsSlot}
         />
       )}
       <div className="shrink-0">
@@ -521,7 +497,6 @@ export function FileBrowser({
               onSelectScope={onNavigate}
               variant="compact"
               vaultRoots={vaultRoots}
-              gitTools={gitToolsSlot}
             />
             <p className="border-b border-zinc-200 px-3 py-2 text-sm text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
               {searchResults.length} Treffer für &quot;{searchQuery}&quot;
@@ -562,16 +537,6 @@ export function FileBrowser({
         )}
       </div>
 
-      {gitClient && gitToolsOpen && (
-        <GitScopeToolsDialog
-          open={gitToolsOpen}
-          onClose={() => setGitToolsOpen(false)}
-          workspaceRootName={rootName}
-          scopePath={scopePath}
-          gitClient={gitClient}
-          onPathsSaved={() => gitClient.refresh()}
-        />
-      )}
     </section>
   )
 }

@@ -2799,9 +2799,6 @@ function App() {
       onSetRBaseEmbedEnabled={fileSources ? handleSetRBaseEmbedEnabled : undefined}
       onUnlockVault={(root) => setVaultUnlockTarget(root)}
       onLockVault={handleVaultLock}
-      onRefreshScope={fileSources ? handleRefreshScope : undefined}
-      refreshingScope={scopeRefreshing}
-      gitClient={manifest ? gitClient : null}
     />
   )
 
@@ -2859,6 +2856,9 @@ function App() {
         onToggleScopeBookmark={handleToggleScopeBookmark}
         onBookmarkActivate={handleBookmarkActivate}
         onBookmarkRemove={removeBookmark}
+        gitClient={manifest ? gitClient : null}
+        onRefreshScope={fileSources ? handleRefreshScope : undefined}
+        refreshingScope={scopeRefreshing}
         indexWarning={onDiskWarning}
       />
       </div>

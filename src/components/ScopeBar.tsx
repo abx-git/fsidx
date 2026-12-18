@@ -1,5 +1,4 @@
-import type { ReactNode } from 'react'
-import { ChevronRight, Database, Focus, FolderOpen, Lock, RefreshCw, Shield } from 'lucide-react'
+import { ChevronRight, Database, Focus, FolderOpen, Lock, Shield } from 'lucide-react'
 import { scopeAncestorCrumbs } from '../lib/workspace-scope'
 import { scopeVaultRoot } from '../lib/vault/vault-paths'
 import { isVaultUnlocked } from '../lib/vault/vault-session'
@@ -15,9 +14,6 @@ interface ScopeBarProps {
   rbaseRoots?: string[]
   rbaseEmbedDisabledRoots?: string[]
   onSetRBaseEmbedEnabled?: (workspaceRoot: string, enabled: boolean) => void
-  onRefreshScope?: () => void
-  refreshingScope?: boolean
-  gitTools?: ReactNode
 }
 
 export function ScopeBar({
@@ -29,9 +25,6 @@ export function ScopeBar({
   rbaseRoots = [],
   rbaseEmbedDisabledRoots = [],
   onSetRBaseEmbedEnabled,
-  onRefreshScope,
-  refreshingScope = false,
-  gitTools,
 }: ScopeBarProps) {
   const crumbs = scopeAncestorCrumbs(scopePath, workspaceRootName)
   const isCompact = variant === 'compact'
@@ -111,19 +104,6 @@ export function ScopeBar({
                 Ordneransicht
               </>
             )}
-          </button>
-        )}
-        {gitTools}
-        {onRefreshScope && (
-          <button
-            type="button"
-            disabled={refreshingScope}
-            onClick={onRefreshScope}
-            className="inline-flex items-center gap-1 rounded-md border border-zinc-300 bg-white px-2 py-0.5 text-[11px] font-medium text-zinc-700 hover:bg-zinc-50 disabled:opacity-50 dark:border-zinc-600 dark:bg-zinc-900 dark:text-zinc-200"
-            title="Diesen Ordner mit dem Dateisystem abgleichen (neue/gelöschte Dateien)"
-          >
-            <RefreshCw className={`h-3 w-3 ${refreshingScope ? 'animate-spin' : ''}`} aria-hidden />
-            Aktualisieren
           </button>
         )}
       </div>

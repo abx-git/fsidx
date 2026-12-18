@@ -15,6 +15,8 @@ import { CollapsibleSection } from './ui/CollapsibleSection'
 import { HeaderBookmarksBar } from './HeaderBookmarksBar'
 import type { FolderBookmark } from '../lib/folder-bookmarks'
 import type { WorkspaceBookmark } from '../lib/bookmarks'
+import type { GitClientState } from '../hooks/useGitClient'
+import { HeaderWorkspaceTools } from './HeaderWorkspaceTools'
 
 interface HeaderProps {
   searchQuery: string
@@ -49,6 +51,9 @@ interface HeaderProps {
   onToggleScopeBookmark?: () => void
   onBookmarkActivate?: (bookmark: WorkspaceBookmark) => void
   onBookmarkRemove?: (id: string) => void
+  gitClient?: GitClientState | null
+  onRefreshScope?: () => void
+  refreshingScope?: boolean
   indexWarning?: string | null
 }
 
@@ -84,6 +89,9 @@ export function Header({
   onToggleScopeBookmark,
   onBookmarkActivate,
   onBookmarkRemove,
+  gitClient = null,
+  onRefreshScope,
+  refreshingScope = false,
   indexWarning = null,
 }: HeaderProps) {
   const vaultCount = vaultRoots.length
@@ -185,6 +193,15 @@ export function Header({
                   <Import className="h-3 w-3" />
                   ET2-Import
                 </button>
+                {manifest && (
+                  <HeaderWorkspaceTools
+                    gitClient={gitClient}
+                    workspaceRootName={manifest.rootName}
+                    scopePath={scopePath}
+                    onRefreshScope={onRefreshScope}
+                    refreshingScope={refreshingScope}
+                  />
+                )}
               </div>
               {(hasLegacyEt2 || showEt2DotFiles) && (
                 <label

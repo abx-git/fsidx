@@ -121,29 +121,32 @@ export function Header({
             )}
           </h1>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-stretch gap-2">
           {supportsFsPicker ? (
             <button
               type="button"
               disabled={indexing}
               onClick={onOpenFolder}
-              className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-500 disabled:opacity-50"
+              className="inline-flex h-9 items-center gap-2 rounded-lg bg-emerald-600 px-3 text-sm font-medium text-white hover:bg-emerald-500 disabled:opacity-50"
             >
-              <FolderOpen className="h-4 w-4" />
-              Ordner öffnen
+              <FolderOpen className="h-4 w-4 shrink-0" />
+              Workspace öffnen
             </button>
           ) : (
             <button
               type="button"
               disabled={indexing}
               onClick={onFallbackInput}
-              className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-500 disabled:opacity-50"
+              className="inline-flex h-9 items-center gap-2 rounded-lg bg-emerald-600 px-3 text-sm font-medium text-white hover:bg-emerald-500 disabled:opacity-50"
             >
-              <FolderOpen className="h-4 w-4" />
-              Ordner wählen
+              <FolderOpen className="h-4 w-4 shrink-0" />
+              Workspace wählen
             </button>
           )}
-          <CollapsibleSection summary="Index &amp; Werkzeuge" className="rounded-lg border border-zinc-200 px-2 py-1 dark:border-zinc-700">
+          <CollapsibleSection
+            summary="Index &amp; Werkzeuge"
+            className="flex h-9 items-center rounded-lg border border-zinc-200 px-3 text-sm dark:border-zinc-700 [&>summary]:h-9"
+          >
             <div className="flex flex-col gap-2 pb-1">
               <div className="flex flex-wrap gap-1.5">
                 <button

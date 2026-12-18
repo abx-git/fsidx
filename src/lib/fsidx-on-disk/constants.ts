@@ -12,6 +12,12 @@ export const LEGACY_FILE_LIST_MAX_FILES = 5_000
 
 export const SEARCH_FLUSH_EVERY = 20_000
 
+/** Metadaten-Checkpoint während eines langen Erst-Walks (Tab-Absturz / Error 110). */
+export const WALK_META_CHECKPOINT_EVERY = 2_500
+
+/** Große Indizes: Hintergrund-Sync nach Reload höchstens in diesem Abstand. */
+export const LARGE_INDEX_SYNC_MIN_INTERVAL_MS = 6 * 60 * 60 * 1000
+
 export const FSIDX_META_FILE = 'meta.json'
 export const FSIDX_JOURNAL_FILE = 'journal.jsonl'
 export const FSIDX_ET2_COUNTS_FILE = 'et2-counts.json'

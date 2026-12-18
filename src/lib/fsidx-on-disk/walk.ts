@@ -11,6 +11,7 @@ import {
   type FsidxFileIO,
   writeDirShard,
   writeMeta,
+  readMeta,
   writeTokenShard,
   writeEt2Index,
   readTokenShard,
@@ -41,6 +42,8 @@ export type FsidxWalkCallbacks = {
   onProgress?: (p: FsidxWalkProgress) => void
   onDirWritten?: (shard: FsidxDirShard) => void
   shouldAbort?: () => boolean
+  /** Bestehende .fsidx-Shards behalten (Fortsetzung nach abgebrochenem Walk). */
+  resume?: boolean
 }
 
 async function absorbVault(
@@ -93,12 +96,36 @@ async function flushSearchBuilder(io: FsidxFileIO, builder: TokenShardBuilder): 
   builder.clear()
 }
 
+export async function writeWalkMetaCheckpoint(
+  io: FsidxFileIO,
+  rootName: string,
+  stats: ManifestStats,
+  vaultRoots: string[],
+  prior?: FsidxMeta | null,
+): Promise<void> {
+  await writeMeta(io, {
+    format: FSIDX_FORMAT,
+    generator: FSIDX_GENERATOR,
+    rootName,
+    generation: prior?.generation ?? Date.now(),
+    indexedAt: prior?.indexedAt ?? new Date().toISOString(),
+    lastFullWalkAt: prior?.lastFullWalkAt ?? new Date().toISOString(),
+    stats,
+    vaultRoots,
+    rbaseRoots: prior?.rbaseRoots,
+    indexIncomplete: true,
+  })
+}
+
 export async function walkDirectoryToFsidx(
   rootHandle: FileSystemDirectoryHandle,
   io: FsidxFileIO,
   callbacks: FsidxWalkCallbacks = {},
 ): Promise<{ meta: FsidxMeta; vaultRoots: string[]; rbaseRoots: string[] }> {
-  await clearSearchShards(io)
+  const priorMeta = callbacks.resume ? ((await readMeta(io)) ?? undefined) : undefined
+  if (!callbacks.resume) {
+    await clearSearchShards(io)
+  }
   const vaultRoots: string[] = []
   const rbaseMarkerPaths: string[] = []
   const et2Paths: string[] = []
@@ -229,12 +256,13 @@ export async function walkDirectoryToFsidx(
     format: FSIDX_FORMAT,
     generator: FSIDX_GENERATOR,
     rootName: rootHandle.name,
-    generation: Date.now(),
+    generation: priorMeta?.generation ?? Date.now(),
     indexedAt: now,
     lastFullWalkAt: now,
     stats,
     vaultRoots,
     rbaseRoots,
+    indexIncomplete: false,
   }
   await writeEt2Index(io, buildFsidxEt2Index(et2Paths))
   await writeMeta(io, meta)

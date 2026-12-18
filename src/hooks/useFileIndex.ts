@@ -79,9 +79,16 @@ import {
   slimFromMeta,
   stripTreeForPersist,
   stubManifestFromSlim,
+  indexEntryCount,
+  shouldResumeIncompleteWalk,
+  shouldRunBackgroundIncrementalSync,
+  shouldRunFullTextBackfillAfterSync,
   syncFsidxIncrementally,
   walkDirectoryToFsidx,
+  writeWalkMetaCheckpoint,
+  WALK_META_CHECKPOINT_EVERY,
   writeDirShard,
+  MEMORY_INDEX_MAX_ENTRIES,
   writeManifestToFsidx,
   type FsidxFileIO,
   type FsidxMeta,
@@ -576,6 +583,179 @@ export function useFileIndex() {
     [],
   )
 
+  const runFsidxWalkJob = useCallback(
+    async (
+      rootHandle: FileSystemDirectoryHandle,
+      io: FsidxFileIO,
+      sourcesWithVaults: Extract<FileSourceStore, { kind: 'handles' }> & {
+        vaultRoots: string[]
+        rbaseRoots: string[]
+        rbaseEmbedDisabledRoots?: string[]
+      },
+      vaultRoots: string[],
+      rbaseRoots: string[],
+      persistManifestStub: FileIndexManifest,
+      ui: { currentPath: string; selectedId: string | null },
+      opts: { runId: number; resume?: boolean; progressMessage?: string },
+    ) => {
+      const defaultStats = {
+        files: 0,
+        directories: 1,
+        totalBytes: 0,
+        maxDepth: 0,
+      }
+      let lastCheckpoint = 0
+      let lastProgress = {
+        scanned: lastMetaRef.current ? indexEntryCount(lastMetaRef.current) : 0,
+        stats: lastMetaRef.current?.stats ?? defaultStats,
+      }
+      const progressMessage = opts.progressMessage ?? 'Hintergrund-Index (.fsidx)…'
+      setProgress({
+        phase: 'indexing',
+        scanned: lastProgress.scanned,
+        message: progressMessage,
+      })
+      try {
+        const walkResult = await walkDirectoryToFsidx(rootHandle, io, {
+          resume: opts.resume,
+          onProgress: (p) => {
+            lastProgress = p
+            if (opts.runId !== backgroundIndexGen.current) return
+            setProgress({
+              phase: 'indexing',
+              scanned: p.scanned,
+              message: progressMessage,
+            })
+            if (p.scanned - lastCheckpoint >= WALK_META_CHECKPOINT_EVERY) {
+              lastCheckpoint = p.scanned
+              void writeWalkMetaCheckpoint(
+                io,
+                rootHandle.name,
+                p.stats,
+                vaultRoots,
+                lastMetaRef.current,
+              )
+            }
+            setManifest((m) => (m ? { ...m, stats: p.stats } : m))
+          },
+          onDirWritten: (shard) => {
+            if (opts.runId !== backgroundIndexGen.current) return
+            const entryCount =
+              lastProgress.stats.files + lastProgress.stats.directories
+            if (shard.path === '' || loadedDirsRef.current.has(shard.path)) {
+              if (entryCount <= MEMORY_INDEX_MAX_ENTRIES) {
+                startTransition(() => mergeLoadedShard(shard.path, shard))
+              }
+            }
+          },
+          shouldAbort: () => opts.runId !== backgroundIndexGen.current,
+        })
+        if (opts.runId !== backgroundIndexGen.current) return
+        lastMetaRef.current = walkResult.meta
+        const mergedVaults = mergeVaultRootLists(walkResult.vaultRoots, vaultRoots)
+        const mergedRbase = mergeRBaseRootLists(walkResult.rbaseRoots, rbaseRoots)
+        await applyEt2FromDisk(io)
+        await loadSearchShards(io)
+        const entryCount = indexEntryCount(walkResult.meta)
+        const storeForBackfill = {
+          ...sourcesWithVaults,
+          vaultRoots: mergedVaults,
+          rbaseRoots: mergedRbase,
+        }
+        let backfill = { searchBlobByPath: new Map<string, string>() }
+        if (shouldRunFullTextBackfillAfterSync(entryCount, true)) {
+          backfill = await applyFullTextBackfill(io, walkResult.meta, storeForBackfill, {
+            shouldAbort: () => opts.runId !== backgroundIndexGen.current,
+            onProgress: (done, total) => {
+              if (opts.runId !== backgroundIndexGen.current) return
+              setProgress({
+                phase: 'indexing',
+                scanned: done,
+                total,
+                message: 'Volltext-Index…',
+              })
+            },
+          })
+          await loadSearchShards(io)
+        }
+        let nextManifest: FileIndexManifest
+        if (shouldUseMemoryIndex(entryCount)) {
+          nextManifest = reconcileLockedVaultsInManifest(
+            await hydrateManifestFromDirShards(io, walkResult.meta),
+            mergedVaults,
+          )
+          setIndexMode('memory')
+        } else {
+          setIndexMode('paged')
+          nextManifest = {
+            ...(await loadWorkingSetDirs(
+              io,
+              walkResult.meta.rootName,
+              walkResult.meta.indexedAt,
+              ui.currentPath,
+            )),
+            stats: walkResult.meta.stats,
+          }
+        }
+        if (backfill.searchBlobByPath.size > 0) {
+          nextManifest = mergeFulltextSearchBlobsIntoManifest(
+            nextManifest,
+            backfill.searchBlobByPath,
+          )
+        }
+        setManifest(
+          shouldUseMemoryIndex(entryCount)
+            ? rebuildManifestTreeFromEntries(nextManifest)
+            : nextManifest,
+        )
+        setFileSources((fs) =>
+          fs?.kind === 'handles'
+            ? { ...fs, vaultRoots: mergedVaults, rbaseRoots: mergedRbase }
+            : fs,
+        )
+        persistNow(
+          persistManifestStub,
+          'handles',
+          ui.currentPath,
+          ui.selectedId,
+          mergedVaults,
+          mergedRbase,
+          sourcesWithVaults.rbaseEmbedDisabledRoots,
+          walkResult.meta,
+        )
+        setProgress({
+          phase: 'ready',
+          scanned: entryCount,
+          message: undefined,
+        })
+      } catch (err) {
+        if (opts.runId !== backgroundIndexGen.current) return
+        if (err instanceof DOMException && err.name === 'AbortError') return
+        void writeWalkMetaCheckpoint(
+          io,
+          rootHandle.name,
+          lastProgress.stats,
+          vaultRoots,
+          lastMetaRef.current,
+        )
+        setProgress({
+          phase: 'error',
+          scanned: lastProgress.scanned,
+          message:
+            err instanceof Error ? err.message : 'Hintergrund-Index fehlgeschlagen',
+        })
+      }
+    },
+    [
+      applyEt2FromDisk,
+      applyFullTextBackfill,
+      loadSearchShards,
+      loadWorkingSetDirs,
+      mergeLoadedShard,
+      persistNow,
+    ],
+  )
+
   const applyFsidxSyncResult = useCallback(
     async (
       result: { meta: FsidxMeta; changed: boolean; vaultRoots: string[] },
@@ -611,24 +791,27 @@ export function useFileIndex() {
           }
         }
         await loadSearchShards(io)
-        const backfill = await applyFullTextBackfill(io, result.meta, sources, {
-          shouldAbort,
-          onProgress: (done, total) => {
-            if (shouldAbort()) return
-            setProgress({
-              phase: 'indexing',
-              scanned: done,
-              total,
-              message: 'Volltext-Index…',
-            })
-          },
-        })
-        await loadSearchShards(io)
-        if (backfill.searchBlobByPath.size > 0) {
-          nextManifest = mergeFulltextSearchBlobsIntoManifest(
-            nextManifest,
-            backfill.searchBlobByPath,
-          )
+        const entryCount = indexEntryCount(result.meta)
+        if (shouldRunFullTextBackfillAfterSync(entryCount, true)) {
+          const backfill = await applyFullTextBackfill(io, result.meta, sources, {
+            shouldAbort,
+            onProgress: (done, total) => {
+              if (shouldAbort()) return
+              setProgress({
+                phase: 'indexing',
+                scanned: done,
+                total,
+                message: 'Volltext-Index…',
+              })
+            },
+          })
+          await loadSearchShards(io)
+          if (backfill.searchBlobByPath.size > 0) {
+            nextManifest = mergeFulltextSearchBlobsIntoManifest(
+              nextManifest,
+              backfill.searchBlobByPath,
+            )
+          }
         }
         if (nextManifest) {
           setManifest(
@@ -706,6 +889,31 @@ export function useFileIndex() {
       await applyEt2FromDisk(io)
       await loadSearchShards(io)
 
+      if (shouldResumeIncompleteWalk(meta)) {
+        backgroundIndexGen.current += 1
+        const runId = backgroundIndexGen.current
+        void runFsidxWalkJob(
+          handle,
+          io,
+          sources,
+          sources.vaultRoots,
+          sources.rbaseRoots,
+          persistManifestStub,
+          ui,
+          { runId, resume: true, progressMessage: 'Index wird fortgesetzt…' },
+        )
+        return true
+      }
+
+      if (!shouldRunBackgroundIncrementalSync(meta)) {
+        setProgress({
+          phase: 'ready',
+          scanned: entryCount,
+          message: undefined,
+        })
+        return true
+      }
+
       incrementalSyncGen.current += 1
       const syncId = incrementalSyncGen.current
       setProgress({
@@ -751,7 +959,7 @@ export function useFileIndex() {
 
       return true
     },
-    [loadWorkingSetDirs, loadSearchShards, applyEt2FromDisk, applyFsidxSyncResult],
+    [loadWorkingSetDirs, loadSearchShards, applyEt2FromDisk, applyFsidxSyncResult, runFsidxWalkJob],
   )
 
   const persistWorkingDirToDisk = useCallback(async (parentPath: string, manifestSnapshot: FileIndexManifest) => {
@@ -878,11 +1086,49 @@ export function useFileIndex() {
                 session.rbaseEmbedDisabledRoots,
                 meta,
               )
+              const sessionUi = {
+                currentPath: session.currentPath ?? '',
+                selectedId: session.selectedId ?? null,
+              }
+              const sourcesWithVaults = sources as Extract<
+                FileSourceStore,
+                { kind: 'handles' }
+              > & {
+                vaultRoots: string[]
+                rbaseRoots: string[]
+                rbaseEmbedDisabledRoots?: string[]
+              }
+
+              if (shouldResumeIncompleteWalk(meta)) {
+                backgroundIndexGen.current += 1
+                const runId = backgroundIndexGen.current
+                void runFsidxWalkJob(
+                  handle,
+                  io,
+                  sourcesWithVaults,
+                  vaultRoots,
+                  rbaseRoots,
+                  restored,
+                  sessionUi,
+                  { runId, resume: true, progressMessage: 'Index wird fortgesetzt…' },
+                )
+                return
+              }
+
+              if (!shouldRunBackgroundIncrementalSync(meta)) {
+                setProgress({
+                  phase: 'ready',
+                  scanned: entryCount,
+                  message: undefined,
+                })
+                return
+              }
+
               incrementalSyncGen.current += 1
               const syncId = incrementalSyncGen.current
               setProgress({
                 phase: 'indexing',
-                scanned: meta.stats.files + meta.stats.directories,
+                scanned: entryCount,
                 message: 'Inkrementelle Aktualisierung…',
               })
               void syncFsidxIncrementally(handle, io, meta, {
@@ -898,77 +1144,25 @@ export function useFileIndex() {
               })
                 .then(async (result) => {
                   if (cancelled || syncId !== incrementalSyncGen.current) return
-                  lastMetaRef.current = result.meta
-                  await applyEt2FromDisk(io)
-                  let nextManifest: FileIndexManifest | null = null
-                  if (result.changed) {
-                    if (indexModeRef.current === 'memory') {
-                      nextManifest = await hydrateManifestFromDirShards(io, result.meta)
-                    } else {
-                      nextManifest = {
-                        ...(await loadWorkingSetDirs(
-                          io,
-                          result.meta.rootName,
-                          result.meta.indexedAt,
-                          session.currentPath ?? '',
-                        )),
-                        stats: result.meta.stats,
-                      }
-                    }
-                    await loadSearchShards(io)
-                    const backfill = await applyFullTextBackfill(
-                      io,
-                      result.meta,
-                      sources as Extract<FileSourceStore, { kind: 'handles' }>,
-                      {
-                      shouldAbort: () => cancelled || syncId !== incrementalSyncGen.current,
-                      onProgress: (done, total) => {
-                        if (cancelled || syncId !== incrementalSyncGen.current) return
-                        setProgress({
-                          phase: 'indexing',
-                          scanned: done,
-                          total,
-                          message: 'Volltext-Index…',
-                        })
-                      },
-                    })
-                    await loadSearchShards(io)
-                    if (backfill.searchBlobByPath.size > 0) {
-                      nextManifest = mergeFulltextSearchBlobsIntoManifest(
-                        nextManifest,
-                        backfill.searchBlobByPath,
-                      )
-                    }
-                    if (nextManifest) {
-                      setManifest(
-                        indexModeRef.current === 'memory'
-                          ? rebuildManifestTreeFromEntries(nextManifest)
-                          : nextManifest,
-                      )
-                    }
-                  } else {
-                    await loadSearchShards(io)
-                  }
-                  persistNow(
-                    restored,
-                    'handles',
-                    session.currentPath ?? '',
-                    session.selectedId,
-                    result.vaultRoots,
-                    rbaseRoots,
-                    session.rbaseEmbedDisabledRoots,
-                    result.meta,
+                  await applyFsidxSyncResult(
+                    result,
+                    io,
+                    sourcesWithVaults,
+                    sessionUi,
+                    {
+                      manifestStub: restored,
+                      selectedId: sessionUi.selectedId,
+                      rbaseRoots,
+                      rbaseEmbedDisabledRoots: session.rbaseEmbedDisabledRoots,
+                    },
+                    () => cancelled || syncId !== incrementalSyncGen.current,
                   )
-                  setProgress({
-                    phase: 'ready',
-                    scanned: result.meta.stats.files + result.meta.stats.directories,
-                  })
                 })
                 .catch(() => {
                   if (cancelled || syncId !== incrementalSyncGen.current) return
                   setProgress({
                     phase: 'ready',
-                    scanned: meta.stats.files + meta.stats.directories,
+                    scanned: entryCount,
                   })
                 })
               return
@@ -1180,106 +1374,24 @@ export function useFileIndex() {
         const io = handleFsidxIO(rootHandle)
         ioRef.current = io
         setIndexMode('paged')
-        void walkDirectoryToFsidx(rootHandle, io, {
-          onProgress: (p) => {
-            if (runId !== backgroundIndexGen.current) return
-            setProgress({
-              phase: 'indexing',
-              scanned: p.scanned,
-              message: 'Hintergrund-Index (.fsidx)…',
-            })
-            setManifest((m) => (m ? { ...m, stats: p.stats } : m))
+        const priorMeta = await readMeta(io)
+        const resumeWalk = priorMeta?.indexIncomplete === true
+        void runFsidxWalkJob(
+          rootHandle,
+          io,
+          sourcesWithVaults,
+          vaultRoots,
+          rbaseRoots,
+          initial,
+          ui,
+          {
+            runId,
+            resume: resumeWalk,
+            progressMessage: resumeWalk
+              ? 'Index wird fortgesetzt…'
+              : 'Hintergrund-Index (.fsidx)…',
           },
-          onDirWritten: (shard) => {
-            if (runId !== backgroundIndexGen.current) return
-            if (shard.path === '' || loadedDirsRef.current.has(shard.path)) {
-              startTransition(() => mergeLoadedShard(shard.path, shard))
-            }
-          },
-          shouldAbort: () => runId !== backgroundIndexGen.current,
-        })
-          .then(async ({ meta, vaultRoots: walkVaults, rbaseRoots: walkRbase }) => {
-            if (runId !== backgroundIndexGen.current) return
-            lastMetaRef.current = meta
-            const mergedVaults = mergeVaultRootLists(walkVaults, vaultRoots)
-            const mergedRbase = mergeRBaseRootLists(walkRbase, rbaseRoots)
-            await applyEt2FromDisk(io)
-            await loadSearchShards(io)
-            const entryCount = meta.stats.files + meta.stats.directories
-            const storeForBackfill = {
-              ...sourcesWithVaults,
-              vaultRoots: mergedVaults,
-              rbaseRoots: mergedRbase,
-            }
-            const backfill = await applyFullTextBackfill(io, meta, storeForBackfill, {
-              shouldAbort: () => runId !== backgroundIndexGen.current,
-              onProgress: (done, total) => {
-                if (runId !== backgroundIndexGen.current) return
-                setProgress({
-                  phase: 'indexing',
-                  scanned: done,
-                  total,
-                  message: 'Volltext-Index…',
-                })
-              },
-            })
-            await loadSearchShards(io)
-            let nextManifest: FileIndexManifest
-            if (shouldUseMemoryIndex(entryCount)) {
-              nextManifest = reconcileLockedVaultsInManifest(
-                await hydrateManifestFromDirShards(io, meta),
-                mergedVaults,
-              )
-              setIndexMode('memory')
-            } else {
-              setIndexMode('paged')
-              nextManifest = {
-                ...(await loadWorkingSetDirs(io, meta.rootName, meta.indexedAt, '')),
-                stats: meta.stats,
-              }
-            }
-            if (backfill.searchBlobByPath.size > 0) {
-              nextManifest = mergeFulltextSearchBlobsIntoManifest(
-                nextManifest,
-                backfill.searchBlobByPath,
-              )
-            }
-            setManifest(
-              shouldUseMemoryIndex(entryCount)
-                ? rebuildManifestTreeFromEntries(nextManifest)
-                : nextManifest,
-            )
-            setFileSources((fs) =>
-              fs?.kind === 'handles'
-                ? { ...fs, vaultRoots: mergedVaults, rbaseRoots: mergedRbase }
-                : fs,
-            )
-            persistNow(
-              initial,
-              'handles',
-              '',
-              null,
-              mergedVaults,
-              mergedRbase,
-              undefined,
-              meta,
-            )
-            setProgress({
-              phase: 'ready',
-              scanned: entryCount,
-              message: undefined,
-            })
-          })
-          .catch((err) => {
-            if (runId !== backgroundIndexGen.current) return
-            if (err instanceof DOMException && err.name === 'AbortError') return
-            setProgress({
-              phase: 'error',
-              scanned: 0,
-              message:
-                err instanceof Error ? err.message : 'Hintergrund-Index fehlgeschlagen',
-            })
-          })
+        )
         return
       }
 
@@ -1378,14 +1490,7 @@ export function useFileIndex() {
       })
     }
     },
-    [
-      persistNow,
-      applyEt2FromDisk,
-      loadSearchShards,
-      loadWorkingSetDirs,
-      mergeLoadedShard,
-      attachWorkspaceFromFsidxHandle,
-    ],
+    [persistNow, attachWorkspaceFromFsidxHandle, runFsidxWalkJob],
   )
 
   const indexFromPicker = useCallback(async () => {

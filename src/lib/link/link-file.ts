@@ -122,9 +122,17 @@ export async function writeLinkFileToStore(
 export async function createNewLinkFile(
   store: FileSourceStore,
   dirPath: string,
-  options: { url: string; title?: string; indexedPaths?: string[]; fileName?: string },
+  options: {
+    url: string
+    title?: string
+    note?: string
+    openIn?: FsidxLinkOpenIn
+    indexedPaths?: string[]
+    fileName?: string
+  },
 ): Promise<{ linkPath: string; row: RawFileRow }> {
   const indexed = options.indexedPaths ?? []
+  const title = options.title?.trim() || 'Link'
   let linkPath: string
   if (options.fileName?.trim()) {
     const fn = options.fileName.trim()
@@ -133,10 +141,13 @@ export async function createNewLinkFile(
       : linkFileName(fn.replace(/\.json$/i, ''))
     linkPath = dirPath ? `${dirPath}/${name}` : name
   } else {
-    linkPath = pickNewLinkPath(dirPath, indexed)
+    linkPath = pickNewLinkPath(dirPath, indexed, title)
   }
-  const title = options.title?.trim() || 'Link'
-  const doc = emptyLinkFile(title, options.url)
+  const doc: FsidxLinkFile = {
+    ...emptyLinkFile(title, options.url),
+    note: options.note?.trim() ?? '',
+    ...(options.openIn === 'tab' || options.openIn === 'iframe' ? { openIn: options.openIn } : {}),
+  }
   const { row } = await writeLinkFileToStore(store, linkPath, doc)
   return { linkPath, row }
 }

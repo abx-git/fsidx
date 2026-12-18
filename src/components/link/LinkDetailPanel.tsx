@@ -1,5 +1,6 @@
 import { ExternalLink, Link2, Loader2 } from 'lucide-react'
 import type { FsidxLinkFile, FsidxLinkOpenIn } from '../../types/link-file'
+import { parseLinkInput } from '../../lib/link/parse-link-input'
 
 interface LinkDetailPanelProps {
   linkPath: string
@@ -111,8 +112,26 @@ export function LinkDetailPanel({
                 value={doc.url}
                 disabled={!canWrite}
                 onChange={(e) => onChange({ url: e.target.value })}
+                onPaste={(e) => {
+                  if (!canWrite) return
+                  const text = e.clipboardData.getData('text')
+                  const parsed = parseLinkInput(text)
+                  if (!parsed) return
+                  const onlyUrl = text.trim() === parsed.url || /^https?:\/\//i.test(text.trim())
+                  if (onlyUrl && !text.includes('\n') && !text.includes('[')) return
+                  e.preventDefault()
+                  onChange({
+                    title: parsed.title,
+                    url: parsed.url,
+                    note: parsed.note || doc.note,
+                    openIn: parsed.openIn,
+                  })
+                }}
                 className="mt-1 w-full rounded-md border border-zinc-300 bg-white px-2 py-1.5 font-mono text-sm dark:border-zinc-600 dark:bg-zinc-900"
               />
+              <span className="mt-0.5 block text-[10px] font-normal text-zinc-400">
+                Titel + URL einfügen (Markdown oder Zeilen) wird automatisch aufgeteilt.
+              </span>
             </label>
             {doc.url && (
               <a

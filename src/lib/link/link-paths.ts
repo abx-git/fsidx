@@ -10,15 +10,20 @@ export function linkFileName(baseLabel: string, attempt = 0): string {
   return `${stem}${LINK_JSON_SUFFIX}`
 }
 
-export function defaultNewLinkPath(dirPath: string, attempt = 0): string {
-  const name = linkFileName('Link', attempt)
+export function defaultNewLinkPath(dirPath: string, attempt = 0, baseLabel = 'Link'): string {
+  const name = linkFileName(baseLabel, attempt)
   return dirPath ? `${dirPath}/${name}` : name
 }
 
-export function pickNewLinkPath(dirPath: string, indexedPaths: string[]): string {
+export function pickNewLinkPath(
+  dirPath: string,
+  indexedPaths: string[],
+  baseLabel = 'Link',
+): string {
+  const label = baseLabel.trim() || 'Link'
   for (let attempt = 0; attempt < 200; attempt++) {
-    const candidate = defaultNewLinkPath(dirPath, attempt)
+    const candidate = defaultNewLinkPath(dirPath, attempt, label)
     if (!indexedPaths.includes(candidate)) return candidate
   }
-  return defaultNewLinkPath(dirPath, Date.now() % 1000)
+  return defaultNewLinkPath(dirPath, Date.now() % 1000, label)
 }

@@ -19,11 +19,13 @@ interface GitScopeToolsDialogProps {
 export function GitScopeToolsButton({
   gitClient,
   onOpen,
+  className,
 }: {
   workspaceRootName: string
   scopePath: string
   gitClient: GitClientState
   onOpen: () => void
+  className?: string
 }) {
   const title = gitClient.loading
     ? 'Git wird geprüft…'
@@ -35,7 +37,10 @@ export function GitScopeToolsButton({
     <button
       type="button"
       onClick={onOpen}
-      className="inline-flex items-center gap-1 rounded-md border border-zinc-300 bg-white px-2 py-0.5 text-[11px] font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-600 dark:bg-zinc-900 dark:text-zinc-200"
+      className={
+        className ??
+        'inline-flex items-center gap-1 rounded-md border border-zinc-300 bg-white px-2 py-0.5 text-[11px] font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-600 dark:bg-zinc-900 dark:text-zinc-200'
+      }
       title={title}
     >
       <GitBranch className="h-3 w-3" aria-hidden />

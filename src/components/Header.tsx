@@ -37,8 +37,9 @@ interface HeaderProps {
   vaultRoots?: string[]
   folderBookmarks?: FolderBookmark[]
   activeFolderName?: string | null
-  canSaveFolderBookmark?: boolean
-  onSaveFolderBookmark?: () => void
+  currentWorkspaceBookmarked?: boolean
+  canToggleWorkspaceBookmark?: boolean
+  onToggleWorkspaceBookmark?: () => void
   onOpenFolderBookmark?: (bookmark: FolderBookmark) => void
   onRemoveFolderBookmark?: (id: string) => void
   pathBookmarks?: WorkspaceBookmark[]
@@ -71,8 +72,9 @@ export function Header({
   vaultRoots = [],
   folderBookmarks = [],
   activeFolderName = null,
-  canSaveFolderBookmark = false,
-  onSaveFolderBookmark,
+  currentWorkspaceBookmarked = false,
+  canToggleWorkspaceBookmark = false,
+  onToggleWorkspaceBookmark,
   onOpenFolderBookmark,
   onRemoveFolderBookmark,
   pathBookmarks = [],
@@ -212,8 +214,9 @@ export function Header({
         workspaceName={manifest?.rootName ?? null}
         folderBookmarks={folderBookmarks}
         activeFolderName={activeFolderName}
-        canSaveFolderBookmark={canSaveFolderBookmark}
-        onSaveFolderBookmark={onSaveFolderBookmark}
+        currentWorkspaceBookmarked={currentWorkspaceBookmarked}
+        canToggleWorkspaceBookmark={canToggleWorkspaceBookmark}
+        onToggleWorkspaceBookmark={onToggleWorkspaceBookmark}
         onOpenFolderBookmark={onOpenFolderBookmark}
         onRemoveFolderBookmark={onRemoveFolderBookmark}
         pathBookmarks={pathBookmarks}

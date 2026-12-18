@@ -19,6 +19,9 @@ function isActive(bookmark: WorkspaceBookmark, scopePath: string, selectedPath: 
   return scope === bookmark.path
 }
 
+const starBtn =
+  'shrink-0 inline-flex items-center rounded-md border px-1.5 py-0.5 text-[10px] font-medium'
+
 export function BookmarksStrip({
   bookmarks,
   scopePath,
@@ -30,44 +33,36 @@ export function BookmarksStrip({
   embedded = false,
 }: BookmarksStripProps) {
   const shell = embedded
-    ? 'flex items-center gap-2 py-0.5'
+    ? 'flex min-w-0 flex-1 items-center gap-1.5'
     : 'flex items-center gap-2 border-b border-zinc-100 px-3 py-1.5 dark:border-zinc-800/80'
-
-  if (bookmarks.length === 0) {
-    return (
-      <div className={shell}>
-        <button
-          type="button"
-          onClick={onToggleScopeBookmark}
-          className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-medium ${
-            scopeBookmarked
-              ? 'border-amber-300 bg-amber-50 text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100'
-              : 'border-zinc-300 bg-white text-zinc-600 dark:border-zinc-600 dark:bg-zinc-900 dark:text-zinc-300'
-          }`}
-          title="Aktuellen Ordnerpfad im Workspace als Lesezeichen speichern"
-        >
-          <Star className={`h-3 w-3 ${scopeBookmarked ? 'fill-current' : ''}`} aria-hidden />
-          Ort merken
-        </button>
-        <span className="text-[10px] text-zinc-400">Noch keine Pfad-Lesezeichen</span>
-      </div>
-    )
-  }
 
   return (
     <div className={shell}>
-      {!embedded && <Bookmark className="h-3.5 w-3.5 shrink-0 text-amber-600" aria-hidden />}
+      {embedded ? (
+        <span className="shrink-0" title="Pfade">
+          <Bookmark
+            className="h-3.5 w-3.5 text-zinc-500 dark:text-zinc-400"
+            aria-hidden
+          />
+        </span>
+      ) : (
+        <Bookmark className="h-3.5 w-3.5 shrink-0 text-amber-600" aria-hidden />
+      )}
       <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto overscroll-x-contain py-0.5">
         <button
           type="button"
           onClick={onToggleScopeBookmark}
-          className={`shrink-0 inline-flex items-center gap-0.5 rounded-md border px-1.5 py-0.5 text-[10px] font-medium ${
+          className={`${starBtn} ${
             scopeBookmarked
               ? 'border-amber-300 bg-amber-50 text-amber-950 dark:border-amber-800 dark:bg-amber-950/40'
               : 'border-zinc-300 bg-white text-zinc-600 dark:border-zinc-600 dark:bg-zinc-900'
           }`}
-          title={scopeBookmarked ? 'Pfad-Lesezeichen für diesen Ort entfernen' : 'Aktuellen Ordner im Workspace merken'}
-          aria-label="Pfad-Lesezeichen für aktuellen Ort"
+          title={
+            scopeBookmarked
+              ? 'Pfad-Lesezeichen für diesen Ort entfernen'
+              : 'Aktuellen Ort merken'
+          }
+          aria-label="Pfad merken"
         >
           <Star className={`h-3 w-3 ${scopeBookmarked ? 'fill-current' : ''}`} />
         </button>

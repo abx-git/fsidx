@@ -966,6 +966,25 @@ function App() {
     await addFolderBookmark(fileSources.root)
   }, [addFolderBookmark, fileSources, supportsFsPicker])
 
+  const currentFolderBookmark = useMemo(() => {
+    const name = manifest?.rootName
+    if (!name) return undefined
+    return folderBookmarks.find((b) => b.folderName === name)
+  }, [folderBookmarks, manifest?.rootName])
+
+  const currentWorkspaceBookmarked = Boolean(currentFolderBookmark)
+
+  const handleToggleWorkspaceBookmark = useCallback(() => {
+    if (currentFolderBookmark) {
+      void removeFolderBookmarkById(currentFolderBookmark.id)
+    } else {
+      void handleSaveFolderBookmark()
+    }
+  }, [currentFolderBookmark, removeFolderBookmarkById, handleSaveFolderBookmark])
+
+  const canToggleWorkspaceBookmark =
+    supportsFsPicker && fileSources?.kind === 'handles'
+
   const handleOpenFolderBookmark = useCallback(
     async (bookmark: FolderBookmark) => {
       const handle = await resolveFolderBookmarkHandle(bookmark)
@@ -2828,8 +2847,9 @@ function App() {
         vaultRoots={fileSources?.vaultRoots}
         folderBookmarks={folderBookmarks}
         activeFolderName={manifest?.rootName ?? null}
-        canSaveFolderBookmark={supportsFsPicker && fileSources?.kind === 'handles'}
-        onSaveFolderBookmark={() => void handleSaveFolderBookmark()}
+        currentWorkspaceBookmarked={currentWorkspaceBookmarked}
+        canToggleWorkspaceBookmark={canToggleWorkspaceBookmark}
+        onToggleWorkspaceBookmark={handleToggleWorkspaceBookmark}
         onOpenFolderBookmark={(b) => void handleOpenFolderBookmark(b)}
         onRemoveFolderBookmark={(id) => void removeFolderBookmarkById(id)}
         pathBookmarks={bookmarks}

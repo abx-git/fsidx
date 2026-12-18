@@ -1,87 +1,110 @@
-import { FolderOpen, FolderPlus, X } from 'lucide-react'
+import { FolderOpen, Star, X } from 'lucide-react'
 import type { FolderBookmark } from '../lib/folder-bookmarks'
 
 interface FolderBookmarksStripProps {
   bookmarks: FolderBookmark[]
   activeFolderName?: string | null
-  canSaveCurrent?: boolean
+  /** Aktuellen Workspace bereits als Lesezeichen gespeichert. */
+  currentBookmarked?: boolean
+  canToggleCurrent?: boolean
   saving?: boolean
-  onSaveCurrent?: () => void
+  onToggleCurrent?: () => void
   onOpen: (bookmark: FolderBookmark) => void
   onRemove: (id: string) => void
   compact?: boolean
-  /** Kein äußerer Rahmen — Abschnitt sitzt in {@link HeaderBookmarksBar}. */
   embedded?: boolean
 }
+
+const starBtn =
+  'shrink-0 inline-flex items-center rounded-md border px-1.5 py-0.5 text-[10px] font-medium'
 
 export function FolderBookmarksStrip({
   bookmarks,
   activeFolderName = null,
-  canSaveCurrent = false,
+  currentBookmarked = false,
+  canToggleCurrent = false,
   saving = false,
-  onSaveCurrent,
+  onToggleCurrent,
   onOpen,
   onRemove,
   compact = false,
   embedded = false,
 }: FolderBookmarksStripProps) {
-  if (bookmarks.length === 0 && !canSaveCurrent) return null
+  if (bookmarks.length === 0 && !canToggleCurrent) return null
+
+  const shell = embedded
+    ? 'flex min-w-0 flex-1 items-center gap-1.5'
+    : compact
+      ? 'flex items-center gap-2 border-b border-zinc-200 px-2 py-1 dark:border-zinc-700'
+      : 'flex items-center gap-2 rounded-lg border border-zinc-200 bg-zinc-50/80 px-2.5 py-2 dark:border-zinc-700 dark:bg-zinc-900/50'
 
   return (
-    <div
-      className={`flex flex-wrap items-center gap-1.5 text-xs ${
-        embedded
-          ? ''
-          : compact
-            ? 'border-b border-zinc-200 px-2 py-1.5 dark:border-zinc-700'
-            : 'rounded-lg border border-zinc-200 bg-zinc-50/80 px-2.5 py-2 dark:border-zinc-700 dark:bg-zinc-900/50'
-      }`}
-    >
-      {!embedded && (
-        <span className="inline-flex shrink-0 items-center gap-1 font-medium text-emerald-800 dark:text-emerald-200">
+    <div className={shell}>
+      {embedded ? (
+        <span className="shrink-0" title="Workspaces">
+          <FolderOpen
+            className="h-3.5 w-3.5 text-zinc-500 dark:text-zinc-400"
+            aria-hidden
+          />
+        </span>
+      ) : (
+        <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-zinc-600 dark:text-zinc-300">
           <FolderOpen className="h-3.5 w-3.5" aria-hidden />
           Workspaces
         </span>
       )}
-      {canSaveCurrent && onSaveCurrent && (
-        <button
-          type="button"
-          disabled={saving}
-          onClick={onSaveCurrent}
-          className="inline-flex items-center gap-1 rounded-md border border-emerald-300 bg-white px-2 py-0.5 text-[11px] font-medium text-emerald-900 hover:bg-emerald-50 disabled:opacity-50 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-100"
-          title="Den gerade geöffneten Ordner als Workspace-Lesezeichen speichern"
-        >
-          <FolderPlus className="h-3 w-3" aria-hidden />
-          Workspace merken
-        </button>
-      )}
-      {bookmarks.map((b) => {
-        const active = activeFolderName != null && b.folderName === activeFolderName
-        return (
-          <span key={b.id} className="inline-flex max-w-[14rem] items-center gap-0.5">
-            <button
-              type="button"
-              onClick={() => onOpen(b)}
-              className={`truncate rounded-md border px-2 py-0.5 text-[11px] ${
-                active
-                  ? 'border-emerald-500 bg-emerald-100 font-medium text-emerald-950 dark:border-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-50'
-                  : 'border-zinc-300 bg-white text-zinc-800 hover:bg-zinc-100 dark:border-zinc-600 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800'
-              }`}
-              title={`Workspace öffnen: ${b.label}`}
-            >
-              {b.label}
-            </button>
-            <button
-              type="button"
-              onClick={() => onRemove(b.id)}
-              className="rounded p-0.5 text-zinc-400 hover:bg-zinc-200 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
-              aria-label={`Lesezeichen ${b.label} entfernen`}
-            >
-              <X className="h-3 w-3" />
-            </button>
-          </span>
-        )
-      })}
+      <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto overscroll-x-contain py-0.5">
+        {canToggleCurrent && onToggleCurrent && (
+          <button
+            type="button"
+            disabled={saving}
+            onClick={onToggleCurrent}
+            className={`${starBtn} ${
+              currentBookmarked
+                ? 'border-amber-300 bg-amber-50 text-amber-950 dark:border-amber-800 dark:bg-amber-950/40'
+                : 'border-zinc-300 bg-white text-zinc-600 dark:border-zinc-600 dark:bg-zinc-900'
+            }`}
+            title={
+              currentBookmarked
+                ? 'Workspace-Lesezeichen entfernen'
+                : 'Aktuellen Workspace merken'
+            }
+            aria-label="Workspace merken"
+          >
+            <Star className={`h-3 w-3 ${currentBookmarked ? 'fill-current' : ''}`} />
+          </button>
+        )}
+        {bookmarks.map((b) => {
+          const active = activeFolderName != null && b.folderName === activeFolderName
+          return (
+            <span key={b.id} className="group relative shrink-0">
+              <button
+                type="button"
+                onClick={() => onOpen(b)}
+                className={`max-w-[11rem] truncate rounded-md border px-2 py-0.5 text-[11px] font-medium ${
+                  active
+                    ? 'border-amber-400 bg-amber-50 text-amber-950 dark:border-amber-700 dark:bg-amber-950/50 dark:text-amber-100'
+                    : 'border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200'
+                }`}
+                title={b.label}
+              >
+                {b.label}
+              </button>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  onRemove(b.id)
+                }}
+                className="absolute -right-1 -top-1 hidden h-4 w-4 items-center justify-center rounded-full border border-zinc-300 bg-white text-zinc-500 shadow group-hover:flex dark:border-zinc-600 dark:bg-zinc-800"
+                aria-label={`Lesezeichen „${b.label}“ entfernen`}
+              >
+                <X className="h-2.5 w-2.5" />
+              </button>
+            </span>
+          )
+        })}
+      </div>
     </div>
   )
 }

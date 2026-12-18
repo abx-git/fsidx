@@ -2788,12 +2788,6 @@ function App() {
       onToggleScopeBookmark={handleToggleScopeBookmark}
       onBookmarkActivate={handleBookmarkActivate}
       onBookmarkRemove={removeBookmark}
-      folderBookmarks={folderBookmarks}
-      activeFolderName={manifest?.rootName ?? null}
-      canSaveFolderBookmark={supportsFsPicker && fileSources?.kind === 'handles'}
-      onSaveFolderBookmark={() => void handleSaveFolderBookmark()}
-      onOpenFolderBookmark={(b) => void handleOpenFolderBookmark(b)}
-      onRemoveFolderBookmark={(id) => void removeFolderBookmarkById(id)}
       gitClient={manifest ? gitClient : null}
     />
   )

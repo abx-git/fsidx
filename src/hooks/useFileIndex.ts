@@ -93,6 +93,7 @@ import {
   type FsidxFileIO,
   type FsidxMeta,
 } from '../lib/fsidx-on-disk'
+import { sessionMatchesWorkspace } from '../lib/fsidx-on-disk/session-match'
 
 function applySessionUi(
   session: {
@@ -1294,9 +1295,19 @@ export function useFileIndex() {
     }
   }, [manifest, sourceKind, currentPath, selectedId, fileSources, persistNow, progress.phase])
 
+  const abortInFlightWorkspaceWork = useCallback(() => {
+    backgroundIndexGen.current += 1
+    incrementalSyncGen.current += 1
+    if (persistTimer.current) clearTimeout(persistTimer.current)
+    loadedDirsRef.current = new Set()
+    void searchClientRef.current.setShards([])
+    setEt2TaskCountByDirState(new Map())
+    setEt2TaskPaths([])
+  }, [])
+
   const runProgressiveIndexFromHandle = useCallback(
     async (directoryHandle: FileSystemDirectoryHandle, progressMessage?: string) => {
-      backgroundIndexGen.current += 1
+      abortInFlightWorkspaceWork()
       const runId = backgroundIndexGen.current
       setProgress({
         phase: 'reading',
@@ -1305,10 +1316,12 @@ export function useFileIndex() {
       })
       setNeedsFolderReconnect(false)
       setOnDiskWarning(null)
-      loadedDirsRef.current = new Set()
       try {
       const { rootName, rootHandle, shallowRows, fileSources: sources } =
         await beginProgressiveIndexFromHandle(directoryHandle)
+
+      const ioProbe = handleFsidxIO(rootHandle)
+      const metaForMatch = await readMeta(ioProbe)
 
       lockAllVaults()
       let vaultRoots = mergeVaultRootLists(
@@ -1331,7 +1344,7 @@ export function useFileIndex() {
       await saveDirectoryHandle(rootHandle)
 
       const session = await loadWorkspaceSession()
-      const reuseNavigation = session?.manifest.rootName === rootName
+      const reuseNavigation = sessionMatchesWorkspace(session, rootName, metaForMatch)
       const ui = {
         currentPath: reuseNavigation ? (session?.currentPath ?? '') : '',
         selectedId: reuseNavigation ? (session?.selectedId ?? null) : null,
@@ -1490,7 +1503,7 @@ export function useFileIndex() {
       })
     }
     },
-    [persistNow, attachWorkspaceFromFsidxHandle, runFsidxWalkJob],
+    [persistNow, attachWorkspaceFromFsidxHandle, runFsidxWalkJob, abortInFlightWorkspaceWork],
   )
 
   const indexFromPicker = useCallback(async () => {

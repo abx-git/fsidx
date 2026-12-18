@@ -241,12 +241,12 @@ export function Et2TaskDetailForm({
         </div>
       )}
 
-      <div className="mt-1 flex min-h-0 flex-1 flex-col">
+      <div className="mt-1 flex min-h-0 flex-1 flex-col overflow-hidden">
         <label className={labelClass} htmlFor="et2-detail-body">
           Notiz
         </label>
         <div
-          className="mt-0.5 min-h-0 flex-1 overflow-y-auto [&_.markdown-preview]:max-w-none"
+          className="mt-0.5 flex min-h-0 flex-1 flex-col overflow-hidden [&_.markdown-preview]:max-w-none"
           data-et2-detail-field
           id="et2-detail-body"
         >
@@ -257,12 +257,12 @@ export function Et2TaskDetailForm({
             simple
             docPath={assetDocPath}
             fileSources={fileSources}
-            minHeightClass="min-h-[4.5rem]"
+            minHeightClass="min-h-0"
           />
         </div>
       </div>
 
-      <div className="mt-1.5 max-h-[38%] shrink-0 space-y-1 overflow-y-auto">
+      <div className="mt-1.5 max-h-44 shrink-0 space-y-1 overflow-y-auto overscroll-contain border-t border-zinc-100 pt-1.5 dark:border-zinc-800">
         <div>
           <label className={labelClass} htmlFor="et2-detail-tags">
             Tags

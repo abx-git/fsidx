@@ -196,7 +196,9 @@ export function TskDetailPanel({
 
       <div
         className={`flex min-h-0 flex-col overflow-y-auto border-b border-zinc-200 dark:border-zinc-800 ${
-          detailExpanded ? 'max-h-[30vh] shrink-0 flex-[0_0_auto]' : 'flex-[0_1_40%]'
+          detailExpanded
+            ? 'max-h-48 shrink-0'
+            : 'max-h-[min(36vh,40%)] min-h-[6rem] shrink-0'
         }`}
       >
         {loading ? (
@@ -253,7 +255,7 @@ export function TskDetailPanel({
             <Loader2 className="h-4 w-4 animate-spin" /> Aufgabe laden…
           </p>
         ) : (
-          <>
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
             <div className="flex shrink-0 items-center justify-between border-b border-zinc-200 px-2 py-0.5 dark:border-zinc-800">
               <span className="text-[10px] font-medium text-zinc-500">Detail</span>
               <button
@@ -299,7 +301,7 @@ export function TskDetailPanel({
               fileSources={fileSources}
               tskPath={tskPath}
             />
-          </>
+          </div>
         )}
       </div>
     </div>

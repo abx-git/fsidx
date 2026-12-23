@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { buildE2EmbedUrl, buildE2HostEditorUrl, buildE2IframeSrc } from './e2-embed'
+import {
+  EMBED_DOWNLOAD_MESSAGE,
+  applyE2EmbedDownloadMessage,
+  buildE2EmbedUrl,
+  buildE2HostEditorUrl,
+  buildE2IframeSrc,
+} from './e2-embed'
 
 describe('e2-embed urls', () => {
   it('nutzt /embed/ für Vorschau und /host/ für volles E2', () => {
@@ -12,5 +18,10 @@ describe('e2-embed urls', () => {
   it('buildE2IframeSrc wählt Oberfläche', () => {
     expect(buildE2IframeSrc('embed', false)).toBe(buildE2EmbedUrl(false))
     expect(buildE2IframeSrc('full', true)).toBe(buildE2HostEditorUrl())
+  })
+
+  it('applyE2EmbedDownloadMessage rejects invalid payloads', () => {
+    expect(applyE2EmbedDownloadMessage({ type: 'other' })).toBe(false)
+    expect(applyE2EmbedDownloadMessage({ type: EMBED_DOWNLOAD_MESSAGE })).toBe(false)
   })
 })

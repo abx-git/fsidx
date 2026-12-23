@@ -8,6 +8,7 @@ export const EMBED_DOCUMENT_MESSAGE = 'e2/embed-document'
 export const EMBED_REQUEST_SAVE_MESSAGE = 'e2/embed-request-save'
 export const EMBED_SAVE_ACK_MESSAGE = 'e2/embed-save-ack'
 export const EMBED_DIRTY_MESSAGE = 'e2/embed-dirty'
+export const EMBED_DOWNLOAD_MESSAGE = 'e2/embed-download'
 
 export type E2EmbedLoadMessage = {
   type: typeof EMBED_LOAD_MESSAGE
@@ -75,4 +76,27 @@ export function buildE2IframeSrc(surface: E2EditorSurface, canWrite: boolean): s
 export function parseE2EmbedMessage(data: unknown): Record<string, unknown> | null {
   if (!data || typeof data !== 'object') return null
   return data as Record<string, unknown>
+}
+
+/** Apply `e2/embed-download` from the E2 iframe (exports when sandbox blocks anchor downloads). */
+export function applyE2EmbedDownloadMessage(msg: Record<string, unknown>): boolean {
+  if (msg.type !== EMBED_DOWNLOAD_MESSAGE) return false
+  const filename = typeof msg.filename === 'string' ? msg.filename.trim() : ''
+  const mime = typeof msg.mime === 'string' ? msg.mime : 'application/octet-stream'
+  const dataBase64 = typeof msg.dataBase64 === 'string' ? msg.dataBase64 : ''
+  if (!filename || !dataBase64) return false
+  const binary = atob(dataBase64)
+  const bytes = new Uint8Array(binary.length)
+  for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i)
+  const blob = new Blob([bytes], { type: mime })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = filename
+  a.rel = 'noopener'
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  URL.revokeObjectURL(url)
+  return true
 }

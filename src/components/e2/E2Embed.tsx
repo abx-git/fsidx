@@ -14,6 +14,7 @@ import {
   EMBED_READY_MESSAGE,
   EMBED_REQUEST_SAVE_MESSAGE,
   EMBED_SAVE_ACK_MESSAGE,
+  applyE2EmbedDownloadMessage,
   buildE2IframeSrc,
   e2EmbedOrigin,
   parseE2EmbedMessage,
@@ -26,7 +27,7 @@ import { isE2BoardSnapshotText } from '../../lib/e2/e2-board-paths'
 
 const FLUSH_TIMEOUT_MS = 2500
 const E2_IFRAME_SANDBOX =
-  'allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-forms allow-modals'
+  'allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-forms allow-modals allow-downloads'
 
 export type E2EmbedHandle = {
   requestFlush: () => void
@@ -210,6 +211,8 @@ export const E2Embed = forwardRef<E2EmbedHandle, E2EmbedProps>(function E2Embed(
       if (evt.source !== iframeRef.current?.contentWindow) return
       const msg = parseE2EmbedMessage(evt.data)
       if (!msg?.type) return
+
+      if (applyE2EmbedDownloadMessage(msg)) return
 
       if (msg.type === EMBED_READY_MESSAGE) {
         const protocol = typeof msg.hostProtocol === 'number' ? msg.hostProtocol : 0

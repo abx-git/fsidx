@@ -94,8 +94,8 @@ projekt/phase/
 ### E2 Domänenmodell (`*.e2.json`)
 
 - **[E2](https://github.com/abx-git/E2)** (Event Storming, DDD, BDD, …) — **nicht** dasselbe wie **ET2** (Aufgaben / `*.tsk.json`).
-- Anlegen: **Anlegen → E2-Board** (leeres Board). In fsidx nur **Vorschau** (read-only-Embed); **Bearbeiten** über **„In E2 bearbeiten…“** (Toolbar, Kontextmenü oder Detailpanel) → eigener Tab (`e2-edit.html?path=…`) pro Datei. Im Bearbeiten-Tab bleibt die E2-Instanz in einer **Session** aktiv (kein erneutes `embed-load` nach Autosave), damit WYSIWYG und Attributeigenschaften nicht zurückgesetzt werden.
-- Pro Tab genau **eine** `.e2.json`; Speichern/Autosave nur in diese Datei (kein Überschreiben anderer Dateien). Mehrere Tabs = mehrere Boards parallel. fsidx-Vorschau aktualisiert sich per Broadcast nach Speichern.
+- Anlegen: **Anlegen → E2-Board** (leeres Board). In fsidx nur **Vorschau** (read-only-Embed unter E2 `/embed/`); **Bearbeiten** über **„In E2 bearbeiten…“** → **eigenes Browser-Tab** (`e2-edit.html?path=…`), darin volles E2 (`/host/`, ohne Embed-Einschränkungen). Der fsidx-Haupttab bleibt unabhängig weiter nutzbar.
+- Pro Bearbeiten-Tab genau **eine** `.e2.json`; kontinuierliches Autosave in diese Datei. Mehrere Tabs = mehrere Boards parallel. Vorschau in fsidx lädt nach Speichern per Broadcast nach (read-only-Embed, `follow-parent`).
 - **Notizen** auf dem Board werden im **E2-Embed** gerendert (`storm-element-card.tsx`). **Notiz (wie bisher)** = bisheriges Erscheinungsbild; **Entwurfs-Notiz** = gestrichelter Rahmen — Palette „Entwurfs-Notiz“ oder Auswahl in der Detail-Sidebar beim Bearbeiten (`metadata.noteVariant: draft`).
 - Host-Protokoll v1 ab E2 **0.2.3**; Workspace-Handle muss im gleichen Browser wie fsidx vergeben sein (IndexedDB).
 - Optional: `VITE_E2_EMBED_ORIGIN` (Default `https://abx-git.github.io/E2`) für eine andere E2-Instanz.

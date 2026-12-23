@@ -1,4 +1,4 @@
-import { navigateFsidxMainTo } from '../named-window'
+import { e2EditorWindowName, openOrFocusNamedWindow } from '../named-window'
 
 /** Relativer Workspace-Pfad für ?path= (kein .., kein führendes /). */
 export function normalizeE2EditorPathParam(raw: string | null): string | null {
@@ -16,6 +16,7 @@ export function buildE2EditorTabUrl(relativePath: string): string {
   return url.href
 }
 
+/** Eigenes Browser-Tab pro Board — fsidx-Haupttab bleibt unverändert. */
 export function openE2EditorTab(relativePath: string): void {
-  navigateFsidxMainTo(buildE2EditorTabUrl(relativePath))
+  openOrFocusNamedWindow(buildE2EditorTabUrl(relativePath), e2EditorWindowName(relativePath))
 }

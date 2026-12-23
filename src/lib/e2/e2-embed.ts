@@ -38,20 +38,38 @@ export function e2EmbedOrigin(): string {
   }
 }
 
-/** Bump when fsidx needs a newer E2 /embed UI (iframe cache bust). */
-const E2_EMBED_UI_REV = '6'
+/** Bump when fsidx needs a newer E2 embed/host UI (iframe cache bust). */
+const E2_EMBED_UI_REV = '7'
 
-export function buildE2EmbedUrl(canWrite: boolean): string {
+export type E2EditorSurface = 'embed' | 'full'
+
+function e2HostQueryBase(): URLSearchParams {
   const params = new URLSearchParams({
-    embed: '1',
     boardAutoLoad: '0',
-    editable: canWrite ? '1' : '0',
     hostUi: E2_EMBED_UI_REV,
   })
   if (typeof window !== 'undefined') {
     params.set('parentOrigin', window.location.origin)
   }
+  return params
+}
+
+/** Read-only or inline preview — lightweight `/embed/` shell. */
+export function buildE2EmbedUrl(canWrite: boolean): string {
+  const params = e2HostQueryBase()
+  params.set('embed', '1')
+  params.set('editable', canWrite ? '1' : '0')
   return `${E2_EMBED_ORIGIN}/embed/?${params.toString()}`
+}
+
+/** Bearbeiten-Tab — volles E2 unter `/host/` (gleiches Host-Protokoll). */
+export function buildE2HostEditorUrl(): string {
+  const params = e2HostQueryBase()
+  return `${E2_EMBED_ORIGIN}/host/?${params.toString()}`
+}
+
+export function buildE2IframeSrc(surface: E2EditorSurface, canWrite: boolean): string {
+  return surface === 'full' ? buildE2HostEditorUrl() : buildE2EmbedUrl(canWrite)
 }
 
 export function parseE2EmbedMessage(data: unknown): Record<string, unknown> | null {

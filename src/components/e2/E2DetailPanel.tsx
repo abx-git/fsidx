@@ -103,7 +103,7 @@ export function E2DetailPanel({
           hostFileId={filePath}
           json={json}
           canWrite={false}
-          hostJsonPushMode="session"
+          hostJsonPushMode="follow-parent"
           className="min-h-0 flex-1"
         />
       )}

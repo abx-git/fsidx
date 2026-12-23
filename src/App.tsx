@@ -556,11 +556,25 @@ function App() {
     [manifest?.entries],
   )
 
+  const e2PreviewSyncRef = useRef({
+    activeE2Path: null as string | null,
+    e2BoardViewPath: null as string | null,
+    reloadDetail: (() => Promise.resolve()) as () => void | Promise<void>,
+    reloadView: (() => Promise.resolve()) as () => void | Promise<void>,
+  })
+  e2PreviewSyncRef.current = {
+    activeE2Path,
+    e2BoardViewPath,
+    reloadDetail: e2File.reload,
+    reloadView: e2BoardViewFile.reload,
+  }
+
   useEffect(() => {
     return subscribeE2Saved((msg) => {
-      if (!fileSources || !canWrite) return
-      // Kein e2File.reload in der Vorschau — ein neues embed-load setzt den E2-Store zurück
-      // (Kontextmenü/Attribute). Bearbeiten läuft in e2-edit.html mit hostJsonPushMode session.
+      if (!fileSources) return
+      const sync = e2PreviewSyncRef.current
+      if (msg.path === sync.activeE2Path) void sync.reloadDetail()
+      if (msg.path === sync.e2BoardViewPath) void sync.reloadView()
       void (async () => {
         try {
           const text = await readTextFromStore(fileSources, msg.path)
@@ -577,7 +591,7 @@ function App() {
         }
       })()
     })
-  }, [canWrite, fileSources, registerSidecarFile])
+  }, [fileSources, registerSidecarFile])
 
   useEffect(() => {
     return subscribeEt2Saved((msg) => {

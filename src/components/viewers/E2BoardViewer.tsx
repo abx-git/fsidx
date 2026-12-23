@@ -68,7 +68,7 @@ export function E2BoardViewer({
             hostFileId={filePath}
             json={e2.json}
             canWrite={false}
-            hostJsonPushMode="session"
+            hostJsonPushMode="follow-parent"
             className={fillHeight ? 'min-h-0' : 'min-h-[min(80vh,900px)]'}
           />
         </div>

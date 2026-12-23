@@ -14,9 +14,10 @@ import {
   EMBED_READY_MESSAGE,
   EMBED_REQUEST_SAVE_MESSAGE,
   EMBED_SAVE_ACK_MESSAGE,
-  buildE2EmbedUrl,
+  buildE2IframeSrc,
   e2EmbedOrigin,
   parseE2EmbedMessage,
+  type E2EditorSurface,
 } from '../../lib/e2/e2-embed'
 import { useEmbedIframeRecovery } from '../../hooks/useEmbedIframeRecovery'
 import { shouldPushHostJsonToEmbed, type E2HostJsonPushMode } from '../../lib/e2/e2-embed-host'
@@ -35,6 +36,8 @@ interface E2EmbedProps {
   hostFileId: string
   json: string
   canWrite: boolean
+  /** embed = Vorschau; full = Bearbeiten-Tab mit vollem E2 unter /host/ */
+  editorSurface?: E2EditorSurface
   /** session: kein erneutes embed-load aus React-Props nach Autosave (Bearbeiten-Tab). */
   hostJsonPushMode?: E2HostJsonPushMode
   className?: string
@@ -46,6 +49,7 @@ export const E2Embed = forwardRef<E2EmbedHandle, E2EmbedProps>(function E2Embed(
     hostFileId,
     json,
     canWrite,
+    editorSurface = 'embed',
     hostJsonPushMode = 'follow-parent',
     className = '',
     onJsonChange,
@@ -60,7 +64,10 @@ export const E2Embed = forwardRef<E2EmbedHandle, E2EmbedProps>(function E2Embed(
   const sessionBootstrappedRef = useRef(false)
   const lastPushedParentJsonRef = useRef<string | null>(null)
   const origin = e2EmbedOrigin()
-  const embedSrc = useMemo(() => buildE2EmbedUrl(canWrite), [canWrite])
+  const embedSrc = useMemo(
+    () => buildE2IframeSrc(editorSurface, canWrite),
+    [canWrite, editorSurface],
+  )
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
   const [error, setError] = useState<string | null>(null)
   const [iframeGeneration, setIframeGeneration] = useState(0)

@@ -20,3 +20,9 @@ export function buildE2EditorTabUrl(relativePath: string): string {
 export function openE2EditorTab(relativePath: string): void {
   openOrFocusNamedWindow(buildE2EditorTabUrl(relativePath), e2EditorWindowName(relativePath))
 }
+
+/** Schließt den Bearbeiten-Tab (vom Browser geöffnet). */
+export function closeE2EditorTab(): void {
+  if (typeof window === 'undefined') return
+  window.close()
+}

@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowLeft, Loader2, PenLine, Save } from 'lucide-react'
+import { Loader2, PenLine, X } from 'lucide-react'
 import { E2Embed, type E2EmbedHandle } from '../components/e2/E2Embed'
 import { useE2File } from '../hooks/useE2File'
-import { normalizeE2EditorPathParam } from '../lib/e2/e2-editor-tab'
-import { FSIDX_MAIN_WINDOW_NAME } from '../lib/named-window'
+import { closeE2EditorTab, normalizeE2EditorPathParam } from '../lib/e2/e2-editor-tab'
 import { postE2Saved } from '../lib/e2/e2-save-broadcast'
 import {
   fileSourcesFromRootHandle,
@@ -110,6 +109,11 @@ export function E2EditPage() {
     [canWrite, persistJson],
   )
 
+  const handleCloseTab = useCallback(() => {
+    embedRef.current?.requestFlush()
+    window.setTimeout(() => closeE2EditorTab(), 400)
+  }, [])
+
   useEffect(() => {
     const flush = () => embedRef.current?.requestFlush()
     const onVisibility = () => {
@@ -126,8 +130,6 @@ export function E2EditPage() {
     }
   }, [])
 
-  const homeUrl = (import.meta.env.BASE_URL as string) || '/'
-
   return (
     <div className="fsidx-app-shell flex h-dvh flex-col bg-zinc-50 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
       <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-zinc-200 px-3 py-2 dark:border-zinc-800">
@@ -141,30 +143,29 @@ export function E2EditPage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {saving && (
+          {saving ? (
             <span className="inline-flex items-center gap-1 text-[11px] text-zinc-500">
               <Loader2 className="h-3 w-3 animate-spin" />
-              Speichern…
+              Speichert in Workspace…
             </span>
+          ) : (
+            canWrite &&
+            !booting &&
+            !bootError &&
+            !e2.loading &&
+            !e2.error && (
+              <span className="text-[11px] text-zinc-500">Autosave aktiv</span>
+            )
           )}
-          {canWrite && !booting && !bootError && !e2.loading && !e2.error && (
-            <button
-              type="button"
-              onClick={() => embedRef.current?.requestFlush()}
-              className="inline-flex items-center gap-1 rounded-lg border border-zinc-300 px-2 py-1 text-xs dark:border-zinc-600"
-            >
-              <Save className="h-3.5 w-3.5" />
-              Speichern
-            </button>
-          )}
-          <a
-            href={homeUrl}
-            target={FSIDX_MAIN_WINDOW_NAME}
+          <button
+            type="button"
+            onClick={handleCloseTab}
             className="inline-flex items-center gap-1 rounded-lg border border-zinc-300 px-2 py-1 text-xs dark:border-zinc-600"
+            title="Diesen Tab schließen"
           >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            fsidx
-          </a>
+            <X className="h-3.5 w-3.5" />
+            Tab schließen
+          </button>
         </div>
       </header>
 

@@ -149,6 +149,11 @@ import {
   toggleFsmapEmbedDisabled,
 } from './lib/fsmap/fsmap-embed-prefs'
 import { createFsmapWorkspaceAtScope } from './lib/fsmap/create-fsmap-workspace'
+import {
+  basemapPromptText,
+  parseBasemapPromptInput,
+  type FsmapBasemapChoice,
+} from './lib/fsmap/fsmap-basemap-options'
 import { mapConfigPathForScope, scopeFsmapRoot } from './lib/fsmap/fsmap-paths'
 import {
   isRBaseEmbedDisabledForRoot,
@@ -1719,12 +1724,25 @@ function App() {
       const title = window.prompt('Titel des Lageplans:', norm ? norm.split('/').pop() : 'Lageplan')
       if (title === null || !title.trim()) return
       const useSimple = window.confirm(
-        'Einstieg mit „Simple“-Koordinaten (Pixel-Karte, ohne Georeferenz und ohne XYZ-Kacheln)?\n\nOK = Simple\nAbbrechen = EPSG3857 (für echte Kacheln / GPS)',
+        '„Simple“-Koordinaten (Pixel-Karte ohne GPS)?\n\nOK = Simple (ohne Web-Basemap)\nAbbrechen = EPSG3857 (Geokoordinaten + Basemap)',
       )
       const crs = useSimple ? 'Simple' : 'EPSG3857'
+      let basemap: FsmapBasemapChoice = 'osm'
+      if (crs === 'EPSG3857') {
+        const basemapRaw = window.prompt(basemapPromptText(), '1')
+        const picked = parseBasemapPromptInput(basemapRaw)
+        if (picked === null) return
+        basemap = picked
+      }
+      const localTiles = window.confirm(
+        'Lokale XYZ-Kacheln als Extra unter _map/tiles/ vorbereiten?\n\nOK = tiles/-Ordner anlegen (offline-Detailkarte)\nAbbrechen = nur Basemap / leerer Hintergrund',
+      )
+      const basemapLine =
+        crs === 'Simple' ? 'Hintergrund: ohne Basemap (Simple)' : `Basemap: ${basemap}`
+      const tilesLine = localTiles ? '• _map/tiles/ (Extra-Kacheln)\n' : ''
       if (
         !window.confirm(
-          `Lageplan in „${norm || 'Workspace-Stamm'}“ anlegen?\n\nEs werden angelegt:\n• _map/map.config.json\n• _map/layers/objekte.geojson (leer)\n• _map/tiles/ (Ordner für Kacheln)\n\nIm Scope auf diesen Ordner öffnet sich die fsmap-Karte.`,
+          `Lageplan in „${norm || 'Workspace-Stamm'}“ anlegen?\n\n${basemapLine}\n\nEs werden angelegt:\n• _map/map.config.json\n• _map/layers/objekte.geojson (leer)\n${tilesLine}\nIm Scope auf diesen Ordner öffnet sich die fsmap-Karte.`,
         )
       ) {
         return
@@ -1733,6 +1751,8 @@ function App() {
         const { rows, fsmapRoot } = await createFsmapWorkspaceAtScope(fileSources, norm, {
           title: title.trim(),
           crs,
+          basemap,
+          localTiles,
         })
         for (const row of rows) registerSidecarFile(row)
         navigateToPath(fsmapRoot, null)

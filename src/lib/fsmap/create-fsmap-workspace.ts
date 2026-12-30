@@ -7,6 +7,7 @@ import {
   fsmapRootFromMapConfigPath,
   mapConfigPathForScope,
 } from './fsmap-paths'
+import type { FsmapBasemapChoice } from './fsmap-basemap-options'
 
 export type FsmapCrsChoice = 'Simple' | 'EPSG3857'
 
@@ -17,6 +18,8 @@ export function defaultEmptyFeatureCollectionText(): string {
 export function defaultMapConfigJsonText(options: {
   title: string
   crs: FsmapCrsChoice
+  basemap: FsmapBasemapChoice
+  localTiles: boolean
 }): string {
   const title = options.title.trim() || 'Neuer Lageplan'
   const simple = options.crs === 'Simple'
@@ -24,9 +27,11 @@ export function defaultMapConfigJsonText(options: {
     version: 1,
     title,
     crs: options.crs,
+    basemap: simple ? 'none' : options.basemap,
+    localTiles: options.localTiles,
     center: simple ? [0, 0] : [53.6, 10.0],
     initialZoom: simple ? 0 : 17,
-    minZoom: simple ? -2 : 16,
+    minZoom: simple ? -2 : 2,
     maxNativeZoom: simple ? 4 : 19,
     maxZoom: simple ? 8 : 25,
     tileFormat: 'png',
@@ -43,13 +48,15 @@ export function defaultMapConfigJsonText(options: {
   return `${JSON.stringify(doc, null, 2)}\n`
 }
 
-/** Legt `_map/`, `layers/`, `tiles/`, `map.config.json` und eine leere GeoJSON-Ebene an. */
+/** Legt `_map/`, `layers/`, optional `tiles/`, `map.config.json` und eine leere GeoJSON-Ebene an. */
 export async function createFsmapWorkspaceAtScope(
   store: FileSourceStore,
   scopePath: string,
   options: {
     title: string
     crs: FsmapCrsChoice
+    basemap: FsmapBasemapChoice
+    localTiles: boolean
     mapDir?: string
   },
 ): Promise<{ rows: RawFileRow[]; fsmapRoot: string; mapConfigPath: string }> {
@@ -65,12 +72,16 @@ export async function createFsmapWorkspaceAtScope(
   rows.push(mapDirRow)
   const { row: layersDirRow } = await createDirectoryInScope(store, mapBase, 'layers')
   rows.push(layersDirRow)
-  const { row: tilesDirRow } = await createDirectoryInScope(store, mapBase, 'tiles')
-  rows.push(tilesDirRow)
+  if (options.localTiles) {
+    const { row: tilesDirRow } = await createDirectoryInScope(store, mapBase, 'tiles')
+    rows.push(tilesDirRow)
+  }
 
   const configText = defaultMapConfigJsonText({
     title: options.title,
     crs: options.crs,
+    basemap: options.basemap,
+    localTiles: options.localTiles,
   })
   await writeTextToStore(store, mapConfigPath, configText)
   rows.push({

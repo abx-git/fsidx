@@ -141,7 +141,7 @@ export function ScopeCreateActions({
           disabled={!canWrite}
           onClick={onNewFsmap}
           className={iconBtn}
-          title="Neuen fsmap-Lageplan in diesem Scope anlegen (_map/map.config.json, Ebenen, Kacheln-Ordner)"
+          title="Neuen fsmap-Lageplan anlegen (Basemap wählen, optional lokale Kacheln unter _map/tiles/)"
           aria-label="Lageplan (fsmap) anlegen"
         >
           <Map className="h-4 w-4 text-emerald-800" />

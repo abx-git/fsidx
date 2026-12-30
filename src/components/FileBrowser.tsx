@@ -68,6 +68,7 @@ interface FileBrowserProps {
   onNewE2Board?: () => void
   onNewEt2Board?: () => void
   onNewRBase?: () => void
+  onNewFsmap?: () => void
   pluginCreateActions?: PluginCreateAction[]
   onNewVaultFolder?: () => void
   vaultRoots?: string[]
@@ -122,6 +123,7 @@ export function FileBrowser({
   onNewE2Board,
   onNewEt2Board,
   onNewRBase,
+  onNewFsmap,
   pluginCreateActions,
   onNewVaultFolder,
   vaultRoots = [],
@@ -451,6 +453,7 @@ export function FileBrowser({
             onNewE2Board={onNewE2Board}
             onNewEt2Board={onNewEt2Board}
             onNewRBase={onNewRBase}
+            onNewFsmap={onNewFsmap}
             pluginCreateActions={pluginCreateActions}
             onNewVaultFolder={onNewVaultFolder}
           />

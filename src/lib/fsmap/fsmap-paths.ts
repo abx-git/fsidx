@@ -2,6 +2,14 @@ export const FSMAP_CONFIG_FILENAME = 'fsmap.config.json'
 export const FSMAP_MAP_DIR_DEFAULT = '_map'
 export const FSMAP_MAP_CONFIG_FILENAME = 'map.config.json'
 
+/** Relativer Pfad zu `map.config.json` unter dem gewählten Scope. */
+export function mapConfigPathForScope(scopePath: string, mapDir = FSMAP_MAP_DIR_DEFAULT): string {
+  const norm = scopePath.replace(/\\/g, '/').replace(/^\/+/, '').replace(/\/+$/, '')
+  const base = mapDir.replace(/^\/+|\/+$/g, '')
+  const tail = `${base}/${FSMAP_MAP_CONFIG_FILENAME}`
+  return norm ? `${norm}/${tail}` : tail
+}
+
 /** z. B. `_map/map.config.json` */
 export function isFsmapMapConfigPath(path: string): boolean {
   const norm = path.replace(/\\/g, '/')

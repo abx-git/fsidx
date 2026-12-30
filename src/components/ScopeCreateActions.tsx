@@ -6,6 +6,7 @@ import {
   Table2,
   LayoutGrid,
   Link2,
+  Map,
   PenLine,
   Shield,
 } from 'lucide-react'
@@ -32,6 +33,7 @@ interface ScopeCreateActionsProps {
   onNewEt2Board?: () => void
   onNewVaultFolder?: () => void
   onNewRBase?: () => void
+  onNewFsmap?: () => void
   pluginCreateActions?: PluginCreateAction[]
   compact?: boolean
   /** Optional extra chips after Markdown (e.g. header “Neue Aufgaben-Datei”). */
@@ -50,6 +52,7 @@ export function ScopeCreateActions({
   onNewEt2Board,
   onNewVaultFolder,
   onNewRBase,
+  onNewFsmap,
   pluginCreateActions = [],
   compact,
   extra,
@@ -130,6 +133,18 @@ export function ScopeCreateActions({
           aria-label="R-Base anlegen"
         >
           <Database className="h-4 w-4" />
+        </button>
+      )}
+      {onNewFsmap && (
+        <button
+          type="button"
+          disabled={!canWrite}
+          onClick={onNewFsmap}
+          className={iconBtn}
+          title="Neuen fsmap-Lageplan in diesem Scope anlegen (_map/map.config.json, Ebenen, Kacheln-Ordner)"
+          aria-label="Lageplan (fsmap) anlegen"
+        >
+          <Map className="h-4 w-4 text-emerald-800" />
         </button>
       )}
       {pluginCreateActions.map((action) => {

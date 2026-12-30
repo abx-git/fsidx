@@ -148,7 +148,8 @@ import {
   isFsmapEmbedDisabledForRoot,
   toggleFsmapEmbedDisabled,
 } from './lib/fsmap/fsmap-embed-prefs'
-import { scopeFsmapRoot } from './lib/fsmap/fsmap-paths'
+import { createFsmapWorkspaceAtScope } from './lib/fsmap/create-fsmap-workspace'
+import { mapConfigPathForScope, scopeFsmapRoot } from './lib/fsmap/fsmap-paths'
 import {
   isRBaseEmbedDisabledForRoot,
   toggleRBaseEmbedDisabled,
@@ -1703,6 +1704,45 @@ function App() {
     ],
   )
 
+  const handleNewFsmap = useCallback(
+    async (parentPath: string) => {
+      if (!fileSources || !canWrite || !manifest) {
+        window.alert('Lageplan anlegen: Chrome/Edge mit Schreibzugriff.')
+        return
+      }
+      const norm = parentPath.replace(/\\/g, '/').replace(/^\/+/, '').replace(/\/+$/, '')
+      const mapConfigPath = mapConfigPathForScope(norm)
+      if (manifest.entries.some((e) => e.path === mapConfigPath)) {
+        window.alert(`In diesem Scope existiert bereits „${mapConfigPath}“.`)
+        return
+      }
+      const title = window.prompt('Titel des Lageplans:', norm ? norm.split('/').pop() : 'Lageplan')
+      if (title === null || !title.trim()) return
+      const useSimple = window.confirm(
+        'Einstieg mit „Simple“-Koordinaten (Pixel-Karte, ohne Georeferenz und ohne XYZ-Kacheln)?\n\nOK = Simple\nAbbrechen = EPSG3857 (für echte Kacheln / GPS)',
+      )
+      const crs = useSimple ? 'Simple' : 'EPSG3857'
+      if (
+        !window.confirm(
+          `Lageplan in „${norm || 'Workspace-Stamm'}“ anlegen?\n\nEs werden angelegt:\n• _map/map.config.json\n• _map/layers/objekte.geojson (leer)\n• _map/tiles/ (Ordner für Kacheln)\n\nIm Scope auf diesen Ordner öffnet sich die fsmap-Karte.`,
+        )
+      ) {
+        return
+      }
+      try {
+        const { rows, fsmapRoot } = await createFsmapWorkspaceAtScope(fileSources, norm, {
+          title: title.trim(),
+          crs,
+        })
+        for (const row of rows) registerSidecarFile(row)
+        navigateToPath(fsmapRoot, null)
+      } catch (err) {
+        window.alert(err instanceof Error ? err.message : 'Lageplan konnte nicht angelegt werden.')
+      }
+    },
+    [fileSources, canWrite, manifest, registerSidecarFile, navigateToPath],
+  )
+
   const handleNewRBase = useCallback(
     async (parentPath: string) => {
       if (!fileSources || !canWrite || !manifest) {
@@ -2883,6 +2923,7 @@ function App() {
       onNewE2Board={() => void handleNewE2Board(currentPath)}
       onNewEt2Board={() => void handleNewEt2Board(currentPath)}
       onNewRBase={() => void handleNewRBase(currentPath)}
+      onNewFsmap={() => void handleNewFsmap(currentPath)}
       pluginCreateActions={pluginCreateActions}
       onUploadFiles={(files) => void handleUploadFilesToScope(currentPath, files)}
       vaultRoots={workspaceSpecialRoots.vaultRoots}

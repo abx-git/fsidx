@@ -87,6 +87,7 @@ projekt/phase/
 
 - **[fsmap](https://github.com/abx-git/fsmap)** — serverloser Lageplan mit lokalen XYZ-Kacheln, GeoJSON und r-base-Kopplung per `locId`.
 - **Erkennung:** Liegt `_map/map.config.json` oder `fsmap.config.json` im indexierten Baum, gilt der übergeordnete Ordner als **Karten-Workspace**. Im Scope **genau auf diesen Stamm** ersetzt fsidx die Dateiliste durch die **eingebettete fsmap-Oberfläche** (Iframe, Workspace-`FileSystemDirectoryHandle` per Host-Protokoll v1, Nachrichten `fsmap/host-*`). Hat derselbe Stamm auch R-Base, hat **fsmap Vorrang** vor der R-Base-Einbettung.
+- **Anlegen:** Toolbar „Anlegen“ → **Lageplan** (Karten-Symbol) im gewünschten Scope — legt `_map/map.config.json`, leere Ebene `layers/objekte.geojson`, Ordner `tiles/` und (bei Simple) eine Pixel-Karte ohne Kacheln an; bei **EPSG3857** kannst du danach XYZ-Kacheln unter `_map/tiles/{z}/{x}/{y}.png` ablegen.
 - Klicks auf Kartenobjekte können per `fsmap/open-loc` den Scope auf den Datensatz-Ordner setzen; Änderungen in fsmap/r-base lösen wie bei R-Base eine verzögerte Scope-Aktualisierung aus.
 - Env: `VITE_FSMAP_EMBED_ORIGIN` (Default `https://abx-git.github.io/fsmap`) — Basis-URL für `embed.html`.
 

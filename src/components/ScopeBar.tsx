@@ -1,4 +1,6 @@
-import { ChevronRight, Database, Focus, FolderOpen, Lock, Shield } from 'lucide-react'
+import { ChevronRight, Database, Focus, FolderOpen, Lock, Map, Shield } from 'lucide-react'
+import { scopeFsmapRoot } from '../lib/fsmap/fsmap-paths'
+import { isFsmapEmbedDisabledForRoot } from '../lib/fsmap/fsmap-embed-prefs'
 import { scopeAncestorCrumbs } from '../lib/workspace-scope'
 import { scopeVaultRoot } from '../lib/vault/vault-paths'
 import { isVaultUnlocked } from '../lib/vault/vault-session'
@@ -14,6 +16,9 @@ interface ScopeBarProps {
   rbaseRoots?: string[]
   rbaseEmbedDisabledRoots?: string[]
   onSetRBaseEmbedEnabled?: (workspaceRoot: string, enabled: boolean) => void
+  fsmapRoots?: string[]
+  fsmapEmbedDisabledRoots?: string[]
+  onSetFsmapEmbedEnabled?: (workspaceRoot: string, enabled: boolean) => void
 }
 
 export function ScopeBar({
@@ -25,6 +30,9 @@ export function ScopeBar({
   rbaseRoots = [],
   rbaseEmbedDisabledRoots = [],
   onSetRBaseEmbedEnabled,
+  fsmapRoots = [],
+  fsmapEmbedDisabledRoots = [],
+  onSetFsmapEmbedEnabled,
 }: ScopeBarProps) {
   const crumbs = scopeAncestorCrumbs(scopePath, workspaceRootName)
   const isCompact = variant === 'compact'
@@ -38,6 +46,12 @@ export function ScopeBar({
     scopePath.replace(/\\/g, '/') === activeRBaseRoot.replace(/\\/g, '/')
   const rbaseEmbedDisabled =
     atRBaseRoot && isRBaseEmbedDisabledForRoot(activeRBaseRoot, rbaseEmbedDisabledRoots)
+  const activeFsmapRoot = scopeFsmapRoot(scopePath, fsmapRoots)
+  const atFsmapRoot =
+    activeFsmapRoot !== null &&
+    scopePath.replace(/\\/g, '/') === activeFsmapRoot.replace(/\\/g, '/')
+  const fsmapEmbedDisabled =
+    atFsmapRoot && isFsmapEmbedDisabledForRoot(activeFsmapRoot, fsmapEmbedDisabledRoots)
 
   return (
     <div
@@ -82,6 +96,30 @@ export function ScopeBar({
         )
       })}
       <div className="ml-auto flex flex-wrap items-center gap-1">
+        {atFsmapRoot && onSetFsmapEmbedEnabled && (
+          <button
+            type="button"
+            onClick={() => onSetFsmapEmbedEnabled(activeFsmapRoot!, fsmapEmbedDisabled)}
+            className="inline-flex items-center gap-1 rounded-md border border-emerald-300 bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-950 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-100"
+            title={
+              fsmapEmbedDisabled
+                ? 'Eingebetteten Lageplan (fsmap) für diesen Ordner aktivieren'
+                : 'Statt fsmap die normale Ordneransicht anzeigen'
+            }
+          >
+            {fsmapEmbedDisabled ? (
+              <>
+                <Map className="h-3 w-3" />
+                Lageplan
+              </>
+            ) : (
+              <>
+                <FolderOpen className="h-3 w-3" />
+                Ordneransicht
+              </>
+            )}
+          </button>
+        )}
         {atRBaseRoot && onSetRBaseEmbedEnabled && (
           <button
             type="button"

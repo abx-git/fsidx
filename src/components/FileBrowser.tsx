@@ -75,6 +75,9 @@ interface FileBrowserProps {
   rbaseRoots?: string[]
   rbaseEmbedDisabledRoots?: string[]
   onSetRBaseEmbedEnabled?: (workspaceRoot: string, enabled: boolean) => void
+  fsmapRoots?: string[]
+  fsmapEmbedDisabledRoots?: string[]
+  onSetFsmapEmbedEnabled?: (workspaceRoot: string, enabled: boolean) => void
   onUnlockVault?: (vaultRoot: string) => void
   onLockVault?: (vaultRoot: string) => void
   onUploadFiles?: (files: File[]) => void
@@ -125,6 +128,9 @@ export function FileBrowser({
   rbaseRoots = [],
   rbaseEmbedDisabledRoots = [],
   onSetRBaseEmbedEnabled,
+  fsmapRoots = [],
+  fsmapEmbedDisabledRoots = [],
+  onSetFsmapEmbedEnabled,
   onUnlockVault,
   onLockVault,
   onUploadFiles,
@@ -427,6 +433,9 @@ export function FileBrowser({
           rbaseRoots={rbaseRoots}
           rbaseEmbedDisabledRoots={rbaseEmbedDisabledRoots}
           onSetRBaseEmbedEnabled={onSetRBaseEmbedEnabled}
+          fsmapRoots={fsmapRoots}
+          fsmapEmbedDisabledRoots={fsmapEmbedDisabledRoots}
+          onSetFsmapEmbedEnabled={onSetFsmapEmbedEnabled}
         />
       )}
       <div className="shrink-0">

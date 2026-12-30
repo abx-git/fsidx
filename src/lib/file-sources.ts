@@ -21,6 +21,8 @@ export type FileSourceStore =
       rbaseRoots?: string[]
       /** R-Base-Stämme, für die die eingebettete Oberfläche im Scope aus bleibt. */
       rbaseEmbedDisabledRoots?: string[]
+      /** fsmap-Stämme, für die die eingebettete Karte im Scope aus bleibt. */
+      fsmapEmbedDisabledRoots?: string[]
     }
   | {
       kind: 'files'
@@ -29,6 +31,7 @@ export type FileSourceStore =
       vaultRoots?: string[]
       rbaseRoots?: string[]
       rbaseEmbedDisabledRoots?: string[]
+      fsmapEmbedDisabledRoots?: string[]
     }
 
 export type ReadTextFromStoreOptions = {

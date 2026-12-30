@@ -75,6 +75,7 @@ import { DrawioDetailPanel } from './components/drawio/DrawioDetailPanel'
 import { E2DetailPanel } from './components/e2/E2DetailPanel'
 import { Et2DetailPanel } from './components/et2/Et2DetailPanel'
 import { RBaseDetailPanel } from './components/r-base/RBaseDetailPanel'
+import { FsmapEmbed } from './components/fsmap/FsmapEmbed'
 import { RBaseEmbed } from './components/r-base/RBaseEmbed'
 import {
   createRBaseDatasetInScope,
@@ -143,6 +144,11 @@ import { SidePanelToggle } from './components/SidePanelToggle'
 import { clearMarkdownDrafts, useMarkdownDocument } from './hooks/useMarkdownDocument'
 import { clearHtmlDrafts, useHtmlDocument } from './hooks/useHtmlDocument'
 import { clearCsvDrafts, useCsvDocument } from './hooks/useCsvDocument'
+import {
+  isFsmapEmbedDisabledForRoot,
+  toggleFsmapEmbedDisabled,
+} from './lib/fsmap/fsmap-embed-prefs'
+import { scopeFsmapRoot } from './lib/fsmap/fsmap-paths'
 import {
   isRBaseEmbedDisabledForRoot,
   toggleRBaseEmbedDisabled,
@@ -298,6 +304,16 @@ function App() {
     return norm === scoped ? scoped : null
   }, [currentPath, workspaceSpecialRoots.rbaseRoots, fileSources?.rbaseEmbedDisabledRoots])
 
+  const embeddedFsmapRoot = useMemo(() => {
+    const roots = workspaceSpecialRoots.fsmapRoots
+    if (!roots.length) return null
+    const norm = currentPath.replace(/\\/g, '/')
+    const scoped = scopeFsmapRoot(norm, roots)
+    if (scoped === null) return null
+    if (isFsmapEmbedDisabledForRoot(scoped, fileSources?.fsmapEmbedDisabledRoots)) return null
+    return norm === scoped ? scoped : null
+  }, [currentPath, workspaceSpecialRoots.fsmapRoots, fileSources?.fsmapEmbedDisabledRoots])
+
   const handleSetRBaseEmbedEnabled = useCallback((workspaceRoot: string, enabled: boolean) => {
     setFileSources((prev) => {
       if (!prev) return prev
@@ -305,6 +321,20 @@ function App() {
         ...prev,
         rbaseEmbedDisabledRoots: toggleRBaseEmbedDisabled(
           prev.rbaseEmbedDisabledRoots,
+          workspaceRoot,
+          !enabled,
+        ),
+      }
+    })
+  }, [])
+
+  const handleSetFsmapEmbedEnabled = useCallback((workspaceRoot: string, enabled: boolean) => {
+    setFileSources((prev) => {
+      if (!prev) return prev
+      return {
+        ...prev,
+        fsmapEmbedDisabledRoots: toggleFsmapEmbedDisabled(
+          prev.fsmapEmbedDisabledRoots,
           workspaceRoot,
           !enabled,
         ),
@@ -534,6 +564,20 @@ function App() {
     return selectedNode.path
   }, [selectedNode])
 
+  const fsmapEmbedLocId = useMemo(() => {
+    if (embeddedFsmapRoot === null || !selectedNode) return null
+    const norm = selectedNode.path.replace(/\\/g, '/')
+    const root = embeddedFsmapRoot.replace(/\\/g, '/')
+    let rel = norm
+    if (root) {
+      if (norm === root) return null
+      if (!norm.startsWith(`${root}/`)) return null
+      rel = norm.slice(root.length + 1)
+    }
+    const top = rel.split('/').filter(Boolean)[0]
+    return top ?? null
+  }, [embeddedFsmapRoot, selectedNode])
+
   const isLegacyTaskFile = useMemo(
     () => selectedNode?.kind === 'file' && isTaskFilePath(selectedNode.path),
     [selectedNode],
@@ -718,6 +762,18 @@ function App() {
       manifest,
       bumpFileDetailsReselect,
     ],
+  )
+
+  const handleFsmapOpenLoc = useCallback(
+    (locId: string) => {
+      const root = embeddedFsmapRoot ?? ''
+      const trimmed = locId.trim()
+      if (!trimmed) return
+      const path = root ? `${root}/${trimmed}`.replace(/\/+/g, '/') : trimmed
+      const entry = manifest?.entries.find((e) => e.path === path)
+      navigateToPath(path, entry?.id ?? null)
+    },
+    [embeddedFsmapRoot, manifest, navigateToPath],
   )
 
   useEffect(() => {
@@ -2752,6 +2808,19 @@ function App() {
       onClose={() => setMetadataTarget(null)}
       saveError={saveError}
     />
+  ) : embeddedFsmapRoot &&
+    fileSources?.kind === 'handles' &&
+    !metadataTarget &&
+    (!fileView || viewerPinned) ? (
+    <FsmapEmbed
+      workspaceRoot={embeddedFsmapRoot}
+      fileSources={fileSources}
+      locId={fsmapEmbedLocId}
+      onHostMutated={handleRBaseHostMutated}
+      onOpenLoc={handleFsmapOpenLoc}
+      onShowFolderView={(root) => handleSetFsmapEmbedEnabled(root, false)}
+      className="h-full min-h-[60vh]"
+    />
   ) : embeddedRBaseRoot &&
     fileSources?.kind === 'handles' &&
     !metadataTarget &&
@@ -2820,6 +2889,9 @@ function App() {
       rbaseRoots={workspaceSpecialRoots.rbaseRoots}
       rbaseEmbedDisabledRoots={fileSources?.rbaseEmbedDisabledRoots}
       onSetRBaseEmbedEnabled={fileSources ? handleSetRBaseEmbedEnabled : undefined}
+      fsmapRoots={workspaceSpecialRoots.fsmapRoots}
+      fsmapEmbedDisabledRoots={fileSources?.fsmapEmbedDisabledRoots}
+      onSetFsmapEmbedEnabled={fileSources ? handleSetFsmapEmbedEnabled : undefined}
       onUnlockVault={(root) => setVaultUnlockTarget(root)}
       onLockVault={handleVaultLock}
     />

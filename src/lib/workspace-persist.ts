@@ -26,6 +26,8 @@ export interface PersistedWorkspaceSession {
   rbaseRoots?: string[]
   /** R-Base-Stämme ohne automatische Einbettung der R-Base-Oberfläche im Scope. */
   rbaseEmbedDisabledRoots?: string[]
+  /** fsmap-Stämme ohne automatische Einbettung der Lageplan-Oberfläche im Scope. */
+  fsmapEmbedDisabledRoots?: string[]
 }
 
 function openDb(): Promise<IDBDatabase> {

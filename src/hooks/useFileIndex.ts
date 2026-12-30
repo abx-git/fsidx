@@ -443,6 +443,7 @@ export function useFileIndex() {
       vaultRoots?: string[],
       rbaseRoots?: string[],
       rbaseEmbedDisabledRoots?: string[],
+      fsmapEmbedDisabledRoots?: string[],
       onDiskMeta?: FsidxMeta | null,
     ) => {
       if (!kind) return
@@ -457,6 +458,7 @@ export function useFileIndex() {
         vaultRoots,
         rbaseRoots,
         rbaseEmbedDisabledRoots,
+        fsmapEmbedDisabledRoots,
       })
     },
     [],
@@ -722,6 +724,7 @@ export function useFileIndex() {
           mergedVaults,
           mergedRbase,
           sourcesWithVaults.rbaseEmbedDisabledRoots,
+          sourcesWithVaults.fsmapEmbedDisabledRoots,
           walkResult.meta,
         )
         setProgress({
@@ -771,6 +774,7 @@ export function useFileIndex() {
         selectedId: string | null
         rbaseRoots: string[]
         rbaseEmbedDisabledRoots?: string[]
+        fsmapEmbedDisabledRoots?: string[]
       },
       shouldAbort: () => boolean,
     ) => {
@@ -832,6 +836,7 @@ export function useFileIndex() {
         result.vaultRoots,
         persistCtx.rbaseRoots,
         persistCtx.rbaseEmbedDisabledRoots,
+        persistCtx.fsmapEmbedDisabledRoots,
         result.meta,
       )
       setProgress({
@@ -953,6 +958,7 @@ export function useFileIndex() {
               selectedId: ui.selectedId,
               rbaseRoots: sources.rbaseRoots,
               rbaseEmbedDisabledRoots: sources.rbaseEmbedDisabledRoots,
+              fsmapEmbedDisabledRoots: sources.fsmapEmbedDisabledRoots,
             },
             () => syncId !== incrementalSyncGen.current,
           )
@@ -1056,6 +1062,7 @@ export function useFileIndex() {
             const sources = {
               ...fileSourcesFromRootHandle(handle, vaultRoots, rbaseRoots),
               rbaseEmbedDisabledRoots: session.rbaseEmbedDisabledRoots ?? [],
+              fsmapEmbedDisabledRoots: session.fsmapEmbedDisabledRoots ?? [],
             }
 
             if (meta && !cancelled) {
@@ -1092,6 +1099,7 @@ export function useFileIndex() {
                 vaultRoots,
                 rbaseRoots,
                 session.rbaseEmbedDisabledRoots,
+                session.fsmapEmbedDisabledRoots,
                 meta,
               )
               const sessionUi = {
@@ -1105,6 +1113,7 @@ export function useFileIndex() {
                 vaultRoots: string[]
                 rbaseRoots: string[]
                 rbaseEmbedDisabledRoots?: string[]
+                fsmapEmbedDisabledRoots?: string[]
               }
 
               if (shouldResumeIncompleteWalk(meta)) {
@@ -1162,6 +1171,7 @@ export function useFileIndex() {
                       selectedId: sessionUi.selectedId,
                       rbaseRoots,
                       rbaseEmbedDisabledRoots: session.rbaseEmbedDisabledRoots,
+                      fsmapEmbedDisabledRoots: session.fsmapEmbedDisabledRoots,
                     },
                     () => cancelled || syncId !== incrementalSyncGen.current,
                   )
@@ -1222,6 +1232,7 @@ export function useFileIndex() {
                       vaultRoots,
                       rbaseRoots,
                       session.rbaseEmbedDisabledRoots,
+                      session.fsmapEmbedDisabledRoots,
                     )
                     setProgress({ phase: 'ready', scanned: next.entries.length })
                   } else {
@@ -1286,6 +1297,7 @@ export function useFileIndex() {
       const rbaseRoots =
         fileSources?.kind === 'handles' ? fileSources.rbaseRoots : undefined
       const rbaseEmbedDisabledRoots = fileSources?.rbaseEmbedDisabledRoots
+      const fsmapEmbedDisabledRoots = fileSources?.fsmapEmbedDisabledRoots
       persistNow(
         manifest,
         sourceKind,
@@ -1294,6 +1306,7 @@ export function useFileIndex() {
         vaultRoots,
         rbaseRoots,
         rbaseEmbedDisabledRoots,
+        fsmapEmbedDisabledRoots,
         lastMetaRef.current,
       )
     }, 400)
@@ -1639,10 +1652,12 @@ export function useFileIndex() {
       const handleSources = {
         ...fileSourcesFromRootHandle(handle, vaultRoots, rbaseRoots),
         rbaseEmbedDisabledRoots: session?.rbaseEmbedDisabledRoots ?? [],
+        fsmapEmbedDisabledRoots: session?.fsmapEmbedDisabledRoots ?? [],
       } as Extract<FileSourceStore, { kind: 'handles' }> & {
         vaultRoots: string[]
         rbaseRoots: string[]
         rbaseEmbedDisabledRoots?: string[]
+        fsmapEmbedDisabledRoots?: string[]
       }
       const ui = {
         currentPath: session?.currentPath ?? currentPath,
@@ -1700,6 +1715,7 @@ export function useFileIndex() {
               vaultRoots,
               rbaseRoots,
               session?.rbaseEmbedDisabledRoots,
+              session?.fsmapEmbedDisabledRoots,
             )
           }
           setProgress({

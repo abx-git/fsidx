@@ -1,4 +1,8 @@
 import {
+  inferFsmapRootsFromMarkerEntries,
+  mergeFsmapRootLists,
+} from './fsmap/fsmap-paths'
+import {
   inferRBaseRootsFromMarkerEntries,
   mergeRBaseRootLists,
 } from './r-base/rbase-roots'
@@ -7,9 +11,10 @@ import { inferVaultRootsFromMarkerEntries, mergeVaultRootLists } from './vault/v
 export type WorkspaceSpecialRootsInput = {
   vaultRoots?: string[]
   rbaseRoots?: string[]
+  fsmapRoots?: string[]
 }
 
-/** Vault / R-Base roots merged from store and manifest marker paths (icons work after reload). */
+/** Vault / R-Base / fsmap roots merged from store and manifest marker paths (icons work after reload). */
 export function mergeWorkspaceSpecialRoots(
   entryPaths: readonly string[],
   fromStore?: WorkspaceSpecialRootsInput,
@@ -22,6 +27,10 @@ export function mergeWorkspaceSpecialRoots(
     rbaseRoots: mergeRBaseRootLists(
       fromStore?.rbaseRoots,
       inferRBaseRootsFromMarkerEntries(entryPaths),
+    ),
+    fsmapRoots: mergeFsmapRootLists(
+      fromStore?.fsmapRoots,
+      inferFsmapRootsFromMarkerEntries(entryPaths),
     ),
   }
 }

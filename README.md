@@ -83,6 +83,13 @@ projekt/phase/
 - **Einzeldateien:** `meta.json` / `r-base.project.json` weiterhin **Vorschau** + **In R-Base öffnen…** (`rbase-open.html?path=…`).
 - Env: `VITE_RBASE_EMBED_ORIGIN` (Default `https://abx-git.github.io/r-base`) — Basis-URL für `embed.html` (analog `VITE_E2_EMBED_ORIGIN`).
 
+### fsmap (Lageplan)
+
+- **[fsmap](https://github.com/abx-git/fsmap)** — serverloser Lageplan mit lokalen XYZ-Kacheln, GeoJSON und r-base-Kopplung per `locId`.
+- **Erkennung:** Liegt `_map/map.config.json` oder `fsmap.config.json` im indexierten Baum, gilt der übergeordnete Ordner als **Karten-Workspace**. Im Scope **genau auf diesen Stamm** ersetzt fsidx die Dateiliste durch die **eingebettete fsmap-Oberfläche** (Iframe, Workspace-`FileSystemDirectoryHandle` per Host-Protokoll v1, Nachrichten `fsmap/host-*`). Hat derselbe Stamm auch R-Base, hat **fsmap Vorrang** vor der R-Base-Einbettung.
+- Klicks auf Kartenobjekte können per `fsmap/open-loc` den Scope auf den Datensatz-Ordner setzen; Änderungen in fsmap/r-base lösen wie bei R-Base eine verzögerte Scope-Aktualisierung aus.
+- Env: `VITE_FSMAP_EMBED_ORIGIN` (Default `https://abx-git.github.io/fsmap`) — Basis-URL für `embed.html`.
+
 ### Spickzettel (`*.spickzettel.json`)
 
 - Lokale **Prozedur- und Befehlslisten** in einer JSON-Datei (Schema: [`spickzettel.v1.schema.json`](public/schemas/spickzettel.v1.schema.json), Format **fsidx-spickzettel-v1**).

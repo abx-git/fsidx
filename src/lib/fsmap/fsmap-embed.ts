@@ -1,6 +1,6 @@
 export const FSMAP_EMBED_ORIGIN =
   (import.meta.env.VITE_FSMAP_EMBED_ORIGIN as string | undefined)?.replace(/\/$/, '') ??
-  'https://fsmap.apps.grok.bot'
+  'https://abx-git.github.io/fsmap'
 
 export const HOST_ROOT_MESSAGE = 'fsmap/host-root'
 export const HOST_READY_MESSAGE = 'fsmap/host-ready'

@@ -300,6 +300,14 @@ function App() {
     }, 600)
   }, [handleRefreshScope])
 
+  const handleFsmapHostMutated = useCallback(
+    (reason?: string) => {
+      if (reason === 'basemap') return
+      handleRBaseHostMutated()
+    },
+    [handleRBaseHostMutated],
+  )
+
   const embeddedRBaseRoot = useMemo(() => {
     const roots = workspaceSpecialRoots.rbaseRoots
     if (!roots.length) return null
@@ -2876,7 +2884,7 @@ function App() {
       workspaceRoot={embeddedFsmapRoot}
       fileSources={fileSources}
       locId={fsmapEmbedLocId}
-      onHostMutated={handleRBaseHostMutated}
+      onHostMutated={handleFsmapHostMutated}
       onOpenLoc={handleFsmapOpenLoc}
       onShowFolderView={(root) => handleSetFsmapEmbedEnabled(root, false)}
       className="h-full min-h-[60vh]"

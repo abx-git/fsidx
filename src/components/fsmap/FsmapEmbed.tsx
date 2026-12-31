@@ -18,7 +18,7 @@ interface FsmapEmbedProps {
   fileSources: Extract<FileSourceStore, { kind: 'handles' }>
   locId?: string | null
   className?: string
-  onHostMutated?: () => void
+  onHostMutated?: (reason?: string) => void
   onOpenLoc?: (locId: string) => void
   onShowFolderView?: (workspaceRoot: string) => void
 }
@@ -34,6 +34,7 @@ export function FsmapEmbed({
 }: FsmapEmbedProps) {
   const iframeRef = useRef<HTMLIFrameElement>(null)
   const readyRef = useRef(false)
+  const sentHandleRef = useRef(false)
   const origin = fsmapEmbedOrigin()
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
   const [error, setError] = useState<string | null>(null)
@@ -54,6 +55,7 @@ export function FsmapEmbed({
         },
         origin,
       )
+      sentHandleRef.current = true
       setStatus('ready')
       setError(null)
     } catch (err) {
@@ -64,9 +66,15 @@ export function FsmapEmbed({
 
   useEffect(() => {
     readyRef.current = false
+    sentHandleRef.current = false
     setStatus('loading')
     setError(null)
-  }, [workspaceRoot, locId, origin])
+  }, [workspaceRoot, origin])
+
+  useEffect(() => {
+    if (!readyRef.current || !sentHandleRef.current) return
+    void sendRoot()
+  }, [locId, sendRoot])
 
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
@@ -85,7 +93,8 @@ export function FsmapEmbed({
         return
       }
       if (msg.type === HOST_MUTATED_MESSAGE) {
-        onHostMutatedRef.current?.()
+        const reason = typeof msg.reason === 'string' ? msg.reason : undefined
+        onHostMutatedRef.current?.(reason)
         return
       }
       if (msg.type === HOST_OPEN_LOC_MESSAGE) {
@@ -97,7 +106,7 @@ export function FsmapEmbed({
     return () => window.removeEventListener('message', onMessage)
   }, [origin, sendRoot])
 
-  const embedUrl = buildFsmapEmbedUrl(locId)
+  const embedUrl = buildFsmapEmbedUrl()
 
   return (
     <div className={`flex min-h-0 flex-1 flex-col ${className}`}>
@@ -125,7 +134,7 @@ export function FsmapEmbed({
       )}
       <iframe
         ref={iframeRef}
-        key={embedUrl}
+        key={workspaceRoot}
         title="fsmap Lageplan"
         src={embedUrl}
         className="min-h-0 w-full flex-1 border-0 bg-white dark:bg-zinc-950"

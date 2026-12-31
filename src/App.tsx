@@ -298,7 +298,7 @@ function App() {
 
   const handleFsmapHostMutated = useCallback(
     (reason?: string) => {
-      if (reason === 'basemap') return
+      if (reason === 'basemap' || reason === 'projection') return
       handleRBaseHostMutated()
     },
     [handleRBaseHostMutated],

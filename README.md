@@ -89,7 +89,7 @@ projekt/phase/
 - **Erkennung:** Liegt `_map/map.config.json` oder `fsmap.config.json` im indexierten Baum, gilt der übergeordnete Ordner als **Karten-Workspace**. Im Scope **genau auf diesen Stamm** ersetzt fsidx die Dateiliste durch die **eingebettete fsmap-Oberfläche** (Iframe, Workspace-`FileSystemDirectoryHandle` per Host-Protokoll v1, Nachrichten `fsmap/host-*`). Hat derselbe Stamm auch R-Base, hat **fsmap Vorrang** vor der R-Base-Einbettung.
 - **Anlegen:** Toolbar „Anlegen“ → **Lageplan** — wählt **Basemap** (OpenStreetMap, Carto, …) bzw. bei **Simple** nur einen leeren Hintergrund; **lokale XYZ-Kacheln** optional als Extra unter `_map/tiles/` (sonst nur `map.config.json` + leere `layers/objekte.geojson`).
 - Klicks auf Kartenobjekte können per `fsmap/open-loc` den Scope auf den Datensatz-Ordner setzen; Änderungen in fsmap/r-base lösen wie bei R-Base eine verzögerte Scope-Aktualisierung aus.
-- Env: `VITE_FSMAP_EMBED_ORIGIN` (Default `https://abx-git.github.io/fsmap`) — Basis-URL für `embed.html`.
+- Env: `VITE_FSMAP_EMBED_ORIGIN` (Default `https://fsmap.apps.grok.bot`) — Basis-URL für `embed.html`.
 
 ### Spickzettel (`*.spickzettel.json`)
 

@@ -149,11 +149,7 @@ import {
   toggleFsmapEmbedDisabled,
 } from './lib/fsmap/fsmap-embed-prefs'
 import { createFsmapWorkspaceAtScope } from './lib/fsmap/create-fsmap-workspace'
-import {
-  basemapPromptText,
-  parseBasemapPromptInput,
-  type FsmapBasemapChoice,
-} from './lib/fsmap/fsmap-basemap-options'
+import type { FsmapBasemapChoice } from './lib/fsmap/fsmap-basemap-options'
 import { mapConfigPathForScope, scopeFsmapRoot } from './lib/fsmap/fsmap-paths'
 import {
   isRBaseEmbedDisabledForRoot,
@@ -1735,13 +1731,7 @@ function App() {
         '„Simple“-Koordinaten (Pixel-Karte ohne GPS)?\n\nOK = Simple (ohne Web-Basemap)\nAbbrechen = EPSG3857 (Geokoordinaten + Basemap)',
       )
       const crs = useSimple ? 'Simple' : 'EPSG3857'
-      let basemap: FsmapBasemapChoice = 'osm'
-      if (crs === 'EPSG3857') {
-        const basemapRaw = window.prompt(basemapPromptText(), '1')
-        const picked = parseBasemapPromptInput(basemapRaw)
-        if (picked === null) return
-        basemap = picked
-      }
+      const basemap: FsmapBasemapChoice = crs === 'EPSG3857' ? 'osm' : 'none'
       const localTiles = window.confirm(
         'Lokale XYZ-Kacheln als Extra unter _map/tiles/ vorbereiten?\n\nOK = tiles/-Ordner anlegen (offline-Detailkarte)\nAbbrechen = nur Basemap / leerer Hintergrund',
       )

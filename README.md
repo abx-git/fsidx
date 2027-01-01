@@ -85,10 +85,10 @@ projekt/phase/
 
 ### fsmap (Lageplan)
 
-- **[fsmap](https://github.com/abx-git/fsmap)** — serverloser Lageplan mit lokalen XYZ-Kacheln, GeoJSON und r-base-Kopplung per `locId`.
-- **Erkennung:** Liegt `_map/map.config.json` oder `fsmap.config.json` im indexierten Baum, gilt der übergeordnete Ordner als **Karten-Workspace**. Im Scope **genau auf diesen Stamm** ersetzt fsidx die Dateiliste durch die **eingebettete fsmap-Oberfläche** (Iframe, Workspace-`FileSystemDirectoryHandle` per Host-Protokoll v1, Nachrichten `fsmap/host-*`). Hat derselbe Stamm auch R-Base, hat **fsmap Vorrang** vor der R-Base-Einbettung.
-- **Anlegen:** Toolbar „Anlegen“ → **Lageplan** — wählt **Basemap** (OpenStreetMap, Carto, …) bzw. bei **Simple** nur einen leeren Hintergrund; **lokale XYZ-Kacheln** optional als Extra unter `_map/tiles/` (sonst nur `map.config.json` + leere `layers/objekte.geojson`).
-- Klicks auf Kartenobjekte können per `fsmap/open-loc` den Scope auf den Datensatz-Ordner setzen; Änderungen in fsmap/r-base lösen wie bei R-Base eine verzögerte Scope-Aktualisierung aus.
+- **[fsmap](https://github.com/abx-git/fsmap)** — GeoPackage-Editor (`.gpkg` + optional `*.fsmap.json` Sidecar).
+- **Erkennung:** Liegt eine `*.fsmap.json`-Sidecar im Index, gilt deren Ordner als **fsmap-Projekt**. Im Scope **genau auf diesen Ordner** öffnet fsidx die eingebettete Karte (Iframe, Host-Protokoll **v2** `fsmap/host-gpkg`: GeoPackage-Datei-Handle + Ordner-Handle, optional `tiles/`).
+- **Anlegen:** Toolbar „Anlegen“ → **Lageplan** — legt `lageplan.gpkg`, `lageplan.fsmap.json` und optional `tiles/` an (kein GeoJSON, kein `_map/`-Workspace mehr).
+- Klicks auf Kartenobjekte können per `fsmap/open-loc` den Scope setzen; Änderungen lösen eine verzögerte Index-Aktualisierung aus.
 - Env: `VITE_FSMAP_EMBED_ORIGIN` (Default `https://abx-git.github.io/fsmap`) — Basis-URL für `embed.html`.
 
 ### Spickzettel (`*.spickzettel.json`)

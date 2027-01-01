@@ -1,5 +1,5 @@
 import {
-  inferFsmapRootsFromMarkerEntries,
+  inferFsmapProjectDirsFromEntries,
   mergeFsmapRootLists,
 } from './fsmap/fsmap-paths'
 import {
@@ -30,7 +30,7 @@ export function mergeWorkspaceSpecialRoots(
     ),
     fsmapRoots: mergeFsmapRootLists(
       fromStore?.fsmapRoots,
-      inferFsmapRootsFromMarkerEntries(entryPaths),
+      inferFsmapProjectDirsFromEntries(entryPaths),
     ),
   }
 }

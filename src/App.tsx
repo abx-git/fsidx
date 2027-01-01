@@ -150,7 +150,11 @@ import {
 } from './lib/fsmap/fsmap-embed-prefs'
 import { createFsmapWorkspaceAtScope } from './lib/fsmap/create-fsmap-workspace'
 import type { FsmapBasemapChoice } from './lib/fsmap/fsmap-basemap-options'
-import { mapConfigPathForScope, scopeFsmapRoot } from './lib/fsmap/fsmap-paths'
+import {
+  primaryGpkgNameForProjectDir,
+  scopeFsmapRoot,
+  sidecarPathInScope,
+} from './lib/fsmap/fsmap-paths'
 import {
   isRBaseEmbedDisabledForRoot,
   toggleRBaseEmbedDisabled,
@@ -323,6 +327,12 @@ function App() {
     if (isFsmapEmbedDisabledForRoot(scoped, fileSources?.fsmapEmbedDisabledRoots)) return null
     return norm === scoped ? scoped : null
   }, [currentPath, workspaceSpecialRoots.fsmapRoots, fileSources?.fsmapEmbedDisabledRoots])
+
+  const fsmapGpkgFileName = useMemo(() => {
+    if (embeddedFsmapRoot === null || !manifest) return 'lageplan.gpkg'
+    const paths = manifest.entries.map((e) => e.path)
+    return primaryGpkgNameForProjectDir(embeddedFsmapRoot, paths) ?? 'lageplan.gpkg'
+  }, [embeddedFsmapRoot, manifest])
 
   const handleSetRBaseEmbedEnabled = useCallback((workspaceRoot: string, enabled: boolean) => {
     setFileSources((prev) => {
@@ -1720,9 +1730,9 @@ function App() {
         return
       }
       const norm = parentPath.replace(/\\/g, '/').replace(/^\/+/, '').replace(/\/+$/, '')
-      const mapConfigPath = mapConfigPathForScope(norm)
-      if (manifest.entries.some((e) => e.path === mapConfigPath)) {
-        window.alert(`In diesem Scope existiert bereits „${mapConfigPath}“.`)
+      const sidecarPath = sidecarPathInScope(norm)
+      if (manifest.entries.some((e) => e.path === sidecarPath)) {
+        window.alert(`In diesem Scope existiert bereits „${sidecarPath}“.`)
         return
       }
       const title = window.prompt('Titel des Lageplans:', norm ? norm.split('/').pop() : 'Lageplan')
@@ -1740,20 +1750,20 @@ function App() {
       const tilesLine = localTiles ? '• _map/tiles/ (Extra-Kacheln)\n' : ''
       if (
         !window.confirm(
-          `Lageplan in „${norm || 'Workspace-Stamm'}“ anlegen?\n\n${basemapLine}\n\nEs werden angelegt:\n• _map/map.config.json\n• _map/layers/objekte.geojson (leer)\n${tilesLine}\nIm Scope auf diesen Ordner öffnet sich die fsmap-Karte.`,
+          `GeoPackage-Lageplan in „${norm || 'Workspace-Stamm'}“ anlegen?\n\n${basemapLine}\n\nEs werden angelegt:\n• lageplan.gpkg\n• lageplan.fsmap.json\n${tilesLine}\nIm Scope auf diesen Ordner öffnet sich fsmap.`,
         )
       ) {
         return
       }
       try {
-        const { rows, fsmapRoot } = await createFsmapWorkspaceAtScope(fileSources, norm, {
+        const { rows, projectDir } = await createFsmapWorkspaceAtScope(fileSources, norm, {
           title: title.trim(),
           crs,
           basemap,
           localTiles,
         })
         for (const row of rows) registerSidecarFile(row)
-        navigateToPath(fsmapRoot, null)
+        navigateToPath(projectDir, null)
       } catch (err) {
         window.alert(err instanceof Error ? err.message : 'Lageplan konnte nicht angelegt werden.')
       }
@@ -2872,6 +2882,7 @@ function App() {
     (!fileView || viewerPinned) ? (
     <FsmapEmbed
       workspaceRoot={embeddedFsmapRoot}
+      gpkgFileName={fsmapGpkgFileName}
       fileSources={fileSources}
       locId={fsmapEmbedLocId}
       onHostMutated={handleFsmapHostMutated}

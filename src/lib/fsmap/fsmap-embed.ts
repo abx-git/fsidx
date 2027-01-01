@@ -2,12 +2,12 @@ export const FSMAP_EMBED_ORIGIN =
   (import.meta.env.VITE_FSMAP_EMBED_ORIGIN as string | undefined)?.replace(/\/$/, '') ??
   'https://abx-git.github.io/fsmap'
 
-export const HOST_ROOT_MESSAGE = 'fsmap/host-root'
+export const HOST_GPKG_MESSAGE = 'fsmap/host-gpkg'
 export const HOST_READY_MESSAGE = 'fsmap/host-ready'
 export const HOST_MUTATED_MESSAGE = 'fsmap/host-mutated'
 export const HOST_OPEN_LOC_MESSAGE = 'fsmap/open-loc'
 
-export const FSMAP_MIN_HOST_PROTOCOL_VERSION = 1
+export const FSMAP_MIN_HOST_PROTOCOL_VERSION = 2
 
 export function fsmapEmbedOrigin(): string {
   try {

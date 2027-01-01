@@ -2,10 +2,10 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { FolderOpen } from 'lucide-react'
 import {
   FSMAP_MIN_HOST_PROTOCOL_VERSION,
+  HOST_GPKG_MESSAGE,
   HOST_MUTATED_MESSAGE,
   HOST_OPEN_LOC_MESSAGE,
   HOST_READY_MESSAGE,
-  HOST_ROOT_MESSAGE,
   buildFsmapEmbedUrl,
   fsmapEmbedOrigin,
   parseFsmapHostMessage,
@@ -15,6 +15,7 @@ import type { FileSourceStore } from '../../lib/file-sources'
 
 interface FsmapEmbedProps {
   workspaceRoot: string
+  gpkgFileName: string
   fileSources: Extract<FileSourceStore, { kind: 'handles' }>
   locId?: string | null
   className?: string
@@ -25,6 +26,7 @@ interface FsmapEmbedProps {
 
 export function FsmapEmbed({
   workspaceRoot,
+  gpkgFileName,
   fileSources,
   locId,
   className = '',
@@ -43,13 +45,22 @@ export function FsmapEmbed({
   onHostMutatedRef.current = onHostMutated
   onOpenLocRef.current = onOpenLoc
 
-  const sendRoot = useCallback(async () => {
+  const sendGpkg = useCallback(async () => {
     try {
-      const handle = await resolveDirectoryHandleAtPath(fileSources.root, workspaceRoot)
+      const parentHandle = await resolveDirectoryHandleAtPath(fileSources.root, workspaceRoot)
+      const gpkgHandle = await parentHandle.getFileHandle(gpkgFileName)
+      let tilesHandle: FileSystemDirectoryHandle | null = null
+      try {
+        tilesHandle = await parentHandle.getDirectoryHandle('tiles')
+      } catch {
+        tilesHandle = null
+      }
       iframeRef.current?.contentWindow?.postMessage(
         {
-          type: HOST_ROOT_MESSAGE,
-          rootHandle: handle,
+          type: HOST_GPKG_MESSAGE,
+          gpkgHandle,
+          parentHandle,
+          tilesHandle,
           locId: locId ?? null,
           hostProtocol: FSMAP_MIN_HOST_PROTOCOL_VERSION,
         },
@@ -60,21 +71,21 @@ export function FsmapEmbed({
       setError(null)
     } catch (err) {
       setStatus('error')
-      setError(err instanceof Error ? err.message : 'Workspace-Handle konnte nicht übergeben werden.')
+      setError(err instanceof Error ? err.message : 'GeoPackage-Handle konnte nicht übergeben werden.')
     }
-  }, [fileSources.root, workspaceRoot, locId, origin])
+  }, [fileSources.root, workspaceRoot, gpkgFileName, locId, origin])
 
   useEffect(() => {
     readyRef.current = false
     sentHandleRef.current = false
     setStatus('loading')
     setError(null)
-  }, [workspaceRoot, origin])
+  }, [workspaceRoot, gpkgFileName, origin])
 
   useEffect(() => {
     if (!readyRef.current || !sentHandleRef.current) return
-    void sendRoot()
-  }, [locId, sendRoot])
+    void sendGpkg()
+  }, [locId, sendGpkg])
 
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
@@ -85,11 +96,11 @@ export function FsmapEmbed({
         const protocol = typeof msg.hostProtocol === 'number' ? msg.hostProtocol : 0
         if (protocol < FSMAP_MIN_HOST_PROTOCOL_VERSION) {
           setStatus('error')
-          setError(`fsmap-Host-Protokoll zu alt (${protocol}).`)
+          setError(`fsmap-Host-Protokoll zu alt (${protocol}). Bitte fsmap aktualisieren.`)
           return
         }
         readyRef.current = true
-        void sendRoot()
+        void sendGpkg()
         return
       }
       if (msg.type === HOST_MUTATED_MESSAGE) {
@@ -104,7 +115,7 @@ export function FsmapEmbed({
     }
     window.addEventListener('message', onMessage)
     return () => window.removeEventListener('message', onMessage)
-  }, [origin, sendRoot])
+  }, [origin, sendGpkg])
 
   const embedUrl = buildFsmapEmbedUrl()
 
@@ -129,13 +140,13 @@ export function FsmapEmbed({
       )}
       {status === 'loading' && !error && (
         <p className="shrink-0 border-b border-zinc-200 px-3 py-2 text-xs text-zinc-500 dark:border-zinc-800">
-          Lageplan (fsmap) wird geladen…
+          GeoPackage-Karte (fsmap) wird geladen…
         </p>
       )}
       <iframe
         ref={iframeRef}
-        key={workspaceRoot}
-        title="fsmap Lageplan"
+        key={`${workspaceRoot}:${gpkgFileName}`}
+        title="fsmap GeoPackage"
         src={embedUrl}
         className="min-h-0 w-full flex-1 border-0 bg-white dark:bg-zinc-950"
         allow="clipboard-read; clipboard-write"

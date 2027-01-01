@@ -1,34 +1,30 @@
 import type { RawFileRow } from '../build-manifest'
 import type { FileSourceStore } from '../file-sources'
-import { writeTextToStore } from '../file-sources'
+import { writeTextToStore, writeBlobToStore } from '../file-sources'
 import { createDirectoryInScope } from '../create-workspace'
-import {
-  FSMAP_MAP_DIR_DEFAULT,
-  fsmapRootFromMapConfigPath,
-  mapConfigPathForScope,
-} from './fsmap-paths'
 import type { FsmapBasemapChoice } from './fsmap-basemap-options'
+import { gpkgPathInScope, sidecarPathInScope } from './fsmap-paths'
 
 export type FsmapCrsChoice = 'Simple' | 'EPSG3857'
 
-export function defaultEmptyFeatureCollectionText(): string {
-  return `${JSON.stringify({ type: 'FeatureCollection', features: [] }, null, 2)}\n`
-}
+const EMPTY_GPKG_URL = `${import.meta.env.BASE_URL}fsmap-empty.gpkg`
 
-export function defaultMapConfigJsonText(options: {
+export function defaultSidecarJsonText(options: {
   title: string
   crs: FsmapCrsChoice
   basemap: FsmapBasemapChoice
   localTiles: boolean
+  gpkgBasename: string
 }): string {
   const title = options.title.trim() || 'Neuer Lageplan'
   const simple = options.crs === 'Simple'
   const doc = {
-    version: 1,
+    version: 2,
     title,
     crs: options.crs,
     basemap: simple ? 'none' : options.basemap,
     localTiles: options.localTiles,
+    ...(options.localTiles ? { tilesDir: 'tiles' } : {}),
     center: simple ? [0, 0] : [53.6, 10.0],
     initialZoom: simple ? 0 : 17,
     minZoom: simple ? -2 : 2,
@@ -39,7 +35,7 @@ export function defaultMapConfigJsonText(options: {
       {
         id: 'objekte',
         label: 'Objekte',
-        file: 'layers/objekte.geojson',
+        table: 'objekte',
         type: 'polygon',
         visible: true,
       },
@@ -48,7 +44,7 @@ export function defaultMapConfigJsonText(options: {
   return `${JSON.stringify(doc, null, 2)}\n`
 }
 
-/** Legt `_map/`, `layers/`, optional `tiles/`, `map.config.json` und eine leere GeoJSON-Ebene an. */
+/** Legt `lageplan.gpkg`, `lageplan.fsmap.json` und optional `tiles/` im Scope an. */
 export async function createFsmapWorkspaceAtScope(
   store: FileSourceStore,
   scopePath: string,
@@ -57,51 +53,49 @@ export async function createFsmapWorkspaceAtScope(
     crs: FsmapCrsChoice
     basemap: FsmapBasemapChoice
     localTiles: boolean
-    mapDir?: string
+    gpkgBasename?: string
   },
-): Promise<{ rows: RawFileRow[]; fsmapRoot: string; mapConfigPath: string }> {
-  const mapDir = (options.mapDir ?? FSMAP_MAP_DIR_DEFAULT).replace(/^\/+|\/+$/g, '')
-  const normScope = scopePath.replace(/\\/g, '/').replace(/^\/+/, '').replace(/\/+$/, '')
-  const mapConfigPath = mapConfigPathForScope(normScope, mapDir)
-  const fsmapRoot = fsmapRootFromMapConfigPath(mapConfigPath)
-  const mapBase = fsmapRoot ? `${fsmapRoot}/${mapDir}` : mapDir
+): Promise<{ rows: RawFileRow[]; projectDir: string; gpkgPath: string; sidecarPath: string }> {
+  const normScope = scopePath.replace(/\\/g, '/').replace(/^\/+|\/+$/g, '')
+  const gpkgBasename = options.gpkgBasename ?? 'lageplan.gpkg'
+  const gpkgPath = gpkgPathInScope(normScope, gpkgBasename)
+  const sidecarPath = sidecarPathInScope(normScope, gpkgBasename)
+  const projectDir = normScope
 
   const rows: RawFileRow[] = []
 
-  const { row: mapDirRow } = await createDirectoryInScope(store, normScope, mapDir)
-  rows.push(mapDirRow)
-  const { row: layersDirRow } = await createDirectoryInScope(store, mapBase, 'layers')
-  rows.push(layersDirRow)
   if (options.localTiles) {
-    const { row: tilesDirRow } = await createDirectoryInScope(store, mapBase, 'tiles')
+    const { row: tilesDirRow } = await createDirectoryInScope(store, normScope, 'tiles')
     rows.push(tilesDirRow)
   }
 
-  const configText = defaultMapConfigJsonText({
+  const emptyResp = await fetch(EMPTY_GPKG_URL)
+  if (!emptyResp.ok) throw new Error('Vorlage fsmap-empty.gpkg konnte nicht geladen werden.')
+  const emptyBlob = await emptyResp.blob()
+  await writeBlobToStore(store, gpkgPath, emptyBlob)
+  rows.push({
+    relativePath: gpkgPath,
+    name: gpkgBasename,
+    kind: 'file',
+    size: emptyBlob.size,
+    lastModified: Date.now(),
+  })
+
+  const configText = defaultSidecarJsonText({
     title: options.title,
     crs: options.crs,
     basemap: options.basemap,
     localTiles: options.localTiles,
+    gpkgBasename,
   })
-  await writeTextToStore(store, mapConfigPath, configText)
+  await writeTextToStore(store, sidecarPath, configText)
   rows.push({
-    relativePath: mapConfigPath,
-    name: 'map.config.json',
+    relativePath: sidecarPath,
+    name: sidecarPath.split('/').pop() ?? 'lageplan.fsmap.json',
     kind: 'file',
     size: new Blob([configText]).size,
     lastModified: Date.now(),
   })
 
-  const layerPath = `${mapBase}/layers/objekte.geojson`
-  const geoText = defaultEmptyFeatureCollectionText()
-  await writeTextToStore(store, layerPath, geoText)
-  rows.push({
-    relativePath: layerPath,
-    name: 'objekte.geojson',
-    kind: 'file',
-    size: new Blob([geoText]).size,
-    lastModified: Date.now(),
-  })
-
-  return { rows, fsmapRoot, mapConfigPath }
+  return { rows, projectDir, gpkgPath, sidecarPath }
 }

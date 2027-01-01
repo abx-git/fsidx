@@ -141,7 +141,7 @@ export function ScopeCreateActions({
           disabled={!canWrite}
           onClick={onNewFsmap}
           className={iconBtn}
-          title="Neuen fsmap-Lageplan anlegen (Basemap wählen, optional lokale Kacheln unter _map/tiles/)"
+          title="Neue GeoPackage (lageplan.gpkg + Sidecar) anlegen, optional XYZ-Kachelordner tiles/"
           aria-label="Lageplan (fsmap) anlegen"
         >
           <Map className="h-4 w-4 text-emerald-800" />
